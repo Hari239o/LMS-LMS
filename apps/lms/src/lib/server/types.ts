@@ -81,6 +81,7 @@ export interface Course {
   name?: string;
   code?: string;
   instructor?: string;
+  assignedMentorName?: string;
   description?: string;
   folderId?: string;
   workspaceId?: string;
