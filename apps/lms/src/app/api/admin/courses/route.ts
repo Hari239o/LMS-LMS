@@ -11,7 +11,21 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { title, name, description, instructor, code, thumbnail } = body;
+    const { 
+      title, 
+      name, 
+      description, 
+      instructor, 
+      assignedMentorName, 
+      code, 
+      thumbnail, 
+      imageUrl,
+      category,
+      level,
+      price,
+      status,
+      mentorFolders
+    } = body;
 
     const courseTitle = title || name;
     if (!courseTitle) {
@@ -23,12 +37,17 @@ export async function POST(req: Request) {
 
     const course: Course = {
       title: courseTitle.trim(),
+      name: courseTitle.trim(),
       code: code || `CRS-${Math.floor(100 + Math.random() * 900)}`,
-      instructor: instructor || 'Enterprise Faculty',
-      description: description || 'Master level industry-standard technical course.',
-      thumbnail: thumbnail || null,
-      status: 'Active',
+      instructor: instructor || assignedMentorName || 'Enterprise Faculty',
+      description: description || 'Comprehensive industry-ready course curriculum.',
+      thumbnail: thumbnail || imageUrl || null,
+      category: category || 'Software Development',
+      level: level || 'Intermediate',
+      price: typeof price === 'number' ? price : (parseFloat(price) || 0),
+      status: status || 'Published',
       enrolledCount: 0,
+      mentorFolders: Array.isArray(mentorFolders) ? mentorFolders : [],
       createdAt: now,
       updatedAt: now,
     };

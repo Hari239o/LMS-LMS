@@ -6,70 +6,146 @@ import Link from "next/link";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import AdminHeader from "@/components/admin/AdminHeader";
 import { createAdminCourse } from "@/lib/api";
-import { Save } from "lucide-react";
+import { 
+  ArrowLeft, 
+  Sparkles, 
+  Image as ImageIcon, 
+  BookOpen, 
+  Folder, 
+  CheckCircle2, 
+  Video, 
+  User, 
+  DollarSign, 
+  Layers 
+} from "lucide-react";
+
+export const COVER_PRESETS = [
+  {
+    name: "Java Masterclass",
+    title: "JAVA FULLSTACK MASTERCLASS",
+    cat: "Software Development",
+    mentor: "Dr. Sarah Chen",
+    price: "4999",
+    image: "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80",
+    desc: "Complete Java enterprise development with Spring Boot, Microservices, Hibernate, and AWS deployment."
+  },
+  {
+    name: "Python & AI/ML",
+    title: "PYTHON & ARTIFICIAL INTELLIGENCE",
+    cat: "Data Science & AI",
+    mentor: "Dr. Sarah Chen",
+    price: "4999",
+    image: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=800&auto=format&fit=crop&q=80",
+    desc: "End-to-end Python programming, data analytics with pandas, machine learning algorithms, and deep learning."
+  },
+  {
+    name: "Web Development",
+    title: "WEB DEVELOPMENT (MERN & NEXT.JS)",
+    cat: "Software Development",
+    mentor: "Lead Full-Stack Mentor",
+    price: "4999",
+    image: "https://images.unsplash.com/photo-1627398242454-45a1465c2479?w=800&auto=format&fit=crop&q=80",
+    desc: "Modern full-stack web applications with React, Next.js, Node.js, MongoDB, and Tailwind CSS."
+  },
+  {
+    name: "Cloud & DevOps",
+    title: "CLOUD ARCHITECTURE & DEVOPS",
+    cat: "Cloud & DevOps",
+    mentor: "Senior Cloud Architect",
+    price: "5999",
+    image: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&auto=format&fit=crop&q=80",
+    desc: "Master Docker, Kubernetes, AWS, Terraform, and CI/CD pipelines for production-ready infrastructure."
+  },
+  {
+    name: "Data Science",
+    title: "DATA SCIENCE & ANALYTICS",
+    cat: "Data Science & AI",
+    mentor: "Dr. Sarah Chen",
+    price: "4499",
+    image: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&auto=format&fit=crop&q=80",
+    desc: "Statistical analysis, data visualization, predictive modeling, and SQL data warehousing."
+  },
+  {
+    name: "Cybersecurity",
+    title: "CYBERSECURITY & ETHICAL HACKING",
+    cat: "Cybersecurity",
+    mentor: "Security Ops Lead",
+    price: "5499",
+    image: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=800&auto=format&fit=crop&q=80",
+    desc: "Network security, vulnerability assessment, penetration testing, and digital forensics."
+  }
+];
 
 export default function AdminCourseCreatePage() {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Form Fields
+  // Simple Course Form Fields
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("Software Development");
   const [level, setLevel] = useState("Intermediate");
-  const [courseCode, setCourseCode] = useState("");
-  const [language, setLanguage] = useState("English");
+  const [price, setPrice] = useState("4999");
+  const [mentor, setMentor] = useState("Dr. Sarah Chen");
   const [description, setDescription] = useState("");
-  const [mentor, setMentor] = useState("");
-  const [duration, setDuration] = useState("");
-  const [learningOutcomes, setLearningOutcomes] = useState("");
-  const [price, setPrice] = useState("");
+  const [thumbnail, setThumbnail] = useState(COVER_PRESETS[0].image);
 
-  const handleSaveDraft = async () => {
-    setLoading(true);
-    try {
-      await createAdminCourse({
-        name: title,
-        category,
-        level,
-        courseCode,
-        description,
-        assignedMentorName: mentor.split(" · ")[0],
-        duration,
-        learningOutcomes,
-        price: parseFloat(price) || 129,
-        status: "Draft",
-        visibility: "Hidden"
-      });
-      alert("Course draft saved successfully!");
-      router.push("/admin/courses");
-    } catch {
-      alert("Failed to save course draft");
-    } finally {
-      setLoading(false);
-    }
+  // Optional Initial Subfolder / Month Batch
+  const [createInitialBatch, setCreateInitialBatch] = useState(true);
+  const [batchName, setBatchName] = useState("November 2026 Batch");
+  const [batchMonth, setBatchMonth] = useState("November 2026");
+  const [batchDriveLink, setBatchDriveLink] = useState("");
+
+  const applyPreset = (preset: typeof COVER_PRESETS[0]) => {
+    setTitle(preset.title);
+    setCategory(preset.cat);
+    setMentor(preset.mentor);
+    setPrice(preset.price);
+    setThumbnail(preset.image);
+    setDescription(preset.desc);
+    setBatchName(`${preset.title.split(" ")[0]} - November 2026 Batch`);
   };
 
-  const handlePublish = async () => {
+  const handleCreateCourse = async (publishStatus = "Published") => {
+    if (!title.trim()) {
+      alert("Please enter a course title.");
+      return;
+    }
+
     setLoading(true);
     try {
+      const initialFolders = [];
+      if (createInitialBatch && batchName.trim()) {
+        initialFolders.push({
+          id: `f-${Date.now()}`,
+          name: batchName.trim(),
+          mentorName: mentor.trim() || "Assigned Mentor",
+          month: batchMonth.trim() || "November 2026",
+          driveFolderUrl: batchDriveLink.trim() || undefined,
+          classes: [],
+          createdAt: Date.now()
+        });
+      }
+
       await createAdminCourse({
-        name: title,
+        name: title.trim(),
+        title: title.trim(),
         category,
         level,
-        courseCode,
-        description,
-        assignedMentorName: mentor.split(" · ")[0],
-        duration,
-        learningOutcomes,
-        price: parseFloat(price) || 129,
-        status: "Published",
-        visibility: "Public"
+        price: parseFloat(price) || 0,
+        instructor: mentor.trim() || "Enterprise Faculty",
+        assignedMentorName: mentor.trim() || "Enterprise Faculty",
+        description: description.trim() || "Comprehensive industry-ready course curriculum.",
+        thumbnail: thumbnail.trim(),
+        status: publishStatus,
+        mentorFolders: initialFolders
       });
-      alert("Course published successfully!");
+
+      alert(`Course "${title}" created successfully!`);
       router.push("/admin/courses");
-    } catch {
-      alert("Failed to publish course");
+    } catch (err: any) {
+      console.error(err);
+      alert(err.message || "Failed to create course");
     } finally {
       setLoading(false);
     }
@@ -81,358 +157,363 @@ export default function AdminCourseCreatePage() {
 
       <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
         <AdminHeader
-          title="Create a course"
-          subtitle="Define curriculum, mentor scope, learner access and monthly content structure."
+          title="Create New Course"
+          subtitle="Add a main course track with cover image, pricing, and description. Subfolders for monthly mentor batches and Google Drive classes can be added inside."
           onOpenMobile={() => setMobileOpen(true)}
           actions={
-            <button
-              onClick={handleSaveDraft}
-              disabled={loading}
-              className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-sm transition-colors flex items-center gap-1.5"
+            <Link
+              href="/admin/courses"
+              className="px-4 py-2 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-xs"
             >
-              <Save className="w-3.5 h-3.5" />
-              <span>{loading ? "Saving..." : "Save course draft"}</span>
-            </button>
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Courses</span>
+            </Link>
           }
         />
 
-        <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
-          {/* Breadcrumb */}
-          <div className="text-xs text-[#64748B] flex items-center gap-2">
-            <Link href="/admin" className="hover:underline">ADMIN WORKSPACE</Link>
+        <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1400px] w-full mx-auto">
+          {/* Breadcrumb Navigation */}
+          <div className="flex items-center gap-2 text-xs text-[#64748B]">
+            <Link href="/admin/courses" className="hover:text-[#FF5500] transition-colors">Courses</Link>
             <span>/</span>
             <span className="font-bold text-[#0F172A]">Create Course</span>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Left 2 Cols: Form sections */}
-            <div className="lg:col-span-2 space-y-6">
-              {/* Section 1: Course Details */}
-              <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-                <h3 className="text-sm font-extrabold text-[#0F172A]">Course details</h3>
-                <p className="text-xs text-[#64748B]">New course · Admin-owned creation</p>
+          {/* Quick Presets Bar */}
+          <div className="p-4 bg-white border border-[#E2E8F0] rounded-2xl shadow-xs space-y-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#0F172A]">
+              <Sparkles className="w-4 h-4 text-[#FF5500]" />
+              <span>Quick Main Course Presets (Click to autofill all details &amp; image):</span>
+            </div>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {COVER_PRESETS.map((p) => (
+                <button
+                  key={p.name}
+                  type="button"
+                  onClick={() => applyPreset(p)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border flex items-center gap-1.5 cursor-pointer ${
+                    title === p.title
+                      ? "bg-[#FF5500] text-white border-[#FF5500] shadow-sm"
+                      : "bg-[#F8FAFC] text-slate-700 hover:bg-[#FFF4ED] hover:text-[#FF5500] hover:border-[#FFCCB3] border-[#E2E8F0]"
+                  }`}
+                >
+                  <span>+</span>
+                  <span>{p.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
 
-                {/* Preset Chips */}
-                <div>
-                  <label className="block text-[11px] font-bold text-[#64748B] mb-1.5">Quick Main Course Presets:</label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {[
-                      { name: "JAVA MASTERCLASS", cat: "Software Development", code: "JAVA-2026" },
-                      { name: "PYTHON & AI/ML", cat: "Data Science & AI", code: "PY-2026" },
-                      { name: "WEB DEVELOPMENT", cat: "Software Development", code: "WEB-2026" },
-                      { name: "CLOUD & DEVOPS", cat: "Software Development", code: "CLOUD-2026" },
-                      { name: "DATA SCIENCE", cat: "Data Science & AI", code: "DS-2026" }
-                    ].map(p => (
-                      <button
-                        key={p.name}
-                        type="button"
-                        onClick={() => {
-                          setTitle(p.name);
-                          setCategory(p.cat);
-                          setCourseCode(p.code);
-                        }}
-                        className="px-2.5 py-1 bg-slate-100 hover:bg-[#FFF4ED] hover:text-[#FF5500] hover:border-[#FFCCB3] border border-slate-200 text-slate-700 text-[11px] font-bold rounded-lg transition-colors cursor-pointer"
-                      >
-                        + {p.name}
-                      </button>
-                    ))}
-                  </div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+            {/* Left 2 Cols: Simple Creation Form */}
+            <div className="lg:col-span-2 space-y-6">
+              
+              {/* Card 1: Course Identity */}
+              <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-xs space-y-4">
+                <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+                  <BookOpen className="w-4 h-4 text-[#FF5500]" />
+                  <h3 className="text-sm font-extrabold text-[#0F172A]">Course Information</h3>
                 </div>
 
-                <div className="space-y-3 text-xs">
+                <div className="space-y-4 text-xs">
                   <div>
-                    <label className="block text-[#64748B] font-bold mb-1">Course title</label>
+                    <label className="block text-[#64748B] font-bold mb-1.5">Course Title *</label>
                     <input
                       type="text"
                       placeholder="e.g. JAVA MASTERCLASS or PYTHON & AI/ML"
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none"
+                      className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-bold text-[#0F172A] outline-none focus:border-[#FF5500] focus:bg-white transition-all"
+                      required
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-[#64748B] font-bold mb-1">Category</label>
+                      <label className="block text-[#64748B] font-bold mb-1.5">Category</label>
                       <select
                         value={category}
                         onChange={(e) => setCategory(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none"
+                        className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500] focus:bg-white transition-all"
                       >
                         <option value="Software Development">Software Development</option>
-                        <option value="Design & UX">Design & UX</option>
                         <option value="Data Science & AI">Data Science & AI</option>
+                        <option value="Cloud & DevOps">Cloud & DevOps</option>
+                        <option value="Cybersecurity">Cybersecurity</option>
+                        <option value="UI/UX Design">UI/UX Design</option>
+                        <option value="Product & Business">Product & Business</option>
                       </select>
                     </div>
 
                     <div>
-                      <label className="block text-[#64748B] font-bold mb-1">Level</label>
+                      <label className="block text-[#64748B] font-bold mb-1.5">Level</label>
                       <select
                         value={level}
                         onChange={(e) => setLevel(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none"
+                        className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500] focus:bg-white transition-all"
                       >
                         <option value="Beginner">Beginner</option>
                         <option value="Intermediate">Intermediate</option>
                         <option value="Advanced">Advanced</option>
+                        <option value="All Levels">All Levels</option>
                       </select>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-[#64748B] font-bold mb-1">Course code</label>
-                      <input
-                        type="text"
-                        value={courseCode}
-                        onChange={(e) => setCourseCode(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none"
-                      />
+                      <label className="block text-[#64748B] font-bold mb-1.5">Course Price (₹) *</label>
+                      <div className="relative">
+                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">₹</span>
+                        <input
+                          type="number"
+                          placeholder="4999"
+                          value={price}
+                          onChange={(e) => setPrice(e.target.value)}
+                          className="w-full pl-8 pr-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-bold text-[#0F172A] outline-none focus:border-[#FF5500] focus:bg-white transition-all"
+                        />
+                      </div>
                     </div>
 
                     <div>
-                      <label className="block text-[#64748B] font-bold mb-1">Language</label>
+                      <label className="block text-[#64748B] font-bold mb-1.5">Assigned Mentor / Instructor</label>
                       <input
                         type="text"
-                        value={language}
-                        onChange={(e) => setLanguage(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[#64748B] font-bold mb-1">Course description</label>
-                    <textarea
-                      rows={3}
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none leading-relaxed"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[#64748B] font-bold mb-1">Assigned mentor</label>
-                      <input
-                        type="text"
+                        placeholder="e.g. Dr. Sarah Chen"
                         value={mentor}
                         onChange={(e) => setMentor(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none"
+                        className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500] focus:bg-white transition-all"
                       />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[#64748B] font-bold mb-1.5">Course Description *</label>
+                    <textarea
+                      rows={3}
+                      placeholder="Brief overview of curriculum highlights, topics covered, and practical learning outcomes..."
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500] focus:bg-white transition-all resize-none leading-relaxed"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Card 2: Course Cover Image */}
+              <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-xs space-y-4">
+                <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+                  <ImageIcon className="w-4 h-4 text-[#FF5500]" />
+                  <h3 className="text-sm font-extrabold text-[#0F172A]">Course Image &amp; Card Cover</h3>
+                </div>
+
+                <div className="space-y-3 text-xs">
+                  <div>
+                    <label className="block text-[#64748B] font-bold mb-1.5">Cover Image URL</label>
+                    <input
+                      type="url"
+                      placeholder="https://images.unsplash.com/photo-..."
+                      value={thumbnail}
+                      onChange={(e) => setThumbnail(e.target.value)}
+                      className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] font-mono outline-none focus:border-[#FF5500] focus:bg-white transition-all"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#64748B] mb-2">Or Choose from Curated Tech Cover Art:</label>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      {COVER_PRESETS.map((item) => (
+                        <div
+                          key={item.name}
+                          onClick={() => setThumbnail(item.image)}
+                          className={`relative rounded-xl overflow-hidden border-2 cursor-pointer group transition-all ${
+                            thumbnail === item.image ? "border-[#FF5500] shadow-md scale-[1.02]" : "border-transparent opacity-80 hover:opacity-100"
+                          }`}
+                        >
+                          <img src={item.image} alt={item.name} className="w-full h-16 object-cover" />
+                          <div className="absolute inset-0 bg-black/40 flex items-center justify-center p-1">
+                            <span className="text-[11px] font-extrabold text-white text-center drop-shadow-sm">
+                              {item.name}
+                            </span>
+                          </div>
+                          {thumbnail === item.image && (
+                            <div className="absolute top-1 right-1 bg-[#FF5500] text-white rounded-full p-0.5 shadow-sm">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Card 3: Initial Mentor Subfolder (Month Batch) */}
+              <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-xs space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div className="flex items-center gap-2">
+                    <Folder className="w-4 h-4 text-[#FF5500]" />
+                    <h3 className="text-sm font-extrabold text-[#0F172A]">Initial Month Batch / Mentor Subfolder</h3>
+                  </div>
+                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={createInitialBatch}
+                      onChange={(e) => setCreateInitialBatch(e.target.checked)}
+                      className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500]"
+                    />
+                    <span>Create initial subfolder</span>
+                  </label>
+                </div>
+
+                {createInitialBatch ? (
+                  <div className="space-y-3.5 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-[#64748B] font-bold mb-1.5">Subfolder / Batch Name</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. November 2026 Batch - Dr. Sarah Chen"
+                          value={batchName}
+                          onChange={(e) => setBatchName(e.target.value)}
+                          className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500] focus:bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[#64748B] font-bold mb-1.5">Batch Month / Cohort</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. November 2026"
+                          value={batchMonth}
+                          onChange={(e) => setBatchMonth(e.target.value)}
+                          className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500] focus:bg-white"
+                        />
+                      </div>
                     </div>
 
                     <div>
-                      <label className="block text-[#64748B] font-bold mb-1">Course duration</label>
+                      <label className="block text-[#64748B] font-bold mb-1.5">
+                        Google Drive Link (Folder or Lecture Video Link)
+                      </label>
                       <input
                         type="text"
-                        value={duration}
-                        onChange={(e) => setDuration(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none"
+                        placeholder="https://drive.google.com/drive/folders/... or file ID"
+                        value={batchDriveLink}
+                        onChange={(e) => setBatchDriveLink(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] font-mono outline-none focus:border-[#FF5500] focus:bg-white"
                       />
+                      <p className="text-[11px] text-slate-400 mt-1">
+                        Videos from this Google Drive link will be automatically fetched and displayed inside this subfolder.
+                      </p>
                     </div>
                   </div>
-
-                  <div>
-                    <label className="block text-[#64748B] font-bold mb-1">Learning outcomes</label>
-                    <textarea
-                      rows={2}
-                      value={learningOutcomes}
-                      onChange={(e) => setLearningOutcomes(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none leading-relaxed"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Section 2: Curriculum & year / month folders */}
-              <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-                <h3 className="text-sm font-extrabold text-[#0F172A]">Curriculum & year / month folders</h3>
-
-                <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div>
-                    <label className="block text-[#64748B] font-bold mb-1">Year</label>
-                    <select className="w-full px-3.5 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-semibold">
-                      <option>2026</option>
-                      <option>2027</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[#64748B] font-bold mb-1">Starting month</label>
-                    <select className="w-full px-3.5 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-semibold">
-                      <option>November</option>
-                      <option>December</option>
-                      <option>January</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="overflow-x-auto text-xs">
-                  <table className="w-full text-left">
-                    <thead>
-                      <tr className="border-b border-[#F1F5F9] text-[#64748B] font-bold text-[11px] uppercase">
-                        <th className="pb-2">Month folder</th>
-                        <th className="pb-2">Curriculum module</th>
-                        <th className="pb-2">Resources / assessment</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#F8FAFC]">
-                      <tr>
-                        <td className="py-3 font-bold text-[#FF5500]">2026 / November</td>
-                        <td className="py-3 font-semibold text-[#0F172A]">Type-safe foundations</td>
-                        <td className="py-3 text-[#64748B]">4 lessons · Notes · Assignment</td>
-                      </tr>
-                      <tr>
-                        <td className="py-3 font-bold text-[#0F172A]">2026 / December</td>
-                        <td className="py-3 font-semibold text-[#0F172A]">API architecture</td>
-                        <td className="py-3 text-[#64748B]">5 lessons · Lab · Exam</td>
-                      </tr>
-                      <tr>
-                        <td className="py-3 font-bold text-[#0F172A]">2027 / January</td>
-                        <td className="py-3 font-semibold text-[#0F172A]">Reliability & capstone</td>
-                        <td className="py-3 text-[#64748B]">3 lessons · Final project</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="flex items-center gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => alert("Added module slot")}
-                    className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl"
-                  >
-                    Add curriculum module
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => alert("Created month folder slot")}
-                    className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl"
-                  >
-                    Create month folder
-                  </button>
-                </div>
-
-                {/* Google Drive video source selector */}
-                <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl space-y-2 text-xs">
-                  <p className="font-bold text-[#0F172A]">Google Drive video source</p>
-                  <p className="text-[11px] text-[#64748B]">Admin-authorized library / TypeScript / api-design-intro.mp4</p>
-                  <div className="p-2.5 bg-white border border-[#E2E8F0] rounded-lg text-[11px] text-[#475569]">
-                    <span className="font-bold text-[#0F172A]">api-design-intro.mp4</span> · Selected (Drive asset · Ready for upload)
-                  </div>
-                  <Link
-                    href="/admin/drive-library"
-                    className="inline-block pt-1 text-xs font-bold text-[#FF5500] hover:underline"
-                  >
-                    Browse authorized Drive Library &rarr;
-                  </Link>
-                </div>
-              </div>
-
-              {/* Section 3: Student access & pricing */}
-              <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-                <h3 className="text-sm font-extrabold text-[#0F172A]">Student access & pricing</h3>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-                    <p className="text-[11px] text-[#64748B]">Enrollment model</p>
-                    <p className="font-bold text-[#0F172A] mt-0.5">Admin-assigned learners / cohorts</p>
-                  </div>
-                  <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-                    <label className="block text-[11px] text-[#64748B] font-bold mb-1">Course Price (₹)</label>
-                    <input
-                      type="number"
-                      placeholder="3999"
-                      value={price}
-                      onChange={(e) => setPrice(e.target.value)}
-                      className="w-full px-2.5 py-1.5 bg-white border border-[#E2E8F0] rounded-lg text-xs font-bold text-[#0F172A] outline-none"
-                    />
-                  </div>
-                  <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-                    <p className="text-[11px] text-[#64748B]">Access begins</p>
-                    <p className="font-bold text-[#0F172A] mt-0.5">01 Nov 2026</p>
-                  </div>
-                  <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-                    <p className="text-[11px] text-[#64748B]">Access ends</p>
-                    <p className="font-bold text-[#0F172A] mt-0.5">31 Jan 2027</p>
-                  </div>
-                </div>
-
-                <div className="p-3.5 bg-[#FFF4ED] border border-[#FFE2D5] rounded-xl text-xs text-[#9A3412]">
-                  <p className="font-bold text-[#C2410C] mb-1">Permissions stay course-scoped</p>
-                  <p className="text-[11px] leading-relaxed">
-                    Publishing creates the course, not student enrollment. Assign students separately. Mentors upload and manage resources only after admin assigns their course scope.
+                ) : (
+                  <p className="text-xs text-slate-400 italic">
+                    You can create mentor subfolders anytime later from the main Courses page.
                   </p>
-                </div>
+                )}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-3 pt-2">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => handleCreateCourse("Published")}
+                  className="px-6 py-3 bg-[#FF5500] hover:bg-[#E64D00] disabled:bg-slate-300 text-white text-xs font-extrabold rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{loading ? "Creating Course..." : "Create &amp; Publish Course"}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => handleCreateCourse("Draft")}
+                  className="px-5 py-3 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl transition-all cursor-pointer"
+                >
+                  Save as Draft
+                </button>
+                <Link
+                  href="/admin/courses"
+                  className="px-4 py-3 text-slate-500 hover:text-slate-800 text-xs font-bold transition-colors ml-auto"
+                >
+                  Cancel
+                </Link>
               </div>
             </div>
 
-            {/* Right Column: Preview & Checklist */}
-            <div className="space-y-6">
-              {/* Course preview card */}
-              <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-extrabold text-[#0F172A]">Course preview</h3>
-                  <span className="px-2 py-0.5 bg-[#FFF4ED] text-[#C2410C] font-bold text-[10px] rounded">
-                    Draft preview
-                  </span>
-                </div>
-
-                <div>
-                  <h4 className="text-base font-extrabold text-[#0F172A]">{title}</h4>
-                  <p className="text-xs text-[#64748B] mt-1">{description.slice(0, 80)}...</p>
-                  <p className="text-[11px] font-semibold text-[#475569] mt-2">
-                    {mentor} · {duration} · {language}
-                  </p>
-                </div>
-
-                <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs space-y-1">
-                  <p className="font-bold text-[#0F172A]">3 monthly folders</p>
-                  <p className="text-[11px] text-[#64748B]">Nov 2026 &rarr; Jan 2027</p>
-                  <p className="font-bold text-[#0F172A] pt-1">12 planned lessons</p>
-                  <p className="text-[11px] text-[#64748B]">Notes, exams and project resources</p>
-                </div>
-
-                <div className="border-t border-slate-100 pt-3">
-                  <p className="text-2xl font-extrabold text-[#0F172A]">₹{price || 0}</p>
-                  <p className="text-[11px] text-[#64748B]">Controlled by admin assignment.</p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => alert("Student preview modal opened")}
-                  className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-[#475569] text-xs font-bold rounded-xl transition-colors"
-                >
-                  Open full student preview
-                </button>
+            {/* Right Column: Live Course Card Preview */}
+            <div className="space-y-4 lg:sticky lg:top-6">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold text-[#0F172A] uppercase tracking-wider">
+                  Live Course Card Preview
+                </span>
+                <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] font-bold rounded">
+                  Student Catalog Preview
+                </span>
               </div>
 
-              {/* Publishing checklist */}
-              <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-3">
-                <h3 className="text-sm font-extrabold text-[#0F172A]">Publishing checklist</h3>
-                <div className="space-y-1.5 text-xs text-[#475569]">
-                  <p className="text-emerald-700 font-medium">✓ Details & category complete</p>
-                  <p className="text-emerald-700 font-medium">✓ Verified mentor selected</p>
-                  <p className="text-emerald-700 font-medium">✓ Curriculum structured</p>
-                  <p className="text-emerald-700 font-medium">✓ Year/month folders defined</p>
-                  <p className="text-emerald-700 font-medium">✓ Access & pricing reviewed</p>
-                  <p className="text-[#94A3B8]">○ Drive video import pending</p>
-                  <p className="text-[#94A3B8]">○ Final admin confirmation</p>
+              {/* The Live Rendered Card */}
+              <div className="bg-white border border-[#E2E8F0] rounded-2xl overflow-hidden shadow-md transition-all hover:shadow-lg">
+                <div className="relative h-44 w-full bg-slate-900 overflow-hidden">
+                  <img
+                    src={thumbnail || COVER_PRESETS[0].image}
+                    alt={title || "Course Cover"}
+                    className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                  
+                  {/* Badges on Cover */}
+                  <div className="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap">
+                    <span className="px-2.5 py-1 bg-white/90 backdrop-blur-xs text-slate-800 text-[10px] font-extrabold rounded-lg shadow-xs">
+                      {category}
+                    </span>
+                    <span className="px-2 py-1 bg-[#FF5500] text-white text-[10px] font-bold rounded-lg shadow-xs">
+                      {level}
+                    </span>
+                  </div>
+
+                  <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between">
+                    <div>
+                      <p className="text-[11px] text-slate-300 font-semibold">Course Fee</p>
+                      <p className="text-xl font-extrabold text-white">₹{price || 0}</p>
+                    </div>
+                    <span className="px-2.5 py-1 bg-emerald-500/90 text-white text-[10px] font-extrabold rounded-lg shadow-xs">
+                      Published
+                    </span>
+                  </div>
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 space-y-2">
-                  <button
-                    onClick={handleSaveDraft}
-                    className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-[#475569] text-xs font-bold rounded-xl transition-colors"
-                  >
-                    Save draft
-                  </button>
-                  <button
-                    onClick={handlePublish}
-                    className="w-full py-2.5 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-sm transition-colors"
-                  >
-                    Review & publish
-                  </button>
+                <div className="p-5 space-y-3">
+                  <h4 className="text-sm font-extrabold text-[#0F172A] line-clamp-1">
+                    {title || "Course Title"}
+                  </h4>
+                  <p className="text-xs text-[#64748B] line-clamp-2 leading-relaxed">
+                    {description || "Course description will display here to prospective students and mentors."}
+                  </p>
+
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-[#64748B]">
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-5 h-5 rounded-full bg-[#FFF4ED] text-[#FF5500] font-bold text-[10px] flex items-center justify-center">
+                        {(mentor || "M").charAt(0)}
+                      </div>
+                      <span className="font-semibold text-slate-700">{mentor || "Assigned Mentor"}</span>
+                    </div>
+                    <span className="text-[11px] font-bold text-emerald-600">0 Enrolled</span>
+                  </div>
+
+                  {/* Folder Structure Preview */}
+                  <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl space-y-1.5 text-[11px]">
+                    <p className="font-extrabold text-[#0F172A] flex items-center gap-1">
+                      <Folder className="w-3.5 h-3.5 text-[#FF5500]" />
+                      <span>{createInitialBatch ? "1 Mentor Subfolder" : "0 Subfolders"}</span>
+                    </p>
+                    {createInitialBatch && (
+                      <p className="text-slate-500 pl-4 border-l-2 border-[#FFCCB3] truncate">
+                        📁 {batchName} ({batchMonth})
+                      </p>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
