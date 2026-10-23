@@ -1,0 +1,14 @@
+{
+  "name": "geonixa-platform-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/lms"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=apps/lms",
+    "dev:lms": "npm run dev --workspace=apps/lms",
+    "build": "npm run build --workspace=apps/lms",
+    "start": "npm run start --workspace=apps/lms"
+  }
+}

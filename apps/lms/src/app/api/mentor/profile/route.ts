@@ -1,0 +1,241 @@
+import { NextResponse } from 'next/server';
+import { getCollection } from '@/lib/server/db';
+import { authenticateRequest } from '@/lib/server/auth';
+import { calculateMentorProfileCompletion } from '@/lib/server/mentor-utils';
+import { ObjectId } from 'mongodb';
+
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const queryEmail = searchParams.get('email')?.trim().toLowerCase();
+    const queryUserId = searchParams.get('userId')?.trim();
+
+    let userEmail = queryEmail;
+    let userId = queryUserId;
+
+    // Check optional authentication
+    const authResult = await authenticateRequest(req, ['ROLE_MENTOR', 'MENTOR', 'ROLE_ADMIN', 'ADMIN']);
+    if (authResult.authenticated && authResult.user) {
+      if (!userEmail) userEmail = authResult.user.email?.toLowerCase();
+      if (!userId) userId = authResult.user.id || authResult.user._id?.toString();
+    }
+
+    if (!userEmail && !userId) {
+      return NextResponse.json({ error: 'Mentor email or authentication required' }, { status: 400 });
+    }
+
+    const profilesCol = await getCollection('mentor_profiles');
+    const usersCol = await getCollection('users');
+
+    const queryConditions: Record<string, unknown>[] = [];
+    if (userId) queryConditions.push({ userId });
+    if (userEmail) queryConditions.push({ contactEmail: userEmail });
+
+    let profile = await profilesCol.findOne({ $or: queryConditions });
+
+    if (!profile) {
+      // Check if user exists in users collection
+      const userDoc = userEmail ? await usersCol.findOne({ email: userEmail }) : null;
+      const resolvedUserId = userId || userDoc?._id?.toString() || new ObjectId().toString();
+      const defaultName = userDoc?.name || (userEmail ? userEmail.split('@')[0].replace(/[._]/g, ' ') : 'Mentor Applicant');
+
+      const newProfile = {
+        userId: resolvedUserId,
+        displayName: defaultName,
+        contactEmail: userEmail || '',
+        professionalTitle: 'Curriculum Mentor',
+        expertise: '',
+        bio: '',
+        phone: '',
+        idType: '',
+        idNumber: '',
+        idNumberMasked: '',
+        bankName: '',
+        accountNumber: '',
+        accountNumberMasked: '',
+        ifscRouting: '',
+        accountHolderName: defaultName,
+        kycStatus: 'PENDING',
+        profileCompletion: 10,
+        idCardIssued: false,
+        mentorIdNumber: `GNX-MTR-${Math.floor(1000 + Math.random() * 9000)}`,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+
+      const insertRes = await profilesCol.insertOne(newProfile);
+      profile = { ...newProfile, _id: insertRes.insertedId };
+    }
+
+    // Always calculate fresh completion
+    const completion = calculateMentorProfileCompletion(profile);
+    const isComplete = completion.percentage >= 100;
+
+    const responseData = {
+      ...profile,
+      id: profile.id || profile._id?.toString(),
+      profileCompletion: completion.percentage,
+      idCardIssued: Boolean(profile.idCardIssued || isComplete),
+      checklist: completion.checklist,
+      missingSections: completion.missingSections,
+    };
+
+    return NextResponse.json(responseData);
+  } catch (error: unknown) {
+    const errorMsg = error instanceof Error ? error.message : 'Internal Server Error';
+    console.error('Error fetching mentor profile:', error);
+    return NextResponse.json({ error: errorMsg }, { status: 500 });
+  }
+}
+
+export async function PUT(req: Request) {
+  try {
+    const body = await req.json();
+    const {
+      email,
+      userId: bodyUserId,
+      displayName,
+      phone,
+      bio,
+      avatarUrl,
+      professionalTitle,
+      expertise,
+      yearsOfExperience,
+      website,
+      linkedinUrl,
+      githubUrl,
+      idType,
+      idNumber,
+      bankName,
+      accountNumber,
+      ifscRouting,
+      accountHolderName,
+    } = body;
+
+    const authResult = await authenticateRequest(req, ['ROLE_MENTOR', 'MENTOR', 'ROLE_ADMIN', 'ADMIN']);
+    let targetEmail = email?.trim().toLowerCase();
+    let targetUserId = bodyUserId;
+
+    if (authResult.authenticated && authResult.user) {
+      if (!targetEmail) targetEmail = authResult.user.email?.toLowerCase();
+      if (!targetUserId) targetUserId = authResult.user.id || authResult.user._id?.toString();
+    }
+
+    if (!targetEmail && !targetUserId) {
+      return NextResponse.json({ error: 'Mentor email or userId is required to update profile' }, { status: 400 });
+    }
+
+    const profilesCol = await getCollection('mentor_profiles');
+    const usersCol = await getCollection('users');
+
+    const queryConditions: Record<string, unknown>[] = [];
+    if (targetUserId) queryConditions.push({ userId: targetUserId });
+    if (targetEmail) queryConditions.push({ contactEmail: targetEmail });
+
+    const existing = await profilesCol.findOne({ $or: queryConditions });
+
+    const maskedAcc = accountNumber
+      ? `•••• •••• ${accountNumber.replace(/\s+/g, '').slice(-4)}`
+      : (typeof existing?.accountNumberMasked === 'string' ? existing.accountNumberMasked : '');
+    const maskedId = idNumber
+      ? `••••••••${idNumber.slice(-4)}`
+      : (typeof existing?.idNumberMasked === 'string' ? existing.idNumberMasked : '');
+
+    const updateFields: Record<string, unknown> = {
+      updatedAt: Date.now(),
+    };
+
+    if (displayName !== undefined) updateFields.displayName = displayName.trim();
+    if (phone !== undefined) updateFields.phone = phone.trim();
+    if (bio !== undefined) updateFields.bio = bio.trim();
+    if (avatarUrl !== undefined) updateFields.avatarUrl = avatarUrl.trim();
+    if (professionalTitle !== undefined) updateFields.professionalTitle = professionalTitle.trim();
+    if (expertise !== undefined) updateFields.expertise = expertise.trim();
+    if (yearsOfExperience !== undefined) updateFields.yearsOfExperience = Number(yearsOfExperience) || 0;
+    if (website !== undefined) updateFields.website = website.trim();
+    if (linkedinUrl !== undefined) updateFields.linkedinUrl = linkedinUrl.trim();
+    if (githubUrl !== undefined) updateFields.githubUrl = githubUrl.trim();
+    if (idType !== undefined) updateFields.idType = idType.trim();
+    if (idNumber !== undefined) {
+      updateFields.idNumber = idNumber.trim();
+      updateFields.idNumberMasked = maskedId;
+    }
+    if (bankName !== undefined) updateFields.bankName = bankName.trim();
+    if (accountNumber !== undefined) {
+      updateFields.accountNumber = accountNumber.trim();
+      updateFields.accountNumberMasked = maskedAcc;
+    }
+    if (ifscRouting !== undefined) updateFields.ifscRouting = ifscRouting.trim();
+    if (accountHolderName !== undefined) updateFields.accountHolderName = accountHolderName.trim();
+
+    // Preserve or generate mentorIdNumber
+    if (!existing?.mentorIdNumber) {
+      updateFields.mentorIdNumber = `GNX-MTR-${Math.floor(1000 + Math.random() * 9000)}`;
+    }
+
+    const candidateProfile = {
+      ...(existing || {}),
+      ...updateFields,
+      contactEmail: targetEmail || existing?.contactEmail,
+    };
+
+    const completion = calculateMentorProfileCompletion(candidateProfile);
+    updateFields.profileCompletion = completion.percentage;
+    updateFields.idCardIssued = completion.isComplete;
+
+    if (completion.isComplete) {
+      updateFields.profileCompletedAt = Date.now();
+      // If was strictly pending, mark ready for approval or verified
+      if (existing?.kycStatus === 'PENDING') {
+        updateFields.kycStatus = 'VERIFIED';
+      }
+    }
+
+    if (existing) {
+      await profilesCol.updateOne({ _id: existing._id }, { $set: updateFields });
+    } else {
+      const newDoc = {
+        userId: targetUserId || new ObjectId().toString(),
+        contactEmail: targetEmail,
+        createdAt: Date.now(),
+        ...updateFields,
+      };
+      await profilesCol.insertOne(newDoc);
+    }
+
+    // Also update users collection name if displayName changed
+    if (displayName && (targetUserId || targetEmail)) {
+      const userFilter: Record<string, unknown> = {};
+      if (targetUserId) {
+        try {
+          userFilter._id = new ObjectId(targetUserId);
+        } catch {
+          userFilter.id = targetUserId;
+        }
+      } else {
+        userFilter.email = targetEmail;
+      }
+      await usersCol.updateOne(userFilter, { $set: { name: displayName.trim(), updatedAt: Date.now() } });
+    }
+
+    const updated = await profilesCol.findOne({ $or: queryConditions });
+
+    return NextResponse.json({
+      success: true,
+      message: completion.isComplete
+        ? '100% Profile Completed! Official GEONIXA Mentor ID Card is now unlocked and issued!'
+        : `Profile saved successfully (${completion.percentage}% complete).`,
+      profile: {
+        ...updated,
+        id: updated?._id?.toString(),
+        checklist: completion.checklist,
+        missingSections: completion.missingSections,
+        idCardIssued: completion.isComplete,
+      },
+    });
+  } catch (error: unknown) {
+    const errorMsg = error instanceof Error ? error.message : 'Internal Server Error';
+    console.error('Error updating mentor profile:', error);
+    return NextResponse.json({ error: errorMsg }, { status: 500 });
+  }
+}

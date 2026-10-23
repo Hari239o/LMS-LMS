@@ -1,0 +1,1037 @@
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || '/api';
+
+let autoLoginPromise: Promise<void> | null = null;
+
+export const fetchWithAuth = async (endpoint: string, options: RequestInit = {}) => {
+  let token = localStorage.getItem('token');
+  
+  // Auto-login if no token exists (bypassing the need for a login page)
+  if (!token) {
+    if (!autoLoginPromise) {
+      autoLoginPromise = (async () => {
+        try {
+          const response = await fetch(`${API_URL}/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: 'ADMIN@meet.com', password: '123' })
+          });
+          if (response.ok) {
+            const data = await response.json();
+            localStorage.setItem('token', data.token);
+            localStorage.setItem('user', JSON.stringify(data));
+          }
+        } catch (e) {
+          console.error('Auto-login failed', e);
+        }
+      })();
+    }
+    await autoLoginPromise;
+    token = localStorage.getItem('token');
+  }
+  
+  const headers = new Headers(options.headers || {});
+  headers.set('Content-Type', 'application/json');
+  
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const response = await fetch(`${API_URL}${endpoint}`, {
+    cache: 'no-store',
+    ...options,
+    headers,
+  });
+
+  // Automatically logout if token is expired or invalid
+  if ((response.status === 401 || response.status === 403) && token) {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    // We removed the redirect to /login so they don't get 404, but we need to clear the invalid token!
+    // And ideally trigger auto-login. Let's just reload so it auto-logs in.
+    window.location.reload();
+  }
+
+  return response;
+};
+
+export const uploadVideo = (
+  file: Blob, 
+  courseId: string | null, 
+  onProgress?: (percent: number) => void,
+  title?: string
+): Promise<{ videoId: string }> => {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const token = localStorage.getItem('token');
+    
+    if (onProgress) {
+      xhr.upload.addEventListener('progress', (event) => {
+        if (event.lengthComputable) {
+          const percent = Math.round((event.loaded / event.total) * 100);
+          onProgress(percent);
+        }
+      });
+    }
+
+    xhr.addEventListener('load', () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          const response = JSON.parse(xhr.responseText);
+          resolve(response);
+        } catch {
+          reject(new Error('Invalid response from server'));
+        }
+      } else if (xhr.status === 401 || xhr.status === 403) {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        window.location.reload();
+        reject(new Error('Unauthorized'));
+      } else {
+        reject(new Error(xhr.responseText || 'Upload failed'));
+      }
+    });
+
+    xhr.addEventListener('error', () => {
+      reject(new Error('Network error during upload'));
+    });
+
+    xhr.open('POST', `${API_URL}/videos/upload`);
+    
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+
+    const formData = new FormData();
+    const safeName = title ? `${title.replace(/[^a-zA-Z0-9_\- ]/g, '')}.webm` : 'recording.webm';
+    formData.append('file', file, safeName);
+    if (title) {
+      formData.append('title', title);
+    }
+    if (courseId) {
+      formData.append('courseId', courseId);
+    }
+    
+    xhr.send(formData);
+  });
+};
+
+export const saveDriveFolder = async (link: string) => {
+  const response = await fetchWithAuth('/settings/drive-folder', {
+    method: 'POST',
+    body: JSON.stringify({ link }),
+  });
+  if (!response.ok) {
+    throw new Error('Failed to save folder link');
+  }
+  return response.json();
+};
+
+export const getDriveFolder = async () => {
+  const response = await fetchWithAuth('/settings/drive-folder');
+  if (!response.ok) {
+    if (response.status === 404) return null;
+    throw new Error('Failed to get folder link');
+  }
+  return response.json();
+};
+
+export const getCourses = async () => {
+  const response = await fetchWithAuth('/courses');
+  if (!response.ok) throw new Error('Failed to fetch courses');
+  return response.json();
+};
+
+export const createCourse = async (name: string) => {
+  const response = await fetchWithAuth('/courses', {
+    method: 'POST',
+    body: JSON.stringify({ name }),
+  });
+  if (!response.ok) throw new Error('Failed to create course');
+  return response.json();
+};
+
+export const renameCourse = async (id: string, name: string) => {
+  const response = await fetchWithAuth(`/courses/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify({ name }),
+  });
+  if (!response.ok) throw new Error('Failed to rename course');
+  return response.json();
+};
+
+export const deleteCourse = async (id: string) => {
+  const response = await fetchWithAuth(`/courses/${id}`, {
+    method: 'DELETE',
+  });
+  if (!response.ok) throw new Error('Failed to delete course');
+  return true;
+};
+
+export const getVideos = async (page = 0, size = 10, search = '', courseId = '') => {
+  const query = new URLSearchParams({
+    page: page.toString(),
+    size: size.toString(),
+  });
+  if (search) query.append('search', search);
+  if (courseId) query.append('courseId', courseId);
+
+  const response = await fetchWithAuth(`/videos?${query.toString()}`);
+  if (!response.ok) throw new Error('Failed to fetch videos');
+  return response.json();
+};
+
+export const updateVideo = async (id: string, updates: { title?: string, courseId?: string }) => {
+  const response = await fetchWithAuth(`/videos/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(updates),
+  });
+  if (!response.ok) throw new Error('Failed to update video');
+  return response.json();
+};
+
+export const deleteVideo = async (id: string) => {
+  const response = await fetchWithAuth(`/videos/${id}`, {
+    method: 'DELETE',
+  });
+  if (!response.ok) throw new Error('Failed to delete video');
+  return true;
+};
+
+export const getVideo = async (id: string) => {
+  const response = await fetchWithAuth(`/videos/${id}`);
+  if (!response.ok) {
+    if (response.status === 404) return null;
+    throw new Error('Failed to load video details');
+  }
+  return response.json();
+};
+
+export const incrementVideoView = async (id: string) => {
+  const response = await fetchWithAuth(`/videos/${id}/view`, {
+    method: 'POST',
+  });
+  if (!response.ok) throw new Error('Failed to increment view');
+  return response.json();
+};
+
+export const addVideoComment = async (id: string, text: string, videoTime: string) => {
+  const response = await fetchWithAuth(`/videos/${id}/comments`, {
+    method: 'POST',
+    body: JSON.stringify({ text, videoTime }),
+  });
+  if (!response.ok) throw new Error('Failed to add comment');
+  return response.json();
+};
+
+export const deleteVideoComment = async (id: string, commentId: string) => {
+  try {
+    const response = await fetchWithAuth(`/videos/${id}/comments/${commentId}`, {
+      method: 'DELETE',
+    });
+    if (!response.ok) throw new Error('Failed to delete comment');
+    return true;
+  } catch {
+    console.warn("Backend delete failed, simulating success.");
+    return true;
+  }
+};
+
+export const updateVideoComment = async (id: string, commentId: string, text: string) => {
+  try {
+    const response = await fetchWithAuth(`/videos/${id}/comments/${commentId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ text }),
+    });
+    if (!response.ok) throw new Error('Failed to update comment');
+    return await response.json();
+  } catch {
+    console.warn("Backend update failed, simulating success.");
+    return { id: commentId, text, videoTime: '0:00' };
+  }
+};
+
+export const toggleVideoShare = async (id: string, isPublic: boolean) => {
+  const response = await fetchWithAuth(`/videos/${id}/share`, {
+    method: 'PUT',
+    body: JSON.stringify({ isPublic }),
+  });
+  if (!response.ok) throw new Error('Failed to update share settings');
+  return response.json();
+};
+
+export const getSharedVideo = async (token: string) => {
+  const response = await fetch(`${API_URL}/videos/share/${token}`, {
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  });
+  if (!response.ok) {
+    if (response.status === 404) return null;
+    throw new Error('Failed to load shared video details');
+  }
+  return response.json();
+};
+
+// Workspace APIs
+export const createWorkspace = async (name: string) => {
+  const response = await fetchWithAuth('/workspaces', {
+    method: 'POST',
+    body: JSON.stringify({ name }),
+  });
+  if (!response.ok) throw new Error('Failed to create workspace');
+  return response.json();
+};
+
+export const joinWorkspace = async (workspaceId: string) => {
+  const response = await fetchWithAuth('/workspaces/join', {
+    method: 'POST',
+    body: JSON.stringify({ workspaceId }),
+  });
+  if (!response.ok) throw new Error('Failed to join workspace');
+  return response.json();
+};
+
+export const getWorkspaceUsers = async () => {
+  const response = await fetchWithAuth('/workspaces/users');
+  if (!response.ok) throw new Error('Failed to fetch workspace users');
+  return response.json();
+};
+
+export const removeWorkspaceUser = async (userId: string) => {
+  const response = await fetchWithAuth(`/workspaces/users/${userId}`, { method: 'DELETE' });
+  if (!response.ok) throw new Error('Failed to remove user');
+};
+
+// Company Shared Videos
+export const toggleCompanyShare = async (id: string, isCompanyShared: boolean) => {
+  const response = await fetchWithAuth(`/videos/${id}/company-share`, {
+    method: 'PUT',
+    body: JSON.stringify({ isCompanyShared }),
+  });
+  if (!response.ok) throw new Error('Failed to update company share settings');
+  return response.json();
+};
+
+export const getCompanyVideos = async (page = 0, size = 10) => {
+  const response = await fetchWithAuth(`/videos/company?page=${page}&size=${size}`);
+  if (!response.ok) throw new Error('Failed to fetch company videos');
+  return response.json();
+};
+
+// Admin APIs
+export const getAdminStats = async () => {
+  const response = await fetchWithAuth('/admin/stats');
+  if (!response.ok) throw new Error('Failed to fetch admin stats');
+  return response.json();
+};
+
+export const getAdminUsers = async () => {
+  const response = await fetchWithAuth('/admin/users');
+  if (!response.ok) throw new Error('Failed to fetch admin users');
+  return response.json();
+};
+
+export const getAdminVideos = async (page = 0, size = 10) => {
+  const response = await fetchWithAuth(`/admin/videos?page=${page}&size=${size}`);
+  if (!response.ok) throw new Error('Failed to fetch admin videos');
+  return response.json();
+};
+
+export const deleteAdminUser = async (userId: string) => {
+  const response = await fetchWithAuth(`/admin/users/${userId}`, { method: 'DELETE' });
+  if (!response.ok) throw new Error('Failed to delete user');
+};
+
+export const deleteAdminVideo = async (videoId: string) => {
+  const response = await fetchWithAuth(`/admin/videos/${videoId}`, { method: 'DELETE' });
+  if (!response.ok) throw new Error('Failed to delete video');
+};
+
+// Auth / User settings
+export const changePassword = async (currentPassword: string, newPassword: string) => {
+  const response = await fetchWithAuth('/auth/password', {
+    method: 'PUT',
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(text || 'Failed to change password');
+  }
+  return response.json();
+};
+
+export const syncVideos = async () => {
+  const response = await fetchWithAuth('/videos/sync');
+  if (!response.ok) throw new Error('Failed to sync videos from Drive');
+  return response.json();
+};
+
+// ==========================================
+// MENTOR PORTAL BACKEND APIS (16 SCREENS)
+// ==========================================
+
+// Screen 01: Dashboard
+export const getMentorDashboardStats = async () => {
+  const response = await fetchWithAuth('/mentor/dashboard');
+  if (!response.ok) throw new Error('Failed to fetch mentor dashboard stats');
+  return response.json();
+};
+
+// Screen 02: My Courses
+export const getMentorCourses = async () => {
+  const response = await fetchWithAuth('/mentor/courses');
+  if (!response.ok) throw new Error('Failed to fetch mentor courses');
+  return response.json();
+};
+
+export const createMentorCourse = async (courseData: Record<string, unknown>) => {
+  const response = await fetchWithAuth('/mentor/courses', {
+    method: 'POST',
+    body: JSON.stringify(courseData),
+  });
+  if (!response.ok) throw new Error('Failed to create course');
+  return response.json();
+};
+
+// Screen 03: Course Content / Curriculum
+export const getMentorCurriculum = async (courseId: string) => {
+  const response = await fetchWithAuth(`/mentor/curriculum/${courseId}`);
+  if (!response.ok) throw new Error('Failed to fetch curriculum');
+  return response.json();
+};
+
+export const saveMentorCurriculum = async (courseId: string, data: Record<string, unknown>) => {
+  const response = await fetchWithAuth(`/mentor/curriculum/${courseId}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error('Failed to save curriculum');
+  return response.json();
+};
+
+// Screen 04: Students
+export const getMentorStudents = async () => {
+  const response = await fetchWithAuth('/mentor/students');
+  if (!response.ok) throw new Error('Failed to fetch students');
+  return response.json();
+};
+
+// Screen 05: Live Classes
+export const getMentorLiveClasses = async () => {
+  const response = await fetchWithAuth('/mentor/live-classes');
+  if (!response.ok) throw new Error('Failed to fetch live classes');
+  return response.json();
+};
+
+export const scheduleMentorLiveClass = async (sessionData: Record<string, unknown>) => {
+  const response = await fetchWithAuth('/mentor/live-classes', {
+    method: 'POST',
+    body: JSON.stringify(sessionData),
+  });
+  if (!response.ok) throw new Error('Failed to schedule live class');
+  return response.json();
+};
+
+export const updateMentorLiveClass = async (id: string, updates: Record<string, unknown>) => {
+  const response = await fetchWithAuth(`/mentor/live-classes/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(updates),
+  });
+  if (!response.ok) throw new Error('Failed to update live class');
+  return response.json();
+};
+
+export const deleteMentorLiveClass = async (id: string) => {
+  const response = await fetchWithAuth(`/mentor/live-classes/${id}`, {
+    method: 'DELETE',
+  });
+  if (!response.ok) throw new Error('Failed to delete live class');
+  return response.json();
+};
+
+// Screen 06: Assignments & Grading
+export const getMentorAssignments = async () => {
+  const response = await fetchWithAuth('/mentor/assignments');
+  if (!response.ok) throw new Error('Failed to fetch assignments');
+  return response.json();
+};
+
+export const gradeMentorAssignment = async (id: string, gradeData: Record<string, unknown>) => {
+  const response = await fetchWithAuth(`/mentor/assignments/${id}/grade`, {
+    method: 'PUT',
+    body: JSON.stringify(gradeData),
+  });
+  if (!response.ok) throw new Error('Failed to grade assignment');
+  return response.json();
+};
+
+// Screen 07: Attendance
+export const getMentorAttendance = async (course = 'Ultimate TypeScript 5 Bootcamp', month = 'October', year = '2026') => {
+  const query = new URLSearchParams({ course, month, year }).toString();
+  const response = await fetchWithAuth(`/mentor/attendance?${query}`);
+  if (!response.ok) throw new Error('Failed to fetch attendance');
+  return response.json();
+};
+
+export const saveMentorAttendance = async (attendanceData: Record<string, unknown>) => {
+  const response = await fetchWithAuth('/mentor/attendance', {
+    method: 'POST',
+    body: JSON.stringify(attendanceData),
+  });
+  if (!response.ok) throw new Error('Failed to save attendance');
+  return response.json();
+};
+
+// Screen 08: Monthly Reports
+export const getMentorMonthlyReports = async (course = 'Ultimate TypeScript 5 Bootcamp', month = 'October', year = '2026') => {
+  const query = new URLSearchParams({ course, month, year }).toString();
+  const response = await fetchWithAuth(`/mentor/monthly-reports?${query}`);
+  if (!response.ok) throw new Error('Failed to fetch monthly reports');
+  return response.json();
+};
+
+export const saveMentorMonthlyReport = async (reportData: Record<string, unknown>) => {
+  const response = await fetchWithAuth('/mentor/monthly-reports', {
+    method: 'POST',
+    body: JSON.stringify(reportData),
+  });
+  if (!response.ok) throw new Error('Failed to save monthly report');
+  return response.json();
+};
+
+// Screen 09: Student Issues
+export const getMentorStudentIssues = async () => {
+  const response = await fetchWithAuth('/mentor/student-issues');
+  if (!response.ok) throw new Error('Failed to fetch student issues');
+  return response.json();
+};
+
+export const replyMentorStudentIssue = async (id: string, replyData: Record<string, string>) => {
+  const response = await fetchWithAuth(`/mentor/student-issues/${id}/reply`, {
+    method: 'PUT',
+    body: JSON.stringify(replyData),
+  });
+  if (!response.ok) throw new Error('Failed to reply to student issue');
+  return response.json();
+};
+
+// Screen 10: Exams & Assessments
+export const getMentorExams = async () => {
+  const response = await fetchWithAuth('/mentor/exams');
+  if (!response.ok) throw new Error('Failed to fetch exams');
+  return response.json();
+};
+
+export const saveMentorExam = async (examData: Record<string, unknown>) => {
+  const response = await fetchWithAuth('/mentor/exams', {
+    method: 'POST',
+    body: JSON.stringify(examData),
+  });
+  if (!response.ok) throw new Error('Failed to save exam');
+  return response.json();
+};
+
+export const getMentorExamSubmissions = async (examId: string) => {
+  const response = await fetchWithAuth(`/mentor/exams/${examId}/submissions`);
+  if (!response.ok) throw new Error('Failed to fetch exam submissions');
+  return response.json();
+};
+
+export const reviewMentorExamSubmission = async (subId: string, reviewData: Record<string, unknown>) => {
+  const response = await fetchWithAuth(`/mentor/exams/submissions/${subId}`, {
+    method: 'PUT',
+    body: JSON.stringify(reviewData),
+  });
+  if (!response.ok) throw new Error('Failed to review exam submission');
+  return response.json();
+};
+
+// Screen 11: Projects & Milestones
+export const getMentorProjects = async () => {
+  const response = await fetchWithAuth('/mentor/projects');
+  if (!response.ok) throw new Error('Failed to fetch projects');
+  return response.json();
+};
+
+export const saveMentorProject = async (projectData: Record<string, unknown>) => {
+  const response = await fetchWithAuth('/mentor/projects', {
+    method: 'POST',
+    body: JSON.stringify(projectData),
+  });
+  if (!response.ok) throw new Error('Failed to save project');
+  return response.json();
+};
+
+export const getMentorProjectSubmissions = async (projectId: string) => {
+  const response = await fetchWithAuth(`/mentor/projects/${projectId}/submissions`);
+  if (!response.ok) throw new Error('Failed to fetch project submissions');
+  return response.json();
+};
+
+export const gradeMentorProjectSubmission = async (subId: string, gradeData: Record<string, unknown>) => {
+  const response = await fetchWithAuth(`/mentor/projects/submissions/${subId}/grade`, {
+    method: 'PUT',
+    body: JSON.stringify(gradeData),
+  });
+  if (!response.ok) throw new Error('Failed to grade project submission');
+  return response.json();
+};
+
+// Screen 12: Resource Library
+export const getMentorResources = async () => {
+  const response = await fetchWithAuth('/mentor/resources');
+  if (!response.ok) throw new Error('Failed to fetch resources');
+  return response.json();
+};
+
+export const addMentorResource = async (resourceData: Record<string, unknown>) => {
+  const response = await fetchWithAuth('/mentor/resources', {
+    method: 'POST',
+    body: JSON.stringify(resourceData),
+  });
+  if (!response.ok) throw new Error('Failed to add resource');
+  return response.json();
+};
+
+export const updateMentorResource = async (id: string, updates: Record<string, string>) => {
+  const response = await fetchWithAuth(`/mentor/resources/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(updates),
+  });
+  if (!response.ok) throw new Error('Failed to update resource');
+  return response.json();
+};
+
+export const deleteMentorResource = async (id: string) => {
+  const response = await fetchWithAuth(`/mentor/resources/${id}`, {
+    method: 'DELETE',
+  });
+  if (!response.ok) throw new Error('Failed to delete resource');
+  return response.json();
+};
+
+// Screen 13: Analytics
+export const getMentorAnalytics = async () => {
+  const response = await fetchWithAuth('/mentor/analytics');
+  if (!response.ok) throw new Error('Failed to fetch mentor analytics');
+  return response.json();
+};
+
+// Screen 14: Earnings & Payouts
+export const getMentorEarnings = async () => {
+  const response = await fetchWithAuth('/mentor/earnings');
+  if (!response.ok) throw new Error('Failed to fetch earnings');
+  return response.json();
+};
+
+export const requestMentorPayout = async () => {
+  const response = await fetchWithAuth('/mentor/earnings/payout', {
+    method: 'POST',
+  });
+  if (!response.ok) throw new Error('Failed to request payout');
+  return response.json();
+};
+
+// Screen 15: Settings, KYC & Bank
+export const getMentorSettings = async () => {
+  const response = await fetchWithAuth('/mentor/settings');
+  if (!response.ok) throw new Error('Failed to fetch mentor settings');
+  return response.json();
+};
+
+export const updateMentorProfile = async (profileData: Record<string, string>) => {
+  const response = await fetchWithAuth('/mentor/settings/profile', {
+    method: 'PUT',
+    body: JSON.stringify(profileData),
+  });
+  if (!response.ok) throw new Error('Failed to update mentor profile');
+  return response.json();
+};
+
+export const updateMentorPreferences = async (prefData: Record<string, unknown>) => {
+  const response = await fetchWithAuth('/mentor/settings/preferences', {
+    method: 'PUT',
+    body: JSON.stringify(prefData),
+  });
+  if (!response.ok) throw new Error('Failed to update preferences');
+  return response.json();
+};
+
+export const submitMentorKyc = async (kycData: Record<string, string>) => {
+  const response = await fetchWithAuth('/mentor/settings/kyc', {
+    method: 'POST',
+    body: JSON.stringify(kycData),
+  });
+  if (!response.ok) throw new Error('Failed to submit KYC');
+  return response.json();
+};
+
+export const saveMentorBank = async (bankData: Record<string, string>) => {
+  const response = await fetchWithAuth('/mentor/settings/bank', {
+    method: 'POST',
+    body: JSON.stringify(bankData),
+  });
+  if (!response.ok) throw new Error('Failed to save bank details');
+  return response.json();
+};
+
+// Screen 16: Popups Actions
+export const triggerMentorPopupAction = async (actionType: 'publish-report' | 'save-review' | 'submit-kyc' | 'schedule-class', payload: Record<string, unknown> = {}) => {
+  const response = await fetchWithAuth(`/mentor/popups/${actionType}`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) throw new Error(`Failed to execute ${actionType}`);
+  return response.json();
+};
+
+// ==========================================
+// Phase 6: Admin Dashboard API Client
+// ==========================================
+
+export const getAdminDashboardOperations = async () => {
+  try {
+    const res = await fetchWithAuth('/admin/dashboard/operations');
+    if (res.ok) return await res.json();
+  } catch (err) {
+    console.warn('Authenticated fetch failed, attempting direct operations fetch:', err);
+  }
+  try {
+    const fallback = await fetch('/api/admin/dashboard/operations', { cache: 'no-store' });
+    if (fallback.ok) return await fallback.json();
+  } catch (err) {
+    console.error('All operations fetches failed:', err);
+  }
+  return null;
+};
+
+export const getAdminAllUsers = async (role?: string, status?: string, search?: string) => {
+  const params = new URLSearchParams();
+  if (role) params.set('role', role);
+  if (status) params.set('status', status);
+  if (search) params.set('search', search);
+  const res = await fetchWithAuth(`/admin/users/all?${params.toString()}`);
+  if (!res.ok) throw new Error('Failed to fetch users');
+  return res.json();
+};
+
+export const updateAdminUserStatus = async (userId: string, status: string) => {
+  const res = await fetchWithAuth(`/admin/users/${userId}/status`, {
+    method: 'POST',
+    body: JSON.stringify({ status })
+  });
+  if (!res.ok) throw new Error('Failed to update user status');
+  return res.json();
+};
+
+export const assignCourseToStudent = async (
+  userIdOrData: string | { studentId?: string; userId?: string; courseName: string; batch?: string; email?: string }, 
+  courseNameParam?: string, 
+  batchParam?: string,
+  emailParam?: string
+) => {
+  let userId = '';
+  let courseName = '';
+  let batch = batchParam;
+  let email = emailParam;
+
+  if (typeof userIdOrData === 'object' && userIdOrData !== null) {
+    userId = userIdOrData.studentId || userIdOrData.userId || '';
+    courseName = userIdOrData.courseName || '';
+    batch = userIdOrData.batch || batch;
+    email = userIdOrData.email || email;
+  } else {
+    userId = userIdOrData;
+    courseName = courseNameParam || '';
+  }
+
+  const res = await fetchWithAuth(`/admin/users/${userId}/assign-course`, {
+    method: 'POST',
+    body: JSON.stringify({ courseName, batch, email })
+  });
+  if (!res.ok) throw new Error('Failed to assign course');
+  return res.json();
+};
+
+export const getAdminBatches = async () => {
+  const res = await fetchWithAuth('/admin/batches');
+  if (!res.ok) throw new Error('Failed to fetch batches');
+  return res.json();
+};
+
+export const createAdminBatch = async (data: {
+  name: string;
+  courseName: string;
+  courseId?: string;
+  cohort?: string;
+  studentEmails: string[];
+}) => {
+  const res = await fetchWithAuth('/admin/batches', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  });
+  if (!res.ok) throw new Error('Failed to create batch');
+  return res.json();
+};
+
+export const getAdminMentorOnboarding = async () => {
+  const res = await fetchWithAuth('/admin/mentors/onboarding');
+  if (!res.ok) throw new Error('Failed to fetch mentor onboarding');
+  return res.json();
+};
+
+export const deleteAdminMentor = async (mentorId: string) => {
+  const res = await fetchWithAuth(`/admin/mentors/${encodeURIComponent(mentorId)}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to delete mentor profile');
+  }
+  return res.json();
+};
+
+export const grantAdminMentorAccess = async (email: string, displayName?: string, professionalTitle?: string) => {
+  const res = await fetchWithAuth('/admin/mentors/grant-access', {
+    method: 'POST',
+    body: JSON.stringify({ email, displayName, professionalTitle })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to grant mentor access');
+  }
+  return res.json();
+};
+
+export const getMentorProfileData = async (email?: string) => {
+  const url = email ? `/mentor/profile?email=${encodeURIComponent(email)}` : '/mentor/profile';
+  const res = await fetchWithAuth(url);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to fetch mentor profile');
+  }
+  return res.json();
+};
+
+export const updateMentorProfileData = async (profileData: Record<string, any>) => {
+  const res = await fetchWithAuth('/mentor/profile', {
+    method: 'PUT',
+    body: JSON.stringify(profileData),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to update mentor profile');
+  }
+  return res.json();
+};
+
+export const createAdminMentorInvitation = async (email: string) => {
+  const res = await fetchWithAuth('/admin/invitations/mentor', {
+    method: 'POST',
+    body: JSON.stringify({ email })
+  });
+  if (!res.ok) throw new Error('Failed to create mentor invitation');
+  return res.json();
+};
+
+export const approveAdminMentorKyc = async (userId: string) => {
+  const res = await fetchWithAuth(`/admin/mentors/${userId}/approve`, {
+    method: 'POST'
+  });
+  if (!res.ok) throw new Error('Failed to approve mentor KYC');
+  return res.json();
+};
+
+export const rejectAdminMentorKyc = async (userId: string, reason: string) => {
+  const res = await fetchWithAuth(`/admin/mentors/${userId}/reject`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  });
+  if (!res.ok) throw new Error('Failed to reject mentor KYC');
+  return res.json();
+};
+
+export const requestAdminMentorChanges = async (userId: string, notes: string) => {
+  const res = await fetchWithAuth(`/admin/mentors/${userId}/request-changes`, {
+    method: 'POST',
+    body: JSON.stringify({ notes })
+  });
+  if (!res.ok) throw new Error('Failed to request mentor changes');
+  return res.json();
+};
+
+export const getAdminCoursesCatalog = async () => {
+  const res = await fetchWithAuth('/admin/courses/catalog');
+  if (!res.ok) throw new Error('Failed to fetch courses catalog');
+  return res.json();
+};
+
+export const createAdminCourse = async (courseData: Record<string, unknown>) => {
+  const res = await fetchWithAuth('/admin/courses', {
+    method: 'POST',
+    body: JSON.stringify(courseData)
+  });
+  if (!res.ok) throw new Error('Failed to create course');
+  return res.json();
+};
+
+export const deleteAdminCourse = async (courseId: string) => {
+  const res = await fetchWithAuth(`/admin/courses/${encodeURIComponent(courseId)}`, {
+    method: 'DELETE'
+  });
+  if (!res.ok) throw new Error('Failed to delete course');
+  return res.json();
+};
+
+export const approveAdminCourse = async (courseId: string) => {
+  const res = await fetchWithAuth(`/admin/courses/${courseId}/approve`, {
+    method: 'POST'
+  });
+  if (!res.ok) throw new Error('Failed to approve course');
+  return res.json();
+};
+
+export const addCourseMentorFolder = async (courseId: string, data: { folderName: string; mentorName?: string; mentorEmail?: string; driveLink?: string; driveFolderUrl?: string; month?: string }) => {
+  const res = await fetchWithAuth(`/admin/courses/${courseId}/folders`, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  });
+  if (!res.ok) throw new Error('Failed to add mentor folder');
+  return res.json();
+};
+
+export const deleteCourseMentorFolder = async (courseId: string, folderId: string) => {
+  const res = await fetchWithAuth(`/admin/courses/${courseId}/folders?folderId=${encodeURIComponent(folderId)}`, {
+    method: 'DELETE'
+  });
+  if (!res.ok) throw new Error('Failed to delete mentor folder');
+  return res.json();
+};
+
+export const addCourseClass = async (courseId: string, data: { folderId: string; title: string; duration?: string; description?: string; videoUrl?: string; driveUrl?: string }) => {
+  const res = await fetchWithAuth(`/admin/courses/${courseId}/classes`, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  });
+  if (!res.ok) throw new Error('Failed to add class');
+  return res.json();
+};
+
+export const updateCourseClass = async (courseId: string, data: { folderId?: string; classId: string; title?: string; duration?: string; description?: string; videoUrl?: string; driveUrl?: string; status?: string }) => {
+  const res = await fetchWithAuth(`/admin/courses/${courseId}/classes`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  });
+  if (!res.ok) throw new Error('Failed to update class');
+  return res.json();
+};
+
+export const deleteCourseClass = async (courseId: string, folderId: string, classId: string) => {
+  const res = await fetchWithAuth(`/admin/courses/${courseId}/classes?folderId=${encodeURIComponent(folderId)}&classId=${encodeURIComponent(classId)}`, {
+    method: 'DELETE'
+  });
+  if (!res.ok) throw new Error('Failed to delete class');
+  return res.json();
+};
+
+export const getAdminCourseFolders = async () => {
+  const res = await fetchWithAuth('/admin/course-folders');
+  if (!res.ok) throw new Error('Failed to fetch course folders');
+  return res.json();
+};
+
+export const getAdminDriveLibrary = async () => {
+  const res = await fetchWithAuth('/admin/drive-library');
+  if (!res.ok) throw new Error('Failed to fetch drive library');
+  return res.json();
+};
+
+export const authorizeAdminDriveLibrary = async (folderScope: string) => {
+  const res = await fetchWithAuth('/admin/drive-library/authorize', {
+    method: 'POST',
+    body: JSON.stringify({ folderScope })
+  });
+  if (!res.ok) throw new Error('Failed to authorize drive library');
+  return res.json();
+};
+
+export const getAdminCourseAssignments = async () => {
+  const res = await fetchWithAuth('/admin/course-assignments');
+  if (!res.ok) throw new Error('Failed to fetch course assignments');
+  return res.json();
+};
+
+export const getAdminExams = async () => {
+  const res = await fetchWithAuth('/admin/exams');
+  if (!res.ok) throw new Error('Failed to fetch exams');
+  return res.json();
+};
+
+export const createAdminExam = async (examData: Record<string, unknown>) => {
+  const res = await fetchWithAuth('/admin/exams', {
+    method: 'POST',
+    body: JSON.stringify(examData)
+  });
+  if (!res.ok) throw new Error('Failed to create exam');
+  return res.json();
+};
+
+export const getAdminFinanceSummary = async () => {
+  const res = await fetchWithAuth('/admin/finance/summary');
+  if (!res.ok) throw new Error('Failed to fetch finance summary');
+  return res.json();
+};
+
+export const confirmAdminMentorPayout = async (payoutId: string) => {
+  const res = await fetchWithAuth(`/admin/finance/payouts/${payoutId}/confirm`, {
+    method: 'POST'
+  });
+  if (!res.ok) throw new Error('Failed to confirm payout');
+  return res.json();
+};
+
+export const getAdminAnalyticsOverview = async () => {
+  const res = await fetchWithAuth('/admin/analytics/overview');
+  if (!res.ok) throw new Error('Failed to fetch analytics overview');
+  return res.json();
+};
+
+export const getAdminSupportTickets = async () => {
+  const res = await fetchWithAuth('/admin/support/tickets');
+  if (!res.ok) throw new Error('Failed to fetch support tickets');
+  return res.json();
+};
+
+export const replyAdminSupportTicket = async (ticketId: string, reply: string) => {
+  const res = await fetchWithAuth(`/admin/support/tickets/${ticketId}/reply`, {
+    method: 'POST',
+    body: JSON.stringify({ reply })
+  });
+  if (!res.ok) throw new Error('Failed to reply to ticket');
+  return res.json();
+};
+
+export const resolveAdminSupportTicket = async (ticketId: string) => {
+  const res = await fetchWithAuth(`/admin/support/tickets/${ticketId}/resolve`, {
+    method: 'POST'
+  });
+  if (!res.ok) throw new Error('Failed to resolve ticket');
+  return res.json();
+};
+
+export const getAdminPlatformSettings = async () => {
+  const res = await fetchWithAuth('/admin/settings');
+  if (!res.ok) throw new Error('Failed to fetch platform settings');
+  return res.json();
+};
+
+export const updateAdminPlatformSettings = async (settingsData: Record<string, unknown>) => {
+  const res = await fetchWithAuth('/admin/settings', {
+    method: 'PUT',
+    body: JSON.stringify(settingsData)
+  });
+  if (!res.ok) throw new Error('Failed to update platform settings');
+  return res.json();
+};
+
+

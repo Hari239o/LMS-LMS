@@ -1,0 +1,42 @@
+import { NextResponse } from 'next/server';
+import { getCollection } from '@/lib/server/db';
+import { authenticateRequest } from '@/lib/server/auth';
+import { Course } from '@/lib/server/types';
+
+export async function POST(req: Request) {
+  try {
+    const authResult = await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json({ error: authResult.error || 'Forbidden' }, { status: 403 });
+    }
+
+    const body = await req.json();
+    const { title, name, description, instructor, code, thumbnail } = body;
+
+    const courseTitle = title || name;
+    if (!courseTitle) {
+      return NextResponse.json({ error: 'Title is required' }, { status: 400 });
+    }
+
+    const coursesCol = await getCollection<Course>('courses');
+    const now = Date.now();
+
+    const course: Course = {
+      title: courseTitle.trim(),
+      code: code || `CRS-${Math.floor(100 + Math.random() * 900)}`,
+      instructor: instructor || 'Enterprise Faculty',
+      description: description || 'Master level industry-standard technical course.',
+      thumbnail: thumbnail || null,
+      status: 'Active',
+      enrolledCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const res = await coursesCol.insertOne(course);
+    return NextResponse.json({ ...course, id: res.insertedId.toString() });
+  } catch (error: any) {
+    console.error('Error creating admin course:', error);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+  }
+}
