@@ -420,11 +420,8 @@ export default function AdminCoursesPage() {
     try {
       await addCourseMentorFolder(courseId, {
         folderName: newFolderName.trim(),
-        mentorName: newFolderMentor.trim() || activeDrillDownCourse.instructor || "Assigned Mentor",
-        mentorEmail: "mentor@geonixa.com",
+        mentorName: newFolderMentor.trim() || activeDrillDownCourse.assignedMentorName || activeDrillDownCourse.instructor || "Assigned Mentor",
         month: newFolderMonth.trim() || "November 2026",
-        driveLink: newFolderDriveLink.trim() || undefined,
-        driveFolderUrl: newFolderDriveLink.trim() || undefined
       });
       setNewFolderName("");
       setNewFolderMentor("");
@@ -432,10 +429,10 @@ export default function AdminCoursesPage() {
       setNewFolderDriveLink("");
       setShowAddFolder(false);
       await loadCourses();
-      alert("Mentor subfolder created with Google Drive link!");
+      alert("Course created successfully!");
     } catch (err) {
       console.error(err);
-      alert("Failed to create mentor subfolder");
+      alert("Failed to create course");
     }
   };
 
@@ -548,7 +545,7 @@ export default function AdminCoursesPage() {
                 className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>+ Create course</span>
+                <span>Create Course</span>
               </button>
               <Link
                 href="/admin/courses/create"
@@ -669,7 +666,7 @@ export default function AdminCoursesPage() {
                       className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-extrabold rounded-xl flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>+ Add Mentor Subfolder</span>
+                      <span>ADD COURSE</span>
                     </button>
                     <button
                       onClick={() => handleOpenEditCourse(activeDrillDownCourse)}
@@ -703,17 +700,9 @@ export default function AdminCoursesPage() {
               <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-sm space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
                   <div>
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-xl bg-[#FFF4ED] text-[#FF5500] flex items-center justify-center font-bold text-sm">
-                        📂
-                      </div>
-                      <h3 className="text-base font-extrabold text-[#0F172A]">
-                        Month-Wise & Mentor-Wise Course Cards
-                      </h3>
-                    </div>
-                    <p className="text-xs text-[#64748B] mt-1">
-                      Each card represents a course batch (month/mentor). Inside each card, add and manage Class 1, Class 2, Class 3, Class 4, Class 5 with Google Drive videos.
-                    </p>
+                    <h3 className="text-base font-extrabold text-[#0F172A]">
+                      Month-Wise &amp; Mentor-Wise Course Cards
+                    </h3>
                   </div>
 
                   <button
@@ -722,22 +711,20 @@ export default function AdminCoursesPage() {
                       setNewFolderName("");
                       setNewFolderMentor(activeDrillDownCourse.assignedMentorName || activeDrillDownCourse.instructor || "");
                       setNewFolderMonth(new Date().toLocaleString("en-US", { month: "long", year: "numeric" }));
-                      setNewFolderDriveLink("");
                     }}
                     className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-sm self-start sm:self-auto cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>+ Add Month / Mentor Course Card</span>
+                    <span>ADD COURSE</span>
                   </button>
                 </div>
 
                 {/* Form to Add New Subfolder / Batch Card */}
                 {showAddFolder && (
-                  <form onSubmit={handleAddFolder} className="p-5 bg-[#FFF4ED]/40 border border-[#FFCCB3] rounded-2xl space-y-3.5">
+                  <form onSubmit={handleAddFolder} className="p-5 bg-white border border-[#E2E8F0] rounded-2xl space-y-4 shadow-sm">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-extrabold text-[#0F172A] flex items-center gap-1.5">
-                        <Folder className="w-4 h-4 text-[#FF5500]" />
-                        Create New Month/Mentor Course Card
+                      <span className="text-xs font-extrabold text-[#0F172A]">
+                        Add Course
                       </span>
                       <button 
                         type="button" 
@@ -750,10 +737,10 @@ export default function AdminCoursesPage() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                       <div>
-                        <label className="block text-[11px] font-bold text-[#64748B] mb-1">Batch / Course Title *</label>
+                        <label className="block text-[11px] font-bold text-[#64748B] mb-1">Course Title *</label>
                         <input
                           type="text"
-                          placeholder="e.g. November 2026 Batch or Alpha Cohort"
+                          placeholder="e.g. November 2026 Batch"
                           value={newFolderName}
                           onChange={(e) => setNewFolderName(e.target.value)}
                           className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] font-semibold outline-none focus:border-[#FF5500]"
@@ -771,7 +758,7 @@ export default function AdminCoursesPage() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-[#64748B] mb-1">Month / Cohort Tag</label>
+                        <label className="block text-[11px] font-bold text-[#64748B] mb-1">Month / Cohort</label>
                         <input
                           type="text"
                           placeholder="e.g. November 2026"
@@ -782,30 +769,17 @@ export default function AdminCoursesPage() {
                       </div>
                     </div>
 
-                    <div>
-                      <label className="block text-[11px] font-bold text-[#64748B] mb-1">
-                        Google Drive Folder / Share Link (Optional)
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="https://drive.google.com/drive/folders/... or file URL"
-                        value={newFolderDriveLink}
-                        onChange={(e) => setNewFolderDriveLink(e.target.value)}
-                        className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none font-mono focus:border-[#FF5500]"
-                      />
-                    </div>
-
                     <div className="flex items-center gap-2 pt-1">
                       <button
                         type="submit"
-                        className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-sm transition-colors cursor-pointer"
+                        className="px-5 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-sm transition-colors cursor-pointer"
                       >
-                        Create Course Card
+                        ADD COURSE
                       </button>
                       <button
                         type="button"
                         onClick={() => setShowAddFolder(false)}
-                        className="px-3 py-2 bg-white border border-[#E2E8F0] text-slate-600 text-xs font-bold rounded-xl hover:bg-slate-50 cursor-pointer"
+                        className="px-4 py-2 bg-white border border-[#E2E8F0] text-slate-600 text-xs font-bold rounded-xl hover:bg-slate-50 cursor-pointer"
                       >
                         Cancel
                       </button>
@@ -825,7 +799,7 @@ export default function AdminCoursesPage() {
                       onClick={() => setShowAddFolder(true)}
                       className="mt-4 px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
                     >
-                      + Create First Course Card
+                      Create Course Card
                     </button>
                   </div>
                 ) : (
@@ -846,17 +820,6 @@ export default function AdminCoursesPage() {
                                 🗓️ {folder.month || "Active Batch"}
                               </span>
                               <div className="flex items-center gap-1">
-                                {folder.driveFolderUrl && (
-                                  <a
-                                    href={folder.driveFolderUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="p-1 bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors"
-                                    title="Open Google Drive Folder"
-                                  >
-                                    <ExternalLink className="w-3 h-3" />
-                                  </a>
-                                )}
                                 <button
                                   onClick={() => handleDeleteFolder(folder.id, folder.name)}
                                   className="p-1 bg-white/10 hover:bg-red-500/80 text-white rounded-lg transition-colors cursor-pointer"
@@ -912,9 +875,6 @@ export default function AdminCoursesPage() {
                                           </p>
                                           <p className="text-[10px] text-slate-500 flex items-center gap-1.5">
                                             <span>⏱ {cls.duration || "45m"}</span>
-                                            {(cls.driveFileId || (cls.videoUrl && cls.videoUrl.includes("drive.google.com"))) && (
-                                              <span className="text-blue-600 font-bold">• 📁 Drive</span>
-                                            )}
                                           </p>
                                         </div>
                                       </div>
@@ -1021,7 +981,7 @@ export default function AdminCoursesPage() {
                                 className="w-full py-2 bg-[#F8FAFC] hover:bg-[#FFF4ED] hover:text-[#FF5500] border border-[#E2E8F0] hover:border-[#FFCCB3] text-slate-700 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer mt-2"
                               >
                                 <Plus className="w-3.5 h-3.5 text-[#FF5500]" />
-                                <span>+ Add Class {classesList.length + 1}</span>
+                                <span>Add Class {classesList.length + 1}</span>
                               </button>
                             )}
                           </div>
@@ -1084,7 +1044,7 @@ export default function AdminCoursesPage() {
                     onClick={() => setShowCreateModal(true)}
                     className="px-4 py-2 bg-[#FF5500] text-white text-xs font-bold rounded-xl shadow-xs"
                   >
-                    + Create Course
+                    Create Course
                   </button>
                 </div>
               ) : (

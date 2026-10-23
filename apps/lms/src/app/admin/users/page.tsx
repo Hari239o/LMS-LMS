@@ -326,7 +326,7 @@ function AdminUsersContent() {
                 className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-sm hover:shadow active:scale-95 whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>+ Create Batch</span>
+                <span>Create Batch</span>
               </button>
             </div>
           }
@@ -614,7 +614,7 @@ function AdminUsersContent() {
                   className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-sm self-start sm:self-auto"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>+ Create New Batch</span>
+                  <span>Create New Batch</span>
                 </button>
               </div>
 
@@ -640,7 +640,7 @@ function AdminUsersContent() {
                     className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 transition-all shadow-sm active:scale-95"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>+ Create First Batch</span>
+                    <span>Create First Batch</span>
                   </button>
                 </div>
               ) : (
