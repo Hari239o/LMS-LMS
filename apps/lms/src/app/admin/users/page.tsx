@@ -7,6 +7,7 @@ import {
   getAdminAllUsers, 
   getAdminBatches,
   createAdminBatch,
+  getAdminCoursesCatalog,
   getCourses,
   updateAdminUserStatus, 
   assignCourseToStudent 
@@ -23,7 +24,8 @@ import {
   X, 
   RefreshCw,
   ArrowRight,
-  UserPlus
+  UserPlus,
+  Folder
 } from "lucide-react";
 
 interface StudentUser {
@@ -68,6 +70,13 @@ interface CourseItem {
   code?: string;
   instructor?: string;
   category?: string;
+  mentorFolders?: Array<{
+    id: string;
+    name: string;
+    mentorName?: string;
+    month?: string;
+    classes?: any[];
+  }>;
 }
 
 function AdminUsersContent() {
@@ -90,7 +99,8 @@ function AdminUsersContent() {
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [targetStudent, setTargetStudent] = useState<StudentUser | null>(null);
   const [selectedCourseName, setSelectedCourseName] = useState("");
-  const [selectedBatchOption, setSelectedBatchOption] = useState<"existing" | "new" | "none">("existing");
+  const [selectedBatchOption, setSelectedBatchOption] = useState<"subfolder" | "existing" | "new" | "none">("subfolder");
+  const [chosenSubfolder, setChosenSubfolder] = useState("");
   const [chosenExistingBatch, setChosenExistingBatch] = useState("");
   const [customBatchName, setCustomBatchName] = useState("");
   const [assigningLoading, setAssigningLoading] = useState(false);
@@ -119,7 +129,7 @@ function AdminUsersContent() {
       const [uData, bData, cData] = await Promise.all([
         getAdminAllUsers("STUDENT"),
         getAdminBatches().catch(() => []),
-        getCourses().catch(() => [])
+        getAdminCoursesCatalog().catch(() => getCourses().catch(() => []))
       ]);
 
       const validStudents = Array.isArray(uData) ? uData : [];
@@ -180,7 +190,11 @@ function AdminUsersContent() {
     setTargetStudent(student);
     const defaultCourse = courses[0]?.name || courses[0]?.title || "web development";
     setSelectedCourseName(defaultCourse);
-    if (student.batch) {
+    const matched = courses.find((c) => (c.name || c.title) === defaultCourse || c.id === defaultCourse || c._id === defaultCourse);
+    if (matched?.mentorFolders && matched.mentorFolders.length > 0) {
+      setSelectedBatchOption("subfolder");
+      setChosenSubfolder(matched.mentorFolders[0].name);
+    } else if (student.batch) {
       setSelectedBatchOption("existing");
       setChosenExistingBatch(student.batch);
     } else {
@@ -196,7 +210,9 @@ function AdminUsersContent() {
     if (!targetStudent || !selectedCourseName) return;
 
     let finalBatch = "";
-    if (selectedBatchOption === "existing") {
+    if (selectedBatchOption === "subfolder") {
+      finalBatch = chosenSubfolder;
+    } else if (selectedBatchOption === "existing") {
       finalBatch = chosenExistingBatch;
     } else if (selectedBatchOption === "new") {
       finalBatch = customBatchName.trim();
@@ -764,9 +780,14 @@ function AdminUsersContent() {
                 <select
                   value={selectedCourseName}
                   onChange={(e) => {
-                    setSelectedCourseName(e.target.value);
-                    if (selectedBatchOption === "new") {
-                      setCustomBatchName(`${e.target.value} - Batch Alpha`);
+                    const cVal = e.target.value;
+                    setSelectedCourseName(cVal);
+                    const matched = courses.find((c) => (c.name || c.title) === cVal || c.id === cVal || c._id === cVal);
+                    if (matched?.mentorFolders && matched.mentorFolders.length > 0) {
+                      setSelectedBatchOption("subfolder");
+                      setChosenSubfolder(matched.mentorFolders[0].name);
+                    } else if (selectedBatchOption === "new") {
+                      setCustomBatchName(`${cVal} - Batch Alpha`);
                     }
                   }}
                   required
@@ -774,92 +795,141 @@ function AdminUsersContent() {
                 >
                   {courses.map((c) => {
                     const cName = c.name || c.title || "Course";
+                    const fCount = c.mentorFolders?.length || 0;
                     return (
                       <option key={c.id || c._id || cName} value={cName}>
-                        {cName} {c.code ? `(${c.code})` : ""}
+                        {cName} {c.code ? `(${c.code})` : ""} {fCount > 0 ? `• [${fCount} Subfolder Batches]` : ""}
                       </option>
                     );
                   })}
                 </select>
                 <p className="text-[10px] text-[#94A3B8] mt-1">
-                  Loading directly from active MongoDB catalog ({courses.length} courses available).
+                  Loading courses from active MongoDB catalog ({courses.length} courses).
                 </p>
               </div>
 
               {/* Batch Assignment Options */}
-              <div>
-                <label className="block text-xs font-bold text-[#0F172A] mb-1.5">
-                  Batch & Cohort Association
-                </label>
-                
-                <div className="grid grid-cols-3 gap-2 mb-3">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedBatchOption("existing")}
-                    className={`py-2 px-2.5 rounded-xl text-[11px] font-bold border transition-all ${
-                      selectedBatchOption === "existing"
-                        ? "border-[#FF5500] bg-[#FFF4ED] text-[#FF5500]"
-                        : "border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] hover:bg-slate-100"
-                    }`}
-                  >
-                    Existing Batch
-                  </button>
+              {(() => {
+                const matchedCourse = courses.find((c) => (c.name || c.title) === selectedCourseName || c.id === selectedCourseName || c._id === selectedCourseName);
+                const subfolders = matchedCourse?.mentorFolders || [];
+                const hasSubfolders = subfolders.length > 0;
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedBatchOption("new");
-                      if (!customBatchName) {
-                        setCustomBatchName(`${selectedCourseName} - Batch Beta`);
-                      }
-                    }}
-                    className={`py-2 px-2.5 rounded-xl text-[11px] font-bold border transition-all ${
-                      selectedBatchOption === "new"
-                        ? "border-[#FF5500] bg-[#FFF4ED] text-[#FF5500]"
-                        : "border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] hover:bg-slate-100"
-                    }`}
-                  >
-                    + New Batch
-                  </button>
+                return (
+                  <div>
+                    <label className="block text-xs font-bold text-[#0F172A] mb-1.5">
+                      Batch &amp; Cohort Association
+                    </label>
+                    
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+                      {hasSubfolders && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedBatchOption("subfolder");
+                            if (!chosenSubfolder && subfolders.length > 0) {
+                              setChosenSubfolder(subfolders[0].name);
+                            }
+                          }}
+                          className={`py-2 px-2.5 rounded-xl text-[11px] font-bold border transition-all ${
+                            selectedBatchOption === "subfolder"
+                              ? "border-[#FF5500] bg-[#FFF4ED] text-[#FF5500] shadow-2xs"
+                              : "border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] hover:bg-slate-100"
+                          }`}
+                        >
+                          📂 Subfolder Batch ({subfolders.length})
+                        </button>
+                      )}
 
-                  <button
-                    type="button"
-                    onClick={() => setSelectedBatchOption("none")}
-                    className={`py-2 px-2.5 rounded-xl text-[11px] font-bold border transition-all ${
-                      selectedBatchOption === "none"
-                        ? "border-[#FF5500] bg-[#FFF4ED] text-[#FF5500]"
-                        : "border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] hover:bg-slate-100"
-                    }`}
-                  >
-                    Individual (No Batch)
-                  </button>
-                </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBatchOption("existing")}
+                        className={`py-2 px-2.5 rounded-xl text-[11px] font-bold border transition-all ${
+                          selectedBatchOption === "existing"
+                            ? "border-[#FF5500] bg-[#FFF4ED] text-[#FF5500] shadow-2xs"
+                            : "border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] hover:bg-slate-100"
+                        }`}
+                      >
+                        Existing Batch
+                      </button>
 
-                {selectedBatchOption === "existing" && (
-                  <select
-                    value={chosenExistingBatch}
-                    onChange={(e) => setChosenExistingBatch(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#FF5500] focus:bg-white rounded-xl text-xs font-semibold text-[#0F172A] outline-none"
-                  >
-                    <option value="">Select an existing batch...</option>
-                    {batches.map((b) => (
-                      <option key={b.name} value={b.name}>
-                        {b.name} ({b.studentCount} students · {b.courseName})
-                      </option>
-                    ))}
-                  </select>
-                )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedBatchOption("new");
+                          if (!customBatchName) {
+                            setCustomBatchName(`${selectedCourseName} - Batch Beta`);
+                          }
+                        }}
+                        className={`py-2 px-2.5 rounded-xl text-[11px] font-bold border transition-all ${
+                          selectedBatchOption === "new"
+                            ? "border-[#FF5500] bg-[#FFF4ED] text-[#FF5500] shadow-2xs"
+                            : "border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] hover:bg-slate-100"
+                        }`}
+                      >
+                        + New Batch
+                      </button>
 
-                {selectedBatchOption === "new" && (
-                  <input
-                    type="text"
-                    placeholder="e.g. Web Development - Batch 2"
-                    value={customBatchName}
-                    onChange={(e) => setCustomBatchName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#FF5500] focus:bg-white rounded-xl text-xs font-semibold text-[#0F172A] outline-none"
-                  />
-                )}
-              </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBatchOption("none")}
+                        className={`py-2 px-2.5 rounded-xl text-[11px] font-bold border transition-all ${
+                          selectedBatchOption === "none"
+                            ? "border-[#FF5500] bg-[#FFF4ED] text-[#FF5500] shadow-2xs"
+                            : "border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] hover:bg-slate-100"
+                        }`}
+                      >
+                        All Tracks (No Batch)
+                      </button>
+                    </div>
+
+                    {selectedBatchOption === "subfolder" && hasSubfolders && (
+                      <div className="space-y-1.5">
+                        <select
+                          value={chosenSubfolder}
+                          onChange={(e) => setChosenSubfolder(e.target.value)}
+                          className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#FFCCB3] focus:border-[#FF5500] focus:bg-white rounded-xl text-xs font-bold text-[#0F172A] outline-none"
+                          required
+                        >
+                          <option value="">Select a Month/Mentor Subfolder Course...</option>
+                          {subfolders.map((f) => (
+                            <option key={f.id} value={f.name}>
+                              📂 {f.name} ({f.month || "Current"} · Mentor: {f.mentorName || "Faculty"} · {f.classes?.length || 0} Classes)
+                            </option>
+                          ))}
+                        </select>
+                        <p className="text-[10px] text-slate-500 italic">
+                          The student will only have access to classes in this specific month/mentor subfolder card.
+                        </p>
+                      </div>
+                    )}
+
+                    {selectedBatchOption === "existing" && (
+                      <select
+                        value={chosenExistingBatch}
+                        onChange={(e) => setChosenExistingBatch(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#FF5500] focus:bg-white rounded-xl text-xs font-semibold text-[#0F172A] outline-none"
+                      >
+                        <option value="">Select an existing batch...</option>
+                        {batches.map((b) => (
+                          <option key={b.name} value={b.name}>
+                            {b.name} ({b.studentCount} students · {b.courseName})
+                          </option>
+                        ))}
+                      </select>
+                    )}
+
+                    {selectedBatchOption === "new" && (
+                      <input
+                        type="text"
+                        placeholder="e.g. Web Development - Batch 2"
+                        value={customBatchName}
+                        onChange={(e) => setCustomBatchName(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#FF5500] focus:bg-white rounded-xl text-xs font-semibold text-[#0F172A] outline-none"
+                      />
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Action Buttons */}
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">

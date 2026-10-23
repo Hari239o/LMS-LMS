@@ -38,7 +38,6 @@ import {
   List,
   Layers
 } from "lucide-react";
-import { ConfirmCourseAssignmentModal } from "@/components/admin/AdminModals";
 
 export const COVER_PRESETS = [
   {
@@ -145,6 +144,7 @@ interface CourseCatalogItem {
   code?: string;
   instructor?: string;
   mentor?: string;
+  assignedMentorName?: string;
   description?: string;
   category?: string;
   level?: string;
@@ -217,7 +217,6 @@ export default function AdminCoursesPage() {
 
   // Video preview modal
   const [previewClass, setPreviewClass] = useState<ClassItem | null>(null);
-  const [assignModalOpen, setAssignModalOpen] = useState(false);
 
   // Expanded folders map
   const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
@@ -262,79 +261,7 @@ export default function AdminCoursesPage() {
   }, []);
 
   
-  // Subfolder Student Assignment State
-  const [subfolderToAssign, setSubfolderToAssign] = useState<FolderItem | null>(null);
-  const [studentList, setStudentList] = useState<Array<{ id: string; name: string; email: string }>>([]);
-  const [selectedStudentEmails, setSelectedStudentEmails] = useState<string[]>([]);
-  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
-  const [studentSearchQuery, setStudentSearchQuery] = useState("");
-  const [loadingStudents, setLoadingStudents] = useState(false);
-  const [savingSubfolderAssign, setSavingSubfolderAssign] = useState(false);
 
-  const handleOpenAssignSubfolder = async (folder: FolderItem) => {
-    setSubfolderToAssign(folder);
-    setSelectedStudentEmails(folder.assignedStudentEmails || []);
-    setSelectedStudentIds(folder.assignedStudentIds || []);
-    setStudentSearchQuery("");
-    setLoadingStudents(true);
-    try {
-      const res = await fetch("/api/admin/users/all?role=STUDENT");
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data)) setStudentList(data);
-      }
-    } catch (err) {
-      console.error("Failed to load students:", err);
-    } finally {
-      setLoadingStudents(false);
-    }
-  };
-
-  const handleToggleStudentSelect = (st: { id: string; email: string }) => {
-    const sEmail = (st.email || "").toLowerCase();
-    const sId = st.id;
-    if (selectedStudentEmails.includes(sEmail)) {
-      setSelectedStudentEmails(selectedStudentEmails.filter((e) => e !== sEmail));
-      setSelectedStudentIds(selectedStudentIds.filter((id) => id !== sId));
-    } else {
-      setSelectedStudentEmails([...selectedStudentEmails, sEmail]);
-      setSelectedStudentIds([...selectedStudentIds, sId]);
-    }
-  };
-
-  const handleSaveSubfolderAssignment = async () => {
-    if (!activeDrillDownCourse || !subfolderToAssign) return;
-    const courseId = activeDrillDownCourse.id || activeDrillDownCourse._id;
-    if (!courseId) return;
-
-    try {
-      setSavingSubfolderAssign(true);
-      const res = await fetch(`/api/admin/courses/${courseId}/folders`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          folderId: subfolderToAssign.id,
-          studentEmails: selectedStudentEmails,
-          studentIds: selectedStudentIds,
-        }),
-      });
-
-      if (!res.ok) throw new Error("Failed to assign students");
-      alert(`Success! Assigned ${selectedStudentEmails.length} students to "${subfolderToAssign.name}". Only assigned students will see this course batch.`);
-      setSubfolderToAssign(null);
-      await loadCourses();
-    } catch (err) {
-      console.error(err);
-      alert("Failed to save student assignments.");
-    } finally {
-      setSavingSubfolderAssign(false);
-    }
-  };
-
-  const filteredStudentList = studentList.filter((s) => {
-    const q = studentSearchQuery.toLowerCase();
-    return (s.name || "").toLowerCase().includes(q) || (s.email || "").toLowerCase().includes(q);
-  });
 
   const activeDrillDownCourse = useMemo(() => {
     if (!drillDownCourseId) return null;
@@ -772,37 +699,45 @@ export default function AdminCoursesPage() {
                 </div>
               </div>
 
-              {/* Subfolder Hierarchy & Classes Section */}
-              <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#F1F5F9] pb-4">
+              {/* Section 2: Month-Wise & Mentor-Wise Course Cards Grid */}
+              <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-sm space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
                   <div>
                     <div className="flex items-center gap-2">
-                      <Folder className="w-5 h-5 text-[#FF5500]" />
+                      <div className="w-8 h-8 rounded-xl bg-[#FFF4ED] text-[#FF5500] flex items-center justify-center font-bold text-sm">
+                        📂
+                      </div>
                       <h3 className="text-base font-extrabold text-[#0F172A]">
-                        Mentor-Wise &amp; Month-Wise Subfolders
+                        Month-Wise & Mentor-Wise Course Cards
                       </h3>
                     </div>
                     <p className="text-xs text-[#64748B] mt-1">
-                      Each subfolder represents a mentor cohort or monthly batch. Classes contain Google Drive video links streamed live to authorized students.
+                      Each card represents a course batch (month/mentor). Inside each card, add and manage Class 1, Class 2, Class 3, Class 4, Class 5 with Google Drive videos.
                     </p>
                   </div>
 
                   <button
-                    onClick={() => setShowAddFolder(true)}
-                    className="px-3 py-1.5 bg-[#FFF4ED] hover:bg-[#FFE2D5] text-[#FF5500] border border-[#FFCCB3] text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer w-fit"
+                    onClick={() => {
+                      setShowAddFolder(!showAddFolder);
+                      setNewFolderName("");
+                      setNewFolderMentor(activeDrillDownCourse.assignedMentorName || activeDrillDownCourse.instructor || "");
+                      setNewFolderMonth(new Date().toLocaleString("en-US", { month: "long", year: "numeric" }));
+                      setNewFolderDriveLink("");
+                    }}
+                    className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-sm self-start sm:self-auto cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>+ Add Subfolder</span>
+                    <span>+ Add Month / Mentor Course Card</span>
                   </button>
                 </div>
 
-                {/* Add Subfolder Inline Form */}
+                {/* Form to Add New Subfolder / Batch Card */}
                 {showAddFolder && (
-                  <form onSubmit={handleAddFolder} className="p-5 bg-[#FFF4ED]/50 border border-[#FFCCB3] rounded-2xl space-y-3.5">
+                  <form onSubmit={handleAddFolder} className="p-5 bg-[#FFF4ED]/40 border border-[#FFCCB3] rounded-2xl space-y-3.5">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-extrabold text-[#0F172A] flex items-center gap-1.5">
                         <Folder className="w-4 h-4 text-[#FF5500]" />
-                        Create Mentor-Wise / Month-Wise Subfolder
+                        Create New Month/Mentor Course Card
                       </span>
                       <button 
                         type="button" 
@@ -815,10 +750,10 @@ export default function AdminCoursesPage() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                       <div>
-                        <label className="block text-[11px] font-bold text-[#64748B] mb-1">Subfolder / Batch Name *</label>
+                        <label className="block text-[11px] font-bold text-[#64748B] mb-1">Batch / Course Title *</label>
                         <input
                           type="text"
-                          placeholder="e.g. November 2026 Batch - Dr. Sarah Chen"
+                          placeholder="e.g. November 2026 Batch or Alpha Cohort"
                           value={newFolderName}
                           onChange={(e) => setNewFolderName(e.target.value)}
                           className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] font-semibold outline-none focus:border-[#FF5500]"
@@ -836,7 +771,7 @@ export default function AdminCoursesPage() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-[#64748B] mb-1">Month / Cohort</label>
+                        <label className="block text-[11px] font-bold text-[#64748B] mb-1">Month / Cohort Tag</label>
                         <input
                           type="text"
                           placeholder="e.g. November 2026"
@@ -853,7 +788,7 @@ export default function AdminCoursesPage() {
                       </label>
                       <input
                         type="text"
-                        placeholder="https://drive.google.com/drive/folders/1... or file URL"
+                        placeholder="https://drive.google.com/drive/folders/... or file URL"
                         value={newFolderDriveLink}
                         onChange={(e) => setNewFolderDriveLink(e.target.value)}
                         className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none font-mono focus:border-[#FF5500]"
@@ -865,7 +800,7 @@ export default function AdminCoursesPage() {
                         type="submit"
                         className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-sm transition-colors cursor-pointer"
                       >
-                        Save Subfolder
+                        Create Course Card
                       </button>
                       <button
                         type="button"
@@ -878,268 +813,223 @@ export default function AdminCoursesPage() {
                   </form>
                 )}
 
-                {/* List of Mentor Subfolders */}
-                <div className="space-y-4">
-                  {(!activeDrillDownCourse.mentorFolders || activeDrillDownCourse.mentorFolders.length === 0) ? (
-                    <div className="p-10 text-center bg-[#F8FAFC] border border-dashed border-[#CBD5E1] rounded-2xl">
-                      <Folder className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-                      <p className="text-sm font-bold text-slate-700">No subfolders created yet.</p>
-                      <p className="text-xs text-slate-400 mt-1">
-                        Click &quot;+ Add Mentor Subfolder&quot; to organize classes by month or mentor batches.
-                      </p>
-                      <button
-                        onClick={() => setShowAddFolder(true)}
-                        className="mt-3 px-4 py-2 bg-[#FF5500] text-white text-xs font-bold rounded-xl shadow-xs"
-                      >
-                        + Create First Subfolder
-                      </button>
-                    </div>
-                  ) : (
-                    activeDrillDownCourse.mentorFolders.map((folder: FolderItem) => {
-                      const isExpanded = expandedFolders[folder.id] ?? true;
+                {/* SUBFOLDER COURSES: CARD GRID VIEW (No Accordion Table) */}
+                {(!activeDrillDownCourse.mentorFolders || activeDrillDownCourse.mentorFolders.length === 0) ? (
+                  <div className="p-12 text-center bg-[#F8FAFC] border border-dashed border-[#CBD5E1] rounded-2xl">
+                    <Folder className="w-12 h-12 text-slate-300 mx-auto mb-2" />
+                    <p className="text-base font-bold text-slate-700">No Month or Mentor Course Cards Created Yet</p>
+                    <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+                      Create subfolder course cards for this main track (e.g. October Batch, November Batch). Each card holds Class 1, Class 2, Class 3, Class 4, Class 5...
+                    </p>
+                    <button
+                      onClick={() => setShowAddFolder(true)}
+                      className="mt-4 px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
+                    >
+                      + Create First Course Card
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                    {activeDrillDownCourse.mentorFolders.map((folder: FolderItem) => {
                       const classesList = folder.classes || [];
                       const isAddingClass = activeAddingClassFolderId === folder.id;
 
                       return (
-                        <div key={folder.id} className="border border-[#E2E8F0] rounded-2xl overflow-hidden bg-white shadow-xs">
-                          {/* Folder Header */}
-                          <div 
-                            onClick={() => toggleFolder(folder.id)}
-                            className="p-4 bg-[#F8FAFC] hover:bg-slate-100/70 cursor-pointer flex items-center justify-between border-b border-[#E2E8F0] transition-colors"
-                          >
-                            <div className="flex items-center gap-3">
-                              <button className="text-slate-500 hover:text-slate-800">
-                                {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                              </button>
-                              <div className="w-9 h-9 rounded-xl bg-[#FFF4ED] text-[#FF5500] flex items-center justify-center font-bold text-sm shrink-0">
-                                📂
-                              </div>
-                              <div>
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="font-extrabold text-[#0F172A] text-xs sm:text-sm">
-                                    {folder.name}
-                                  </span>
-                                  {folder.month && (
-                                    <span className="px-2 py-0.5 bg-slate-200/60 text-slate-700 text-[10px] font-bold rounded-md">
-                                      🗓️ {folder.month}
-                                    </span>
-                                  )}
-                                  {folder.driveFolderUrl && (
-                                    <a
-                                      href={folder.driveFolderUrl}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      onClick={(e) => e.stopPropagation()}
-                                      className="px-2 py-0.5 bg-blue-50 text-blue-700 text-[10px] font-bold rounded-md border border-blue-200 flex items-center gap-1 hover:underline"
-                                    >
-                                      <span>📁 Google Drive</span>
-                                      <ExternalLink className="w-2.5 h-2.5" />
-                                    </a>
-                                  )}
-                                </div>
-                                <p className="text-[11px] text-[#64748B] mt-0.5">
-                                  Mentor: <span className="font-semibold text-slate-700">{folder.mentorName || "Assigned Mentor"}</span>
-                                </p>
+                        <div 
+                          key={folder.id} 
+                          className="bg-white border border-[#E2E8F0] hover:border-[#CBD5E1] rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col group"
+                        >
+                          {/* Card Top Banner */}
+                          <div className="p-4 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white relative">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="px-2.5 py-0.5 rounded-md text-[10px] font-extrabold bg-[#FF5500] text-white uppercase tracking-wider">
+                                🗓️ {folder.month || "Active Batch"}
+                              </span>
+                              <div className="flex items-center gap-1">
+                                {folder.driveFolderUrl && (
+                                  <a
+                                    href={folder.driveFolderUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="p-1 bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors"
+                                    title="Open Google Drive Folder"
+                                  >
+                                    <ExternalLink className="w-3 h-3" />
+                                  </a>
+                                )}
+                                <button
+                                  onClick={() => handleDeleteFolder(folder.id, folder.name)}
+                                  className="p-1 bg-white/10 hover:bg-red-500/80 text-white rounded-lg transition-colors cursor-pointer"
+                                  title="Delete Course Card"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                              <span className="px-2.5 py-1 bg-white border border-[#E2E8F0] text-slate-700 text-xs font-bold rounded-lg shadow-2xs">
-                                {classesList.length} Classes
+                            <div className="mt-2.5">
+                              <span className="text-[10px] text-orange-400 font-extrabold uppercase tracking-wide">
+                                Subfolder Course
                               </span>
-                              <button
-                                onClick={() => setActiveAddingClassFolderId(folder.id)}
-                                className="px-3 py-1.5 bg-white border border-[#CBD5E1] hover:bg-slate-50 text-[#0F172A] text-xs font-bold rounded-xl flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
-                              >
-                                <Plus className="w-3.5 h-3.5 text-[#FF5500]" />
-                                <span>+ Add Class</span>
-                              </button>
-                              <button
-                                onClick={() => handleOpenAssignSubfolder(folder)}
-                                className="px-3 py-1.5 bg-[#FFF4ED] border border-[#FFCCB3] hover:bg-[#FFE5D6] text-[#FF5500] text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
-                                title="Assign registered students to this mentor subfolder batch"
-                              >
-                                <Users className="w-3.5 h-3.5" />
-                                <span>👥 Assign Students ({folder.assignedStudentEmails?.length || 0})</span>
-                              </button>
-
-                              <button
-                                onClick={() => handleDeleteFolder(folder.id, folder.name)}
-                                className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors"
-                                title="Delete subfolder"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
+                              <h3 className="text-sm sm:text-base font-extrabold text-white line-clamp-1">
+                                {folder.name}
+                              </h3>
+                              <p className="text-xs text-slate-300 mt-0.5 flex items-center gap-1.5">
+                                <span>Mentor:</span>
+                                <strong className="text-white">{folder.mentorName || "Assigned Mentor"}</strong>
+                              </p>
                             </div>
                           </div>
 
-                          {/* Folder Body: Classes List & In-line Add Form */}
-                          {isExpanded && (
-                            <div className="p-4 space-y-3 bg-white">
-                              {/* In-line Add Class Form */}
+                          {/* Card Body: Classes Stack (Class 1, 2, 3, 4, 5...) */}
+                          <div className="p-4 flex-1 flex flex-col justify-between space-y-4">
+                            <div>
+                              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                                <span className="text-xs font-bold text-slate-700">Course Classes</span>
+                                <span className="px-2 py-0.5 bg-slate-100 text-slate-700 text-[11px] font-extrabold rounded-md">
+                                  {classesList.length} Classes
+                                </span>
+                              </div>
+
+                              <div className="mt-2.5 space-y-2 max-h-64 overflow-y-auto pr-1">
+                                {classesList.length === 0 ? (
+                                  <div className="py-6 text-center text-xs text-slate-400 italic">
+                                    No classes added yet. Click &quot;+ Add Class&quot; below to add Class 1.
+                                  </div>
+                                ) : (
+                                  classesList.map((cls: ClassItem, cIdx: number) => (
+                                    <div 
+                                      key={cls.id || cIdx}
+                                      className="p-2.5 bg-[#F8FAFC] hover:bg-slate-100/90 border border-[#E2E8F0] rounded-xl flex items-center justify-between gap-2 transition-colors"
+                                    >
+                                      <div className="flex items-center gap-2.5 min-w-0">
+                                        <div className="w-7 h-7 rounded-lg bg-[#FFF4ED] text-[#FF5500] flex items-center justify-center shrink-0 font-bold text-xs">
+                                          {cIdx + 1}
+                                        </div>
+                                        <div className="min-w-0">
+                                          <p className="text-xs font-bold text-[#0F172A] truncate">
+                                            {cls.title}
+                                          </p>
+                                          <p className="text-[10px] text-slate-500 flex items-center gap-1.5">
+                                            <span>⏱ {cls.duration || "45m"}</span>
+                                            {(cls.driveFileId || (cls.videoUrl && cls.videoUrl.includes("drive.google.com"))) && (
+                                              <span className="text-blue-600 font-bold">• 📁 Drive</span>
+                                            )}
+                                          </p>
+                                        </div>
+                                      </div>
+
+                                      <div className="flex items-center gap-1 shrink-0">
+                                        <button
+                                          onClick={() => setPreviewClass(cls)}
+                                          className="px-2 py-1 bg-white hover:bg-slate-50 border border-slate-200 text-[#0F172A] text-[10px] font-bold rounded-lg shadow-2xs flex items-center gap-1 cursor-pointer"
+                                          title="Preview Video"
+                                        >
+                                          <Play className="w-2.5 h-2.5 text-[#FF5500] fill-[#FF5500]" />
+                                          <span>Preview</span>
+                                        </button>
+                                        <button
+                                          onClick={() => {
+                                            setEditingClass({ folderId: folder.id, cls });
+                                            setEditDriveUrl(cls.videoUrl || cls.driveUrl || "");
+                                          }}
+                                          className="p-1 hover:bg-slate-200 rounded text-slate-500 cursor-pointer"
+                                          title="Edit Drive Link"
+                                        >
+                                          <Edit2 className="w-3 h-3" />
+                                        </button>
+                                        <button
+                                          onClick={() => handleDeleteClass(folder.id, cls.id, cls.title)}
+                                          className="p-1 hover:bg-red-50 rounded text-slate-400 hover:text-red-500 cursor-pointer"
+                                          title="Remove Class"
+                                        >
+                                          <Trash2 className="w-3 h-3" />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  ))
+                                )}
+                              </div>
+
+                              {/* In-Card Add Class Form */}
                               {isAddingClass && (
-                                <div className="p-4 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl space-y-3 mb-3">
+                                <div className="mt-3 p-3 bg-[#FFF4ED]/60 border border-[#FFCCB3] rounded-xl space-y-2 animate-in fade-in duration-150">
                                   <div className="flex items-center justify-between">
-                                    <span className="text-xs font-extrabold text-[#0F172A] flex items-center gap-1.5">
-                                      <Video className="w-4 h-4 text-[#FF5500]" />
-                                      Add Class with Google Drive Video Link
+                                    <span className="text-[11px] font-extrabold text-[#0F172A] flex items-center gap-1">
+                                      <Video className="w-3.5 h-3.5 text-[#FF5500]" />
+                                      Add Class {classesList.length + 1}
                                     </span>
                                     <button 
                                       onClick={() => setActiveAddingClassFolderId(null)}
-                                      className="text-xs text-slate-400 hover:text-slate-600 font-bold"
+                                      className="text-[11px] text-slate-400 hover:text-slate-600 font-bold"
                                     >
-                                      ✕ Cancel
+                                      ✕
                                     </button>
                                   </div>
-
-                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                    <div className="sm:col-span-2">
-                                      <label className="block text-[11px] font-bold text-[#64748B] mb-1">Class Title *</label>
-                                      <input
-                                        type="text"
-                                        placeholder="e.g. Class 1: Orientation &amp; Fundamentals"
-                                        value={newClassTitle}
-                                        onChange={(e) => setNewClassTitle(e.target.value)}
-                                        className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none font-semibold focus:border-[#FF5500]"
-                                        required
-                                      />
-                                    </div>
-                                    <div>
-                                      <label className="block text-[11px] font-bold text-[#64748B] mb-1">Duration</label>
-                                      <input
-                                        type="text"
-                                        placeholder="e.g. 45 mins"
-                                        value={newClassDuration}
-                                        onChange={(e) => setNewClassDuration(e.target.value)}
-                                        className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
-                                      />
-                                    </div>
-                                  </div>
-
-                                  <div>
-                                    <label className="block text-[11px] font-bold text-[#64748B] mb-1">
-                                      Google Drive Video Link (URL or File ID)
-                                    </label>
+                                  <input
+                                    type="text"
+                                    placeholder={`e.g. Class ${classesList.length + 1}: Orientation & Fundamentals`}
+                                    value={newClassTitle}
+                                    onChange={(e) => setNewClassTitle(e.target.value)}
+                                    className="w-full px-2.5 py-1.5 bg-white border border-[#E2E8F0] rounded-lg text-xs font-semibold outline-none focus:border-[#FF5500]"
+                                  />
+                                  <div className="grid grid-cols-2 gap-2">
                                     <input
                                       type="text"
-                                      placeholder="https://drive.google.com/file/d/1.../view or file ID"
+                                      placeholder="Duration (e.g. 45 mins)"
+                                      value={newClassDuration}
+                                      onChange={(e) => setNewClassDuration(e.target.value)}
+                                      className="w-full px-2.5 py-1.5 bg-white border border-[#E2E8F0] rounded-lg text-xs outline-none focus:border-[#FF5500]"
+                                    />
+                                    <input
+                                      type="text"
+                                      placeholder="Google Drive link or ID"
                                       value={newClassDriveUrl}
                                       onChange={(e) => setNewClassDriveUrl(e.target.value)}
-                                      className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none font-mono focus:border-[#FF5500]"
+                                      className="w-full px-2.5 py-1.5 bg-white border border-[#E2E8F0] rounded-lg text-xs outline-none font-mono focus:border-[#FF5500]"
                                     />
                                   </div>
-
-                                  <div>
-                                    <label className="block text-[11px] font-bold text-[#64748B] mb-1">Description / Topics</label>
-                                    <input
-                                      type="text"
-                                      placeholder="Brief syllabus outline for this class..."
-                                      value={newClassDescription}
-                                      onChange={(e) => setNewClassDescription(e.target.value)}
-                                      className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none"
-                                    />
-                                  </div>
-
-                                  <div className="flex items-center gap-2 pt-1">
+                                  <div className="flex items-center gap-1.5 pt-1">
                                     <button
                                       type="button"
                                       onClick={() => handleAddClass(folder.id)}
-                                      className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-sm transition-colors cursor-pointer"
+                                      className="px-3 py-1.5 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-lg shadow-2xs cursor-pointer"
                                     >
-                                      Save Class
+                                      Save Class {classesList.length + 1}
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => setActiveAddingClassFolderId(null)}
-                                      className="px-3 py-2 bg-white border border-[#E2E8F0] text-slate-600 text-xs font-bold rounded-xl hover:bg-slate-50 cursor-pointer"
+                                      className="px-2.5 py-1.5 bg-white text-slate-600 text-xs font-bold rounded-lg cursor-pointer"
                                     >
                                       Cancel
                                     </button>
                                   </div>
                                 </div>
                               )}
-
-                              {/* Classes List */}
-                              {classesList.length === 0 ? (
-                                <p className="text-xs text-slate-400 italic py-3 pl-2">
-                                  No classes in this subfolder yet. Click &quot;+ Add Class&quot; to add class recordings.
-                                </p>
-                              ) : (
-                                <div className="space-y-2.5">
-                                  {classesList.map((cls: ClassItem, idx: number) => {
-                                    const hasDrive = cls.driveFileId || cls.driveUrl || (cls.videoUrl && cls.videoUrl.includes("drive.google.com"));
-
-                                    return (
-                                      <div 
-                                        key={cls.id || idx}
-                                        className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
-                                      >
-                                        <div className="flex items-center gap-3">
-                                          <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xs shrink-0 border border-emerald-200">
-                                            <Video className="w-4 h-4" />
-                                          </div>
-                                          <div>
-                                            <div className="flex items-center gap-2 flex-wrap">
-                                              <span className="font-extrabold text-[#0F172A] text-xs">
-                                                {cls.title}
-                                              </span>
-                                              {hasDrive ? (
-                                                <span className="px-2 py-0.2 bg-blue-50 text-blue-700 text-[10px] font-bold rounded border border-blue-200 flex items-center gap-1">
-                                                  <span>📁</span> Google Drive
-                                                </span>
-                                              ) : (
-                                                <span className="px-2 py-0.2 bg-emerald-100 text-emerald-700 text-[10px] font-bold rounded">
-                                                  {cls.status || "Active"}
-                                                </span>
-                                              )}
-                                            </div>
-                                            <p className="text-[11px] text-[#64748B] mt-0.5">
-                                              <span>⏱ {cls.duration || "45 mins"}</span> · 
-                                              <span className="ml-1 text-slate-500">{cls.description || "Video lecture & learning guide"}</span>
-                                            </p>
-                                          </div>
-                                        </div>
-
-                                        <div className="flex items-center gap-1.5 self-end sm:self-auto">
-                                          <button
-                                            onClick={() => setPreviewClass(cls)}
-                                            className="px-2.5 py-1 bg-white border border-[#E2E8F0] hover:bg-slate-100 text-[#0F172A] text-[11px] font-bold rounded-lg flex items-center gap-1 transition-colors shadow-2xs"
-                                            title="Preview Video"
-                                          >
-                                            <Play className="w-3 h-3 text-[#FF5500]" />
-                                            <span>Preview</span>
-                                          </button>
-                                          <button
-                                            onClick={() => {
-                                              setEditingClass({ folderId: folder.id, cls });
-                                              setEditDriveUrl(cls.driveUrl || (cls.driveFileId ? `https://drive.google.com/file/d/${cls.driveFileId}/view` : ""));
-                                            }}
-                                            className="px-2.5 py-1 bg-white border border-[#E2E8F0] hover:bg-slate-100 text-slate-600 text-[11px] font-bold rounded-lg flex items-center gap-1 transition-colors shadow-2xs"
-                                            title="Update Drive Link"
-                                          >
-                                            <Edit2 className="w-3 h-3" />
-                                            <span>Drive Link</span>
-                                          </button>
-                                          <button
-                                            onClick={() => handleDeleteClass(folder.id, cls.id, cls.title)}
-                                            title="Delete class"
-                                            className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors"
-                                          >
-                                            <Trash2 className="w-3.5 h-3.5" />
-                                          </button>
-                                        </div>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              )}
                             </div>
-                          )}
+
+                            {/* Card Action: + Add Class Button */}
+                            {!isAddingClass && (
+                              <button
+                                onClick={() => {
+                                  setActiveAddingClassFolderId(folder.id);
+                                  setNewClassTitle(`Class ${classesList.length + 1}: `);
+                                  setNewClassDuration("45 mins");
+                                  setNewClassDriveUrl("");
+                                }}
+                                className="w-full py-2 bg-[#F8FAFC] hover:bg-[#FFF4ED] hover:text-[#FF5500] border border-[#E2E8F0] hover:border-[#FFCCB3] text-slate-700 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer mt-2"
+                              >
+                                <Plus className="w-3.5 h-3.5 text-[#FF5500]" />
+                                <span>+ Add Class {classesList.length + 1}</span>
+                              </button>
+                            )}
+                          </div>
                         </div>
                       );
-                    })
-                  )}
-                </div>
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           ) : (
@@ -1861,115 +1751,7 @@ export default function AdminCoursesPage() {
       )}
 
       
-      {/* ASSIGN STUDENTS TO SUBFOLDER MODAL */}
-      {subfolderToAssign && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="w-7 h-7 rounded-lg bg-[#FFF4ED] text-[#FF5500] flex items-center justify-center text-sm font-bold">
-                    👥
-                  </span>
-                  <h4 className="text-sm font-extrabold text-[#0F172A]">
-                    Assign Students to &quot;{subfolderToAssign.name}&quot;
-                  </h4>
-                </div>
-                <p className="text-xs text-[#64748B] mt-0.5">
-                  Only assigned students will see and have access to this course batch.
-                </p>
-              </div>
-              <button 
-                onClick={() => setSubfolderToAssign(null)}
-                className="text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
 
-            {/* Search students */}
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Search students by name or email..."
-                value={studentSearchQuery}
-                onChange={(e) => setStudentSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs outline-none focus:border-[#FF5500]"
-              />
-            </div>
-
-            {/* Students List */}
-            <div className="max-h-60 overflow-y-auto space-y-1 divide-y divide-slate-100 pr-1">
-              {loadingStudents ? (
-                <div className="py-8 text-center text-xs text-slate-400">Loading registered students...</div>
-              ) : filteredStudentList.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-400">No students found matching your search.</div>
-              ) : (
-                filteredStudentList.map((st) => {
-                  const sEmail = (st.email || "").toLowerCase();
-                  const sId = st.id;
-                  const isChecked = selectedStudentEmails.includes(sEmail) || selectedStudentIds.includes(sId);
-
-                  return (
-                    <label 
-                      key={sId || sEmail}
-                      className="flex items-center justify-between p-2.5 hover:bg-slate-50 rounded-xl cursor-pointer transition-colors"
-                    >
-                      <div className="flex items-center gap-3">
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => handleToggleStudentSelect(st)}
-                          className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] accent-[#FF5500]"
-                        />
-                        <div>
-                          <p className="text-xs font-bold text-[#0F172A]">{st.name}</p>
-                          <p className="text-[11px] text-[#64748B]">{st.email}</p>
-                        </div>
-                      </div>
-                      {isChecked && (
-                        <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[10px] font-bold rounded-md border border-emerald-200">
-                          Assigned
-                        </span>
-                      )}
-                    </label>
-                  );
-                })
-              )}
-            </div>
-
-            <div className="flex items-center justify-between border-t border-slate-100 pt-3">
-              <span className="text-xs font-bold text-[#64748B]">
-                {selectedStudentEmails.length} students selected
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSubfolderToAssign(null)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveSubfolderAssignment}
-                  disabled={savingSubfolderAssign}
-                  className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] disabled:bg-slate-300 text-white text-xs font-bold rounded-xl shadow-sm transition-colors flex items-center gap-1.5"
-                >
-                  {savingSubfolderAssign ? "Saving..." : "Save Student Access"}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <ConfirmCourseAssignmentModal
-        isOpen={assignModalOpen}
-        onClose={() => setAssignModalOpen(false)}
-        onSuccess={() => alert("Assignment confirmed!")}
-      />
     </div>
   );
 }
