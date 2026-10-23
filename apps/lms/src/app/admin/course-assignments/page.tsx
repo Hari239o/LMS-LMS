@@ -20,6 +20,7 @@ interface CourseItem {
   _id?: string;
   name?: string;
   title?: string;
+  mentorFolders?: Array<{ id: string; name: string; mentorName?: string }>;
 }
 
 export default function AdminCourseAssignmentsPage() {
@@ -144,6 +145,21 @@ export default function AdminCourseAssignmentsPage() {
                       >
                         {courses.map((c: CourseItem) => {
                           const title = c.name || c.title || "Course";
+                          const folders = c.mentorFolders || [];
+                          if (folders.length > 0) {
+                            return (
+                              <optgroup key={c.id || c._id || title} label={title}>
+                                <option value={title}>
+                                  {title} (Full Course Access)
+                                </option>
+                                {folders.map((f) => (
+                                  <option key={f.id} value={`${title} - ${f.name}`}>
+                                    ↳ ${title}: ${f.name} (Mentor: ${f.mentorName || "Assigned"})
+                                  </option>
+                                ))}
+                              </optgroup>
+                            );
+                          }
                           return (
                             <option key={c.id || c._id || title} value={title}>
                               {title}

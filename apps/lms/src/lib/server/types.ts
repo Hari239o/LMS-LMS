@@ -69,6 +69,8 @@ export interface MentorFolder {
   driveFolderUrl?: string;
   driveFolderId?: string;
   classes?: CourseClass[];
+  assignedStudentEmails?: string[];
+  assignedStudentIds?: string[];
   createdAt?: number;
 }
 

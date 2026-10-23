@@ -17,6 +17,7 @@ import {
   deleteCourseClass
 } from "@/lib/api";
 import { 
+  Users,
   Folder, 
   Plus, 
   Video, 
@@ -131,6 +132,8 @@ interface FolderItem {
   driveFolderUrl?: string;
   driveFolderId?: string;
   classes?: ClassItem[];
+  assignedStudentEmails?: string[];
+  assignedStudentIds?: string[];
   createdAt?: number;
 }
 
@@ -257,6 +260,81 @@ export default function AdminCoursesPage() {
       ignore = true;
     };
   }, []);
+
+  
+  // Subfolder Student Assignment State
+  const [subfolderToAssign, setSubfolderToAssign] = useState<FolderItem | null>(null);
+  const [studentList, setStudentList] = useState<Array<{ id: string; name: string; email: string }>>([]);
+  const [selectedStudentEmails, setSelectedStudentEmails] = useState<string[]>([]);
+  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
+  const [studentSearchQuery, setStudentSearchQuery] = useState("");
+  const [loadingStudents, setLoadingStudents] = useState(false);
+  const [savingSubfolderAssign, setSavingSubfolderAssign] = useState(false);
+
+  const handleOpenAssignSubfolder = async (folder: FolderItem) => {
+    setSubfolderToAssign(folder);
+    setSelectedStudentEmails(folder.assignedStudentEmails || []);
+    setSelectedStudentIds(folder.assignedStudentIds || []);
+    setStudentSearchQuery("");
+    setLoadingStudents(true);
+    try {
+      const res = await fetch("/api/admin/users/all?role=STUDENT");
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) setStudentList(data);
+      }
+    } catch (err) {
+      console.error("Failed to load students:", err);
+    } finally {
+      setLoadingStudents(false);
+    }
+  };
+
+  const handleToggleStudentSelect = (st: { id: string; email: string }) => {
+    const sEmail = (st.email || "").toLowerCase();
+    const sId = st.id;
+    if (selectedStudentEmails.includes(sEmail)) {
+      setSelectedStudentEmails(selectedStudentEmails.filter((e) => e !== sEmail));
+      setSelectedStudentIds(selectedStudentIds.filter((id) => id !== sId));
+    } else {
+      setSelectedStudentEmails([...selectedStudentEmails, sEmail]);
+      setSelectedStudentIds([...selectedStudentIds, sId]);
+    }
+  };
+
+  const handleSaveSubfolderAssignment = async () => {
+    if (!activeDrillDownCourse || !subfolderToAssign) return;
+    const courseId = activeDrillDownCourse.id || activeDrillDownCourse._id;
+    if (!courseId) return;
+
+    try {
+      setSavingSubfolderAssign(true);
+      const res = await fetch(`/api/admin/courses/${courseId}/folders`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          folderId: subfolderToAssign.id,
+          studentEmails: selectedStudentEmails,
+          studentIds: selectedStudentIds,
+        }),
+      });
+
+      if (!res.ok) throw new Error("Failed to assign students");
+      alert(`Success! Assigned ${selectedStudentEmails.length} students to "${subfolderToAssign.name}". Only assigned students will see this course batch.`);
+      setSubfolderToAssign(null);
+      await loadCourses();
+    } catch (err) {
+      console.error(err);
+      alert("Failed to save student assignments.");
+    } finally {
+      setSavingSubfolderAssign(false);
+    }
+  };
+
+  const filteredStudentList = studentList.filter((s) => {
+    const q = studentSearchQuery.toLowerCase();
+    return (s.name || "").toLowerCase().includes(q) || (s.email || "").toLowerCase().includes(q);
+  });
 
   const activeDrillDownCourse = useMemo(() => {
     if (!drillDownCourseId) return null;
@@ -876,6 +954,15 @@ export default function AdminCoursesPage() {
                                 <Plus className="w-3.5 h-3.5 text-[#FF5500]" />
                                 <span>+ Add Class</span>
                               </button>
+                              <button
+                                onClick={() => handleOpenAssignSubfolder(folder)}
+                                className="px-3 py-1.5 bg-[#FFF4ED] border border-[#FFCCB3] hover:bg-[#FFE5D6] text-[#FF5500] text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                                title="Assign registered students to this mentor subfolder batch"
+                              >
+                                <Users className="w-3.5 h-3.5" />
+                                <span>👥 Assign Students ({folder.assignedStudentEmails?.length || 0})</span>
+                              </button>
+
                               <button
                                 onClick={() => handleDeleteFolder(folder.id, folder.name)}
                                 className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors"
@@ -1768,6 +1855,111 @@ export default function AdminCoursesPage() {
               <span className="px-2 py-0.5 bg-emerald-900/50 text-emerald-400 rounded text-[11px] font-bold">
                 ✓ Streaming Ready
               </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      
+      {/* ASSIGN STUDENTS TO SUBFOLDER MODAL */}
+      {subfolderToAssign && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="w-7 h-7 rounded-lg bg-[#FFF4ED] text-[#FF5500] flex items-center justify-center text-sm font-bold">
+                    👥
+                  </span>
+                  <h4 className="text-sm font-extrabold text-[#0F172A]">
+                    Assign Students to &quot;{subfolderToAssign.name}&quot;
+                  </h4>
+                </div>
+                <p className="text-xs text-[#64748B] mt-0.5">
+                  Only assigned students will see and have access to this course batch.
+                </p>
+              </div>
+              <button 
+                onClick={() => setSubfolderToAssign(null)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Search students */}
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search students by name or email..."
+                value={studentSearchQuery}
+                onChange={(e) => setStudentSearchQuery(e.target.value)}
+                className="w-full pl-8 pr-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs outline-none focus:border-[#FF5500]"
+              />
+            </div>
+
+            {/* Students List */}
+            <div className="max-h-60 overflow-y-auto space-y-1 divide-y divide-slate-100 pr-1">
+              {loadingStudents ? (
+                <div className="py-8 text-center text-xs text-slate-400">Loading registered students...</div>
+              ) : filteredStudentList.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-400">No students found matching your search.</div>
+              ) : (
+                filteredStudentList.map((st) => {
+                  const sEmail = (st.email || "").toLowerCase();
+                  const sId = st.id;
+                  const isChecked = selectedStudentEmails.includes(sEmail) || selectedStudentIds.includes(sId);
+
+                  return (
+                    <label 
+                      key={sId || sEmail}
+                      className="flex items-center justify-between p-2.5 hover:bg-slate-50 rounded-xl cursor-pointer transition-colors"
+                    >
+                      <div className="flex items-center gap-3">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => handleToggleStudentSelect(st)}
+                          className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] accent-[#FF5500]"
+                        />
+                        <div>
+                          <p className="text-xs font-bold text-[#0F172A]">{st.name}</p>
+                          <p className="text-[11px] text-[#64748B]">{st.email}</p>
+                        </div>
+                      </div>
+                      {isChecked && (
+                        <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[10px] font-bold rounded-md border border-emerald-200">
+                          Assigned
+                        </span>
+                      )}
+                    </label>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="flex items-center justify-between border-t border-slate-100 pt-3">
+              <span className="text-xs font-bold text-[#64748B]">
+                {selectedStudentEmails.length} students selected
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSubfolderToAssign(null)}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveSubfolderAssignment}
+                  disabled={savingSubfolderAssign}
+                  className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] disabled:bg-slate-300 text-white text-xs font-bold rounded-xl shadow-sm transition-colors flex items-center gap-1.5"
+                >
+                  {savingSubfolderAssign ? "Saving..." : "Save Student Access"}
+                </button>
+              </div>
             </div>
           </div>
         </div>

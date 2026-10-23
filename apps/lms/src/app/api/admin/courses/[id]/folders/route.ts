@@ -131,3 +131,119 @@ export async function DELETE(
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
+
+export async function PUT(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    const authResult = await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json({ error: authResult.error || 'Forbidden' }, { status: 403 });
+    }
+
+    const body = await req.json();
+    const { folderId, studentIds, studentEmails } = body;
+
+    if (!folderId) {
+      return NextResponse.json({ error: 'folderId is required' }, { status: 400 });
+    }
+
+    const coursesCol = await getCollection<Course>('courses');
+    const usersCol = await getCollection<any>('users');
+
+    let filter: any = {};
+    try {
+      filter = { _id: new ObjectId(id) };
+    } catch {
+      filter = { id };
+    }
+
+    const course = await coursesCol.findOne(filter);
+    if (!course) {
+      return NextResponse.json({ error: 'Course not found' }, { status: 404 });
+    }
+
+    const validStudentIds: string[] = Array.isArray(studentIds) ? studentIds : [];
+    const validStudentEmails: string[] = Array.isArray(studentEmails) ? studentEmails.map((e: string) => e.toLowerCase()) : [];
+
+    // Find the folder
+    const targetFolder = course.mentorFolders?.find((f) => f.id === folderId);
+    if (!targetFolder) {
+      return NextResponse.json({ error: 'Subfolder not found' }, { status: 404 });
+    }
+
+    // Update folder within course
+    await coursesCol.updateOne(
+      { ...filter, 'mentorFolders.id': folderId },
+      {
+        $set: {
+          'mentorFolders.$.assignedStudentIds': validStudentIds,
+          'mentorFolders.$.assignedStudentEmails': validStudentEmails,
+          updatedAt: Date.now()
+        }
+      }
+    );
+
+    const courseTitle = course.title || course.name || 'Course';
+    const courseIdStr = course._id?.toString() || course.id || id;
+    const folderIdentifiers = [
+      courseIdStr,
+      courseTitle,
+      folderId,
+      targetFolder.name,
+      `${courseTitle} - ${targetFolder.name}`,
+      `${courseIdStr}:${folderId}`
+    ];
+
+    // Grant access to selected students
+    if (validStudentEmails.length > 0 || validStudentIds.length > 0) {
+      const studentFilters: any[] = [];
+      if (validStudentEmails.length > 0) {
+        studentFilters.push({ email: { $in: validStudentEmails } });
+      }
+      if (validStudentIds.length > 0) {
+        studentFilters.push({
+          $or: validStudentIds.map((sid) => {
+            try {
+              return { _id: new ObjectId(sid) };
+            } catch {
+              return { id: sid };
+            }
+          })
+        });
+      }
+
+      await usersCol.updateMany(
+        { $or: studentFilters },
+        {
+          $addToSet: {
+            enrolledCourses: { $each: folderIdentifiers }
+          },
+          $set: { updatedAt: Date.now() }
+        }
+      );
+    }
+
+    // Update course enrolled count
+    const totalEnrolledAcrossFolders = new Set(
+      course.mentorFolders?.flatMap((f) => (f.id === folderId ? validStudentEmails : f.assignedStudentEmails || [])) || []
+    ).size;
+
+    await coursesCol.updateOne(filter, {
+      $set: { enrolledCount: totalEnrolledAcrossFolders }
+    });
+
+    const updated = await coursesCol.findOne(filter);
+    return NextResponse.json({
+      success: true,
+      message: `Assigned ${validStudentEmails.length} students to subfolder "${targetFolder.name}"`,
+      course: { ...updated, id: updated?.id || updated?._id?.toString() }
+    });
+  } catch (error: any) {
+    console.error('Error assigning students to subfolder:', error);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+  }
+}
+

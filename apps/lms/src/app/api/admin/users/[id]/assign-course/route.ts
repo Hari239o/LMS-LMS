@@ -69,6 +69,34 @@ export async function POST(
       if (courseDoc.title) coursesToAdd.push(courseDoc.title);
       if (courseDoc.name) coursesToAdd.push(courseDoc.name);
     }
+    if (batchName) {
+      coursesToAdd.push(batchName);
+      if (courseDoc) {
+        coursesToAdd.push(`${courseDoc.title || courseDoc.name} - ${batchName}`);
+        if (courseDoc._id) coursesToAdd.push(`${courseDoc._id.toString()}:${batchName}`);
+        // If courseDoc has mentorFolders matching batchName
+        const matchingFolder = courseDoc.mentorFolders?.find(
+          (f) => f.name.toLowerCase() === batchName.toLowerCase() || f.id === batchName
+        );
+        if (matchingFolder) {
+          coursesToAdd.push(matchingFolder.id);
+          coursesToAdd.push(matchingFolder.name);
+          coursesToAdd.push(`${courseDoc.title || courseDoc.name} - ${matchingFolder.name}`);
+          // Add student to matchingFolder.assignedStudentEmails
+          if (studentUser.email) {
+            await coursesCol.updateOne(
+              { _id: courseDoc._id, 'mentorFolders.id': matchingFolder.id },
+              {
+                $addToSet: {
+                  'mentorFolders.$.assignedStudentEmails': studentUser.email.toLowerCase(),
+                  'mentorFolders.$.assignedStudentIds': (studentUser._id?.toString() || userId)
+                }
+              }
+            ).catch(() => null);
+          }
+        }
+      }
+    }
 
     await usersCol.updateOne(userFilter, {
       $addToSet: { enrolledCourses: { $each: coursesToAdd } },
