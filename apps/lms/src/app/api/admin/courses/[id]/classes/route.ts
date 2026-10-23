@@ -8,8 +8,28 @@ export function parseGoogleDriveUrl(urlOrId?: string): { fileId?: string; previe
   if (!urlOrId || !urlOrId.trim()) return {};
   const trimmed = urlOrId.trim();
   
-  // Pattern 1: https://drive.google.com/file/d/{id}/view...
-  const fileDMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  // YouTube URLs
+  const ytMatch = trimmed.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|v\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/i);
+  if (ytMatch && ytMatch[1]) {
+    return {
+      fileId: ytMatch[1],
+      previewUrl: `https://www.youtube-nocookie.com/embed/${ytMatch[1]}?rel=0&autoplay=1`,
+      originalUrl: trimmed
+    };
+  }
+
+  // Vimeo URLs
+  const vimeoMatch = trimmed.match(/vimeo\.com\/(?:video\/)?([0-9]+)/i);
+  if (vimeoMatch && vimeoMatch[1]) {
+    return {
+      fileId: vimeoMatch[1],
+      previewUrl: `https://player.vimeo.com/video/${vimeoMatch[1]}`,
+      originalUrl: trimmed
+    };
+  }
+
+  // Google Drive: https://drive.google.com/file/d/{id}/...
+  const fileDMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]{20,60})/);
   if (fileDMatch && fileDMatch[1]) {
     const fileId = fileDMatch[1];
     return {
@@ -19,8 +39,8 @@ export function parseGoogleDriveUrl(urlOrId?: string): { fileId?: string; previe
     };
   }
 
-  // Pattern 2: https://drive.google.com/open?id={id} or uc?id={id}
-  const idParamMatch = trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  // Google Drive: https://drive.google.com/open?id={id} or uc?id={id}
+  const idParamMatch = trimmed.match(/[?&]id=([a-zA-Z0-9_-]{20,60})/);
   if (idParamMatch && idParamMatch[1]) {
     const fileId = idParamMatch[1];
     return {
@@ -30,8 +50,8 @@ export function parseGoogleDriveUrl(urlOrId?: string): { fileId?: string; previe
     };
   }
 
-  // Pattern 3: Raw Google Drive file ID
-  if (/^[a-zA-Z0-9_-]{25,55}$/.test(trimmed)) {
+  // Raw Google Drive file ID
+  if (/^[a-zA-Z0-9_-]{25,60}$/.test(trimmed)) {
     return {
       fileId: trimmed,
       previewUrl: `https://drive.google.com/file/d/${trimmed}/preview`,

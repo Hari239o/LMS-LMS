@@ -14,7 +14,8 @@ import {
   deleteCourseMentorFolder,
   addCourseClass,
   updateCourseClass,
-  deleteCourseClass
+  deleteCourseClass,
+  getAdminMentorOnboarding
 } from "@/lib/api";
 import { 
   Users,
@@ -107,6 +108,53 @@ export const getCourseCover = (course: CourseCatalogItem) => {
   if (t.includes("security") || t.includes("cyber") || t.includes("hack")) return COVER_PRESETS[5].image;
   return COVER_PRESETS[2].image;
 };
+
+export function extractGoogleDriveId(input?: string): { fileId?: string; isDrive: boolean; embedUrl?: string; isYouTube?: boolean } {
+  if (!input || !input.trim()) return { isDrive: false };
+  const trimmed = input.trim();
+
+  // YouTube match
+  const ytMatch = trimmed.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|v\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/i);
+  if (ytMatch && ytMatch[1]) {
+    return {
+      fileId: ytMatch[1],
+      isDrive: false,
+      isYouTube: true,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${ytMatch[1]}?rel=0&autoplay=1`
+    };
+  }
+
+  // Google Drive: /file/d/{id}
+  const matchD = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]{20,60})/);
+  if (matchD && matchD[1]) {
+    return {
+      fileId: matchD[1],
+      isDrive: true,
+      embedUrl: `https://drive.google.com/file/d/${matchD[1]}/preview`
+    };
+  }
+
+  // Google Drive: ?id={id} or &id={id}
+  const matchId = trimmed.match(/[?&]id=([a-zA-Z0-9_-]{20,60})/);
+  if (matchId && matchId[1]) {
+    return {
+      fileId: matchId[1],
+      isDrive: true,
+      embedUrl: `https://drive.google.com/file/d/${matchId[1]}/preview`
+    };
+  }
+
+  // Raw Google Drive file ID
+  if (/^[a-zA-Z0-9_-]{25,60}$/.test(trimmed)) {
+    return {
+      fileId: trimmed,
+      isDrive: true,
+      embedUrl: `https://drive.google.com/file/d/${trimmed}/preview`
+    };
+  }
+
+  return { isDrive: false, embedUrl: trimmed };
+}
 
 interface ClassItem {
   id: string;
@@ -204,12 +252,42 @@ export default function AdminCoursesPage() {
   const [newFolderMonth, setNewFolderMonth] = useState("November 2026");
   const [newFolderDriveLink, setNewFolderDriveLink] = useState("");
 
-  // State for adding a class to a specific folder
+  // State for adding a class via modern modal
+  const [addClassModalFolder, setAddClassModalFolder] = useState<FolderItem | null>(null);
+  const [isSavingClass, setIsSavingClass] = useState(false);
   const [activeAddingClassFolderId, setActiveAddingClassFolderId] = useState<string | null>(null);
   const [newClassTitle, setNewClassTitle] = useState("");
   const [newClassDuration, setNewClassDuration] = useState("45 mins");
   const [newClassDescription, setNewClassDescription] = useState("");
   const [newClassDriveUrl, setNewClassDriveUrl] = useState("");
+
+  // Mentors list fetched dynamically from Mentor Access
+  const [mentorOptions, setMentorOptions] = useState<string[]>([
+    "Dr. Sarah Chen",
+    "Enterprise Faculty",
+    "Marcus Vance",
+    "Elena Rostova",
+    "Vikram Malhotra",
+    "Priya Sharma"
+  ]);
+
+  useEffect(() => {
+    getAdminMentorOnboarding()
+      .then((data: any[]) => {
+        if (Array.isArray(data) && data.length > 0) {
+          const names = data
+            .map((m) => (m.displayName || m.name || "").trim())
+            .filter(Boolean);
+          const unique = Array.from(new Set(names)) as string[];
+          if (unique.length > 0) {
+            setMentorOptions(unique);
+          }
+        }
+      })
+      .catch((err) => {
+        console.warn("Could not load mentor profiles:", err);
+      });
+  }, []);
 
   // State for editing class Google Drive link
   const [editingClass, setEditingClass] = useState<{ folderId: string; cls: ClassItem } | null>(null);
@@ -459,11 +537,12 @@ export default function AdminCoursesPage() {
     if (!courseId) return;
 
     try {
+      setIsSavingClass(true);
       await addCourseClass(courseId, {
         folderId,
         title: newClassTitle.trim(),
         duration: newClassDuration.trim() || "45 mins",
-        description: newClassDescription.trim() || "Course lecture video and resources.",
+        description: newClassDescription.trim() || "Course lecture video and practical resources.",
         driveUrl: newClassDriveUrl.trim() || undefined
       });
       setNewClassTitle("");
@@ -471,11 +550,14 @@ export default function AdminCoursesPage() {
       setNewClassDescription("");
       setNewClassDriveUrl("");
       setActiveAddingClassFolderId(null);
+      setAddClassModalFolder(null);
       await loadCourses();
-      alert("Class added successfully with Google Drive video stream!");
+      alert("Class added successfully with secure Google Drive stream!");
     } catch (err) {
       console.error(err);
       alert("Failed to add class");
+    } finally {
+      setIsSavingClass(false);
     }
   };
 
@@ -709,7 +791,7 @@ export default function AdminCoursesPage() {
                     onClick={() => {
                       setShowAddFolder(!showAddFolder);
                       setNewFolderName("");
-                      setNewFolderMentor(activeDrillDownCourse.assignedMentorName || activeDrillDownCourse.instructor || "");
+                      setNewFolderMentor(activeDrillDownCourse.assignedMentorName || activeDrillDownCourse.instructor || (mentorOptions[0] || ""));
                       setNewFolderMonth(new Date().toLocaleString("en-US", { month: "long", year: "numeric" }));
                     }}
                     className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-sm self-start sm:self-auto cursor-pointer"
@@ -748,14 +830,18 @@ export default function AdminCoursesPage() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-[#64748B] mb-1">Mentor Name</label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Dr. Sarah Chen"
+                        <label className="block text-[11px] font-bold text-[#64748B] mb-1">Mentor Name *</label>
+                        <select
                           value={newFolderMentor}
                           onChange={(e) => setNewFolderMentor(e.target.value)}
-                          className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
-                        />
+                          className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] font-semibold outline-none focus:border-[#FF5500]"
+                          required
+                        >
+                          <option value="">Select Mentor from Mentor Access</option>
+                          {mentorOptions.map((m) => (
+                            <option key={m} value={m}>{m}</option>
+                          ))}
+                        </select>
                       </div>
                       <div>
                         <label className="block text-[11px] font-bold text-[#64748B] mb-1">Month / Cohort</label>
@@ -910,80 +996,22 @@ export default function AdminCoursesPage() {
                                   ))
                                 )}
                               </div>
-
-                              {/* In-Card Add Class Form */}
-                              {isAddingClass && (
-                                <div className="mt-3 p-3 bg-[#FFF4ED]/60 border border-[#FFCCB3] rounded-xl space-y-2 animate-in fade-in duration-150">
-                                  <div className="flex items-center justify-between">
-                                    <span className="text-[11px] font-extrabold text-[#0F172A] flex items-center gap-1">
-                                      <Video className="w-3.5 h-3.5 text-[#FF5500]" />
-                                      Add Class {classesList.length + 1}
-                                    </span>
-                                    <button 
-                                      onClick={() => setActiveAddingClassFolderId(null)}
-                                      className="text-[11px] text-slate-400 hover:text-slate-600 font-bold"
-                                    >
-                                      ✕
-                                    </button>
-                                  </div>
-                                  <input
-                                    type="text"
-                                    placeholder={`e.g. Class ${classesList.length + 1}: Orientation & Fundamentals`}
-                                    value={newClassTitle}
-                                    onChange={(e) => setNewClassTitle(e.target.value)}
-                                    className="w-full px-2.5 py-1.5 bg-white border border-[#E2E8F0] rounded-lg text-xs font-semibold outline-none focus:border-[#FF5500]"
-                                  />
-                                  <div className="grid grid-cols-2 gap-2">
-                                    <input
-                                      type="text"
-                                      placeholder="Duration (e.g. 45 mins)"
-                                      value={newClassDuration}
-                                      onChange={(e) => setNewClassDuration(e.target.value)}
-                                      className="w-full px-2.5 py-1.5 bg-white border border-[#E2E8F0] rounded-lg text-xs outline-none focus:border-[#FF5500]"
-                                    />
-                                    <input
-                                      type="text"
-                                      placeholder="Google Drive link or ID"
-                                      value={newClassDriveUrl}
-                                      onChange={(e) => setNewClassDriveUrl(e.target.value)}
-                                      className="w-full px-2.5 py-1.5 bg-white border border-[#E2E8F0] rounded-lg text-xs outline-none font-mono focus:border-[#FF5500]"
-                                    />
-                                  </div>
-                                  <div className="flex items-center gap-1.5 pt-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleAddClass(folder.id)}
-                                      className="px-3 py-1.5 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-lg shadow-2xs cursor-pointer"
-                                    >
-                                      Save Class {classesList.length + 1}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setActiveAddingClassFolderId(null)}
-                                      className="px-2.5 py-1.5 bg-white text-slate-600 text-xs font-bold rounded-lg cursor-pointer"
-                                    >
-                                      Cancel
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
                             </div>
 
-                            {/* Card Action: + Add Class Button */}
-                            {!isAddingClass && (
-                              <button
-                                onClick={() => {
-                                  setActiveAddingClassFolderId(folder.id);
-                                  setNewClassTitle(`Class ${classesList.length + 1}: `);
-                                  setNewClassDuration("45 mins");
-                                  setNewClassDriveUrl("");
-                                }}
-                                className="w-full py-2 bg-[#F8FAFC] hover:bg-[#FFF4ED] hover:text-[#FF5500] border border-[#E2E8F0] hover:border-[#FFCCB3] text-slate-700 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer mt-2"
-                              >
-                                <Plus className="w-3.5 h-3.5 text-[#FF5500]" />
-                                <span>Add Class {classesList.length + 1}</span>
-                              </button>
-                            )}
+                            {/* Card Action: + Add Class Button opens modern modal */}
+                            <button
+                              onClick={() => {
+                                setAddClassModalFolder(folder);
+                                setNewClassTitle(`Class ${classesList.length + 1}: `);
+                                setNewClassDuration("45 mins");
+                                setNewClassDescription("Curriculum video lecture and practical code walk-through.");
+                                setNewClassDriveUrl("");
+                              }}
+                              className="w-full py-2 bg-[#F8FAFC] hover:bg-[#FFF4ED] hover:text-[#FF5500] border border-[#E2E8F0] hover:border-[#FFCCB3] text-slate-700 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer mt-2"
+                            >
+                              <Plus className="w-3.5 h-3.5 text-[#FF5500]" />
+                              <span>Add Class {classesList.length + 1}</span>
+                            </button>
                           </div>
                         </div>
                       );
@@ -1373,13 +1401,16 @@ export default function AdminCoursesPage() {
 
                 <div>
                   <label className="block text-[#64748B] font-bold mb-1">Assigned Mentor</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Dr. Sarah Chen"
+                  <select
                     value={createMentor}
                     onChange={(e) => setCreateMentor(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
-                  />
+                    className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  >
+                    <option value="">Select Mentor from Mentor Access</option>
+                    {mentorOptions.map((m) => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -1548,12 +1579,16 @@ export default function AdminCoursesPage() {
 
               <div>
                 <label className="block text-xs font-bold text-[#64748B] mb-1">Assigned Mentor</label>
-                <input
-                  type="text"
+                <select
                   value={editCourseMentor}
                   onChange={(e) => setEditCourseMentor(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
-                />
+                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500]"
+                >
+                  <option value="">Select Mentor from Mentor Access</option>
+                  {mentorOptions.map((m) => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </select>
               </div>
 
               <div>
@@ -1664,30 +1699,57 @@ export default function AdminCoursesPage() {
 
       {/* VIDEO PREVIEW MODAL */}
       {previewClass && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-slate-900 rounded-2xl max-w-3xl w-full p-5 shadow-2xl space-y-3 text-white">
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-3xl w-full p-5 shadow-2xl space-y-3.5 text-white">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                  <h4 className="text-sm font-bold text-white">{previewClass.title}</h4>
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <h4 className="text-sm font-extrabold text-white">{previewClass.title}</h4>
                 </div>
-                <p className="text-[11px] text-slate-400 mt-0.5">{previewClass.description}</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">{previewClass.description || "Course lecture video and resources."}</p>
               </div>
               <button 
                 onClick={() => setPreviewClass(null)}
-                className="text-slate-400 hover:text-white"
+                className="p-1 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                title="Close Player"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black max-h-[460px]">
+            <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black max-h-[460px] border border-slate-800">
+              {/* Invisible blocker over Google Drive top-right pop-out/share button */}
+              <div 
+                className="absolute top-0 right-0 w-24 h-16 z-30 bg-transparent cursor-default select-none pointer-events-auto"
+                title=""
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
+              />
+
+              {/* Clean top header banner hiding Google Drive native icons */}
+              <div className="absolute top-0 left-0 right-0 h-10 bg-gradient-to-b from-black/90 via-black/40 to-transparent pointer-events-none z-20 flex items-center justify-between px-3">
+                <span className="text-[10px] font-bold text-slate-300 drop-shadow-sm flex items-center gap-1.5 uppercase tracking-wider">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#FF5500]"></span>
+                  GEONIXA SECURE STREAM
+                </span>
+              </div>
+
               {previewClass.driveFileId || (previewClass.videoUrl && previewClass.videoUrl.includes("drive.google.com")) ? (
                 <iframe
-                  src={previewClass.videoUrl?.includes("/preview") ? previewClass.videoUrl : `https://drive.google.com/file/d/${previewClass.driveFileId}/preview`}
+                  src={
+                    previewClass.videoUrl?.includes("/preview") 
+                      ? previewClass.videoUrl 
+                      : `https://drive.google.com/file/d/${previewClass.driveFileId || extractGoogleDriveId(previewClass.videoUrl || '').fileId}/preview`
+                  }
                   className="w-full h-full border-0"
-                  allow="autoplay"
+                  allow="autoplay; fullscreen"
+                  allowFullScreen
+                />
+              ) : previewClass.videoUrl?.includes("youtube") || previewClass.videoUrl?.includes("youtu.be") ? (
+                <iframe
+                  src={extractGoogleDriveId(previewClass.videoUrl).embedUrl}
+                  className="w-full h-full border-0"
+                  allow="autoplay; fullscreen"
                   allowFullScreen
                 />
               ) : (
@@ -1700,12 +1762,180 @@ export default function AdminCoursesPage() {
               )}
             </div>
 
-            <div className="flex items-center justify-between text-xs text-slate-400 pt-1">
-              <span>Duration: {previewClass.duration || "45 mins"}</span>
-              <span className="px-2 py-0.5 bg-emerald-900/50 text-emerald-400 rounded text-[11px] font-bold">
-                ✓ Streaming Ready
-              </span>
+            <div className="p-3 bg-slate-800/80 border border-slate-700/70 rounded-xl space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-slate-300">
+                <span className="flex items-center gap-1.5">
+                  <span>Duration:</span>
+                  <strong className="text-orange-400 font-bold">{previewClass.duration || "45 mins"}</strong>
+                </span>
+                <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded text-[10px] font-bold">
+                  ✓ Streaming Ready
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                💡 <strong className="text-slate-200">Google Drive Permission Check:</strong> Make sure the video in Google Drive has General Access set to <em>&quot;Anyone with the link can view&quot;</em>. If Google is processing a newly uploaded video, it may take 1-3 minutes to transcode.
+              </p>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODERN ADD NEW CLASS MODAL */}
+      {addClassModalFolder && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#FFF4ED] text-[#FF5500] flex items-center justify-center shrink-0">
+                  <Video className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-base font-extrabold text-[#0F172A]">Add New Class</h4>
+                  <p className="text-xs text-[#64748B]">
+                    Batch: <strong className="text-[#0F172A]">{addClassModalFolder.name}</strong> · Mentor: {addClassModalFolder.mentorName || "Assigned Mentor"}
+                  </p>
+                </div>
+              </div>
+              <button 
+                type="button"
+                onClick={() => setAddClassModalFolder(null)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form 
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleAddClass(addClassModalFolder.id);
+              }} 
+              className="space-y-4 text-xs"
+            >
+              <div>
+                <label className="block text-[#64748B] font-bold mb-1">
+                  Class Title *
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Class 2: Object-Oriented Programming & Principles"
+                  value={newClassTitle}
+                  onChange={(e) => setNewClassTitle(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-bold text-[#0F172A] outline-none focus:border-[#FF5500] focus:bg-white transition-all"
+                  required
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[#64748B] font-bold">Duration</label>
+                  <div className="flex items-center gap-1">
+                    {["30 mins", "45 mins", "60 mins", "90 mins"].map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => setNewClassDuration(d)}
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition-colors ${
+                          newClassDuration === d 
+                            ? "bg-[#FF5500] text-white" 
+                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                        }`}
+                      >
+                        {d}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <input
+                  type="text"
+                  placeholder="e.g. 45 mins"
+                  value={newClassDuration}
+                  onChange={(e) => setNewClassDuration(e.target.value)}
+                  className="w-full px-3.5 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[#64748B] font-bold mb-1">
+                  Google Drive Video Link or File ID *
+                </label>
+                <input
+                  type="text"
+                  placeholder="Paste https://drive.google.com/file/d/1.../view or file ID"
+                  value={newClassDriveUrl}
+                  onChange={(e) => setNewClassDriveUrl(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-mono text-[#0F172A] outline-none focus:border-[#FF5500] focus:bg-white transition-all"
+                  required
+                />
+
+                {/* Live validation feedback */}
+                {(() => {
+                  const parsed = extractGoogleDriveId(newClassDriveUrl);
+                  if (parsed.isDrive && parsed.fileId) {
+                    return (
+                      <div className="mt-2 p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl space-y-1">
+                        <div className="flex items-center gap-1.5 text-emerald-800 font-bold text-[11px]">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span>Google Drive Video File Detected (ID: {parsed.fileId.slice(0, 8)}...)</span>
+                        </div>
+                        <p className="text-[10px] text-emerald-700">
+                          ✓ Auto-converted to stream embed: <span className="font-mono">{parsed.embedUrl}</span>
+                        </p>
+                      </div>
+                    );
+                  }
+                  if (parsed.isYouTube) {
+                    return (
+                      <div className="mt-2 p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-[11px] font-bold text-blue-800 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />
+                        <span>YouTube stream link recognized and ready to embed</span>
+                      </div>
+                    );
+                  }
+                  return (
+                    <p className="text-[10px] text-slate-400 mt-1">
+                      Paste any Google Drive sharing link. Make sure the file setting is <em>&quot;Anyone with the link can view&quot;</em>.
+                    </p>
+                  );
+                })()}
+              </div>
+
+              <div>
+                <label className="block text-[#64748B] font-bold mb-1">Class Description / Topics</label>
+                <textarea
+                  rows={2}
+                  placeholder="Summary of lecture, agenda, and concepts covered in this class..."
+                  value={newClassDescription}
+                  onChange={(e) => setNewClassDescription(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500] resize-none"
+                />
+              </div>
+
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-2">
+                <span className="text-amber-600 text-sm">💡</span>
+                <p className="text-[11px] text-amber-800 leading-relaxed">
+                  <strong>Student Playback Tip:</strong> In Google Drive, open the video file &rarr; click <strong>Share</strong> &rarr; under General Access choose <strong>&quot;Anyone with the link can view&quot;</strong>. This ensures students can watch without authentication errors.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setAddClassModalFolder(null)}
+                  className="px-4 py-2 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingClass}
+                  className="px-5 py-2 bg-[#FF5500] hover:bg-[#E64D00] disabled:bg-slate-300 text-white text-xs font-bold rounded-xl shadow-sm transition-colors cursor-pointer flex items-center gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{isSavingClass ? "Saving..." : `Save Class ${(addClassModalFolder.classes?.length || 0) + 1}`}</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

@@ -605,6 +605,91 @@ export default function CourseDetailPage() {
           </div>
         </div>
       </main>
+
+      {/* SECURE STUDENT CINEMA VIDEO PLAYER MODAL */}
+      {activePlayingClass && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-4xl w-full p-5 shadow-2xl space-y-3.5 text-white">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <h4 className="text-sm font-extrabold text-white">{activePlayingClass.title}</h4>
+                </div>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  {activePlayingClass.description || "Course lecture video and practical resources."}
+                </p>
+              </div>
+              <button 
+                onClick={() => setActivePlayingClass(null)}
+                className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                title="Close Player"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Video Player Box with Click-Blocker for Pop-Out Icon */}
+            <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black max-h-[500px] border border-slate-800">
+              {/* Invisible blocker over Google Drive top-right pop-out/share button */}
+              <div 
+                className="absolute top-0 right-0 w-24 h-16 z-30 bg-transparent cursor-default select-none pointer-events-auto"
+                title=""
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
+              />
+
+              {/* Clean top header banner hiding Google Drive native icons */}
+              <div className="absolute top-0 left-0 right-0 h-10 bg-gradient-to-b from-black/90 via-black/40 to-transparent pointer-events-none z-20 flex items-center justify-between px-3">
+                <span className="text-[10px] font-bold text-slate-300 drop-shadow-sm flex items-center gap-1.5 uppercase tracking-wider">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#FF5500]"></span>
+                  GEONIXA SECURE STREAM
+                </span>
+              </div>
+
+              {activePlayingClass.driveFileId || (activePlayingClass.videoUrl && activePlayingClass.videoUrl.includes("drive.google.com")) ? (
+                <iframe
+                  src={
+                    activePlayingClass.videoUrl?.includes("/preview") 
+                      ? activePlayingClass.videoUrl 
+                      : `https://drive.google.com/file/d/${activePlayingClass.driveFileId || (activePlayingClass.videoUrl || '').match(/\/file\/d\/([a-zA-Z0-9_-]+)/)?.[1] || ''}/preview`
+                  }
+                  className="w-full h-full border-0"
+                  allow="autoplay; fullscreen"
+                  allowFullScreen
+                />
+              ) : activePlayingClass.videoUrl?.includes("youtube") || activePlayingClass.videoUrl?.includes("youtu.be") ? (
+                <iframe
+                  src={activePlayingClass.videoUrl}
+                  className="w-full h-full border-0"
+                  allow="autoplay; fullscreen"
+                  allowFullScreen
+                />
+              ) : (
+                <video
+                  src={activePlayingClass.videoUrl || "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"}
+                  controls
+                  autoPlay
+                  className="w-full h-full object-contain"
+                />
+              )}
+            </div>
+
+            {/* Player Footer Info */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-300 pt-1">
+              <span className="flex items-center gap-2">
+                <span>Duration: <strong className="text-orange-400 font-bold">{activePlayingClass.duration || "45 mins"}</strong></span>
+                <span>•</span>
+                <span>Mentor: <strong className="text-white">{courseInstructor}</strong></span>
+              </span>
+              <span className="px-2.5 py-1 bg-emerald-900/60 text-emerald-400 border border-emerald-500/30 rounded-md text-[11px] font-bold flex items-center gap-1 w-fit">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                Streaming Active
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

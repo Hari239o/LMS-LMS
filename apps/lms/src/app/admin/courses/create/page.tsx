@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import AdminHeader from "@/components/admin/AdminHeader";
-import { createAdminCourse } from "@/lib/api";
+import { createAdminCourse, getAdminMentorOnboarding } from "@/lib/api";
 import { 
   ArrowLeft, 
   Sparkles, 
@@ -89,6 +89,35 @@ export default function AdminCourseCreatePage() {
   const [mentor, setMentor] = useState("Dr. Sarah Chen");
   const [description, setDescription] = useState("");
   const [thumbnail, setThumbnail] = useState(COVER_PRESETS[0].image);
+
+  // Mentors list fetched from Mentor Access
+  const [mentorOptions, setMentorOptions] = useState<string[]>([
+    "Dr. Sarah Chen",
+    "Enterprise Faculty",
+    "Marcus Vance",
+    "Elena Rostova",
+    "Vikram Malhotra",
+    "Priya Sharma"
+  ]);
+
+  useEffect(() => {
+    getAdminMentorOnboarding()
+      .then((data: any[]) => {
+        if (Array.isArray(data) && data.length > 0) {
+          const names = data
+            .map((m) => (m.displayName || m.name || "").trim())
+            .filter(Boolean);
+          const unique = Array.from(new Set(names)) as string[];
+          if (unique.length > 0) {
+            setMentorOptions(unique);
+            setMentor(unique[0]);
+          }
+        }
+      })
+      .catch((err) => {
+        console.warn("Could not load mentor profiles:", err);
+      });
+  }, []);
 
   // Optional Initial Subfolder / Month Batch
   const [createInitialBatch, setCreateInitialBatch] = useState(true);
@@ -276,14 +305,18 @@ export default function AdminCourseCreatePage() {
                     </div>
 
                     <div>
-                      <label className="block text-[#64748B] font-bold mb-1.5">Assigned Mentor / Instructor</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Dr. Sarah Chen"
+                      <label className="block text-[#64748B] font-bold mb-1.5">Assigned Mentor / Instructor *</label>
+                      <select
                         value={mentor}
                         onChange={(e) => setMentor(e.target.value)}
                         className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500] focus:bg-white transition-all"
-                      />
+                        required
+                      >
+                        <option value="">Select Mentor from Mentor Access</option>
+                        {mentorOptions.map((m) => (
+                          <option key={m} value={m}>{m}</option>
+                        ))}
+                      </select>
                     </div>
                   </div>
 
