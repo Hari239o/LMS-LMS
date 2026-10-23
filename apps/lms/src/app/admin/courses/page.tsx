@@ -1180,7 +1180,7 @@ export default function AdminCoursesPage() {
                     className="px-3 py-1.5 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-xs"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>+ Create Course</span>
+                    <span>Create Course</span>
                   </button>
                 </div>
 
