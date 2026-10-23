@@ -1,3 +1,5 @@
-import CourseLearningPlayer from "../learn/page";
+"use client";
 
-export default CourseLearningPlayer;
+import CourseDetailPage from "../page";
+
+export default CourseDetailPage;
