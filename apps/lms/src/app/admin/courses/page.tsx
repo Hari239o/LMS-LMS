@@ -8,6 +8,7 @@ import {
   getAdminCoursesCatalog, 
   approveAdminCourse, 
   createAdminCourse,
+  updateAdminCourse,
   deleteAdminCourse,
   addCourseMentorFolder,
   deleteCourseMentorFolder,
@@ -115,6 +116,17 @@ export default function AdminCoursesPage() {
 
   // Video preview modal
   const [previewClass, setPreviewClass] = useState<ClassItem | null>(null);
+
+  // State for editing course metadata
+  const [editingCourse, setEditingCourse] = useState<CourseCatalogItem | null>(null);
+  const [editCourseTitle, setEditCourseTitle] = useState("");
+  const [editCourseCategory, setEditCourseCategory] = useState("Software Development");
+  const [editCourseLevel, setEditCourseLevel] = useState("Intermediate");
+  const [editCoursePrice, setEditCoursePrice] = useState("");
+  const [editCourseMentor, setEditCourseMentor] = useState("");
+  const [editCourseStatus, setEditCourseStatus] = useState("Published");
+  const [editCourseDescription, setEditCourseDescription] = useState("");
+  const [isSavingEditCourse, setIsSavingEditCourse] = useState(false);
 
   // Expanded folders map
   const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
@@ -248,8 +260,57 @@ export default function AdminCoursesPage() {
     }
   };
 
+  const handleOpenEditCourse = (course: CourseCatalogItem) => {
+    setEditingCourse(course);
+    setEditCourseTitle(course.name || course.title || "");
+    setEditCourseCategory(course.category || "Software Development");
+    setEditCourseLevel(course.level || "Intermediate");
+    setEditCoursePrice(course.price !== undefined ? String(course.price) : "0");
+    setEditCourseMentor(course.instructor || course.mentor || "");
+    setEditCourseStatus(course.status || "Published");
+    setEditCourseDescription(course.description || "");
+  };
+
+  const handleSaveCourseEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCourse) return;
+    const id = editingCourse.id || editingCourse._id;
+    if (!id) {
+      alert("Invalid course ID");
+      return;
+    }
+
+    setIsSavingEditCourse(true);
+    try {
+      await updateAdminCourse(id, {
+        title: editCourseTitle.trim(),
+        name: editCourseTitle.trim(),
+        category: editCourseCategory,
+        level: editCourseLevel,
+        price: parseFloat(editCoursePrice) || 0,
+        instructor: editCourseMentor.trim(),
+        assignedMentorName: editCourseMentor.trim(),
+        status: editCourseStatus,
+        description: editCourseDescription.trim()
+      });
+
+      alert(`Course "${editCourseTitle}" updated successfully!`);
+      setEditingCourse(null);
+      await loadCourses();
+    } catch (err: any) {
+      console.error("Failed to update course:", err);
+      alert(err.message || "Failed to update course");
+    } finally {
+      setIsSavingEditCourse(false);
+    }
+  };
+
   const handleDeleteCourse = async (courseId: string, courseTitle: string) => {
-    if (!confirm(`Are you sure you want to permanently delete course "${courseTitle}"?`)) return;
+    if (!courseId) {
+      alert("Invalid course ID");
+      return;
+    }
+    if (!confirm(`Are you sure you want to permanently delete course "${courseTitle}"?\n\nThis will remove all associated mentor subfolders and classes.`)) return;
     try {
       await deleteAdminCourse(courseId);
       alert(`Course "${courseTitle}" deleted successfully!`);
@@ -347,6 +408,13 @@ export default function AdminCoursesPage() {
     return acc + folderClasses;
   }, 0);
   const totalStudentAssignments = courses.reduce((acc, c: CourseCatalogItem) => acc + (c.enrolledCount || 0), 0);
+
+  const filteredCourses = courses.filter((c: CourseCatalogItem) => {
+    if (activeTab === "approval") return c.status === "In review" || c.status === "Pending";
+    if (activeTab === "published") return c.status === "Published" || !c.status;
+    if (activeTab === "archived") return c.status === "Archived";
+    return true;
+  });
 
   return (
     <div className="flex h-screen bg-[#F8FAFC] font-['Outfit',sans-serif] overflow-hidden w-full max-w-full">
@@ -505,13 +573,21 @@ export default function AdminCoursesPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <button
                         onClick={() => setShowAddFolder(true)}
                         className="px-3 py-1.5 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-sm whitespace-nowrap"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>+ Add Subfolder</span>
+                      </button>
+                      <button
+                        onClick={() => handleOpenEditCourse(selectedCourse)}
+                        className="px-3 py-1.5 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap shadow-sm"
+                        title="Edit Course Details"
+                      >
+                        <Edit2 className="w-3.5 h-3.5 text-[#FF5500]" />
+                        <span>Edit Course</span>
                       </button>
                       <Link
                         href={`/student/courses/${selectedCourse.id || selectedCourse._id}`}
@@ -895,14 +971,14 @@ export default function AdminCoursesPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#F8FAFC]">
-                      {courses.length === 0 ? (
+                      {filteredCourses.length === 0 ? (
                         <tr>
                           <td colSpan={5} className="py-12 text-center text-slate-400">
-                            Loading catalog courses from MongoDB Atlas...
+                            {courses.length === 0 ? "Loading catalog courses from MongoDB Atlas..." : "No courses match the selected tab filter."}
                           </td>
                         </tr>
                       ) : (
-                        courses.slice(0, 15).map((c: CourseCatalogItem) => {
+                        filteredCourses.map((c: CourseCatalogItem) => {
                           const title = c.name || c.title || "Untitled Course";
                           const mentor = c.instructor || c.mentor || "Assigned Mentor";
                           const status = c.status || "Published";
@@ -927,10 +1003,10 @@ export default function AdminCoursesPage() {
                                 </span>
                               </td>
                               <td className="py-3.5 text-right">
-                                <div className="flex items-center justify-end gap-1.5">
+                                <div className="flex items-center justify-end gap-1.5 flex-wrap">
                                   <button
                                     onClick={() => setSelectedCourseId(c.id || c._id || "")}
-                                    className={`px-3 py-1 text-xs font-bold rounded-lg transition-colors ${
+                                    className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-colors shadow-xs ${
                                       isCurrent 
                                         ? "bg-[#FF5500] text-white" 
                                         : "bg-white border border-[#E2E8F0] text-slate-700 hover:bg-slate-50"
@@ -939,11 +1015,20 @@ export default function AdminCoursesPage() {
                                     {isCurrent ? "Active" : "View Folders"}
                                   </button>
                                   <button
-                                    onClick={() => handleDeleteCourse(c.id || c._id || "", title)}
-                                    className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                                    title="Delete Course"
+                                    onClick={() => handleOpenEditCourse(c)}
+                                    className="px-2.5 py-1 text-xs font-bold rounded-lg bg-white border border-[#E2E8F0] text-slate-700 hover:bg-slate-100 hover:text-[#0F172A] flex items-center gap-1 transition-colors shadow-xs"
+                                    title="Edit Course Details"
                                   >
-                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <Edit2 className="w-3 h-3 text-[#FF5500]" />
+                                    <span>Edit</span>
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeleteCourse(c.id || c._id || "", title)}
+                                    className="px-2.5 py-1 text-xs font-bold rounded-lg bg-white border border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 flex items-center gap-1 transition-colors shadow-xs"
+                                    title="Delete Course Permanently"
+                                  >
+                                    <Trash2 className="w-3 h-3 text-red-500" />
+                                    <span>Delete</span>
                                   </button>
                                 </div>
                               </td>
@@ -1249,6 +1334,155 @@ export default function AdminCoursesPage() {
                 ✓ Streaming Ready
               </span>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Course Modal */}
+      {editingCourse && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h4 className="text-base font-extrabold text-[#0F172A]">Edit Course</h4>
+                <p className="text-xs text-[#64748B]">Update title, pricing, category, mentor assignment and status.</p>
+              </div>
+              <button 
+                type="button"
+                onClick={() => setEditingCourse(null)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveCourseEdit} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-bold text-[#64748B] mb-1">Course Title *</label>
+                <input
+                  type="text"
+                  value={editCourseTitle}
+                  onChange={(e) => setEditCourseTitle(e.target.value)}
+                  placeholder="e.g. JAVA MASTERCLASS"
+                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-bold text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#64748B] mb-1">Category</label>
+                  <select
+                    value={editCourseCategory}
+                    onChange={(e) => setEditCourseCategory(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  >
+                    <option value="Software Development">Software Development</option>
+                    <option value="Data Science & AI">Data Science & AI</option>
+                    <option value="Cloud & DevOps">Cloud & DevOps</option>
+                    <option value="Cybersecurity">Cybersecurity</option>
+                    <option value="UI/UX Design">UI/UX Design</option>
+                    <option value="Product & Business">Product & Business</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#64748B] mb-1">Level</label>
+                  <select
+                    value={editCourseLevel}
+                    onChange={(e) => setEditCourseLevel(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  >
+                    <option value="Beginner">Beginner</option>
+                    <option value="Intermediate">Intermediate</option>
+                    <option value="Advanced">Advanced</option>
+                    <option value="All Levels">All Levels</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#64748B] mb-1">Price (₹)</label>
+                  <input
+                    type="number"
+                    value={editCoursePrice}
+                    onChange={(e) => setEditCoursePrice(e.target.value)}
+                    placeholder="4999"
+                    className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#64748B] mb-1">Status</label>
+                  <select
+                    value={editCourseStatus}
+                    onChange={(e) => setEditCourseStatus(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  >
+                    <option value="Published">Published</option>
+                    <option value="In review">In review</option>
+                    <option value="Draft">Draft</option>
+                    <option value="Archived">Archived</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#64748B] mb-1">Assigned Mentor / Instructor</label>
+                <input
+                  type="text"
+                  value={editCourseMentor}
+                  onChange={(e) => setEditCourseMentor(e.target.value)}
+                  placeholder="e.g. Dr. Sarah Chen"
+                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#64748B] mb-1">Description</label>
+                <textarea
+                  value={editCourseDescription}
+                  onChange={(e) => setEditCourseDescription(e.target.value)}
+                  placeholder="Course overview, syllabus highlights, and learning outcomes..."
+                  rows={3}
+                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500] resize-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = editingCourse.id || editingCourse._id || "";
+                    const title = editingCourse.name || editingCourse.title || "Course";
+                    setEditingCourse(null);
+                    handleDeleteCourse(id, title);
+                  }}
+                  className="px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50 rounded-xl flex items-center gap-1.5 transition-colors border border-transparent hover:border-red-200"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete Course</span>
+                </button>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingCourse(null)}
+                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingEditCourse}
+                    className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] disabled:bg-slate-300 text-white text-xs font-bold rounded-xl shadow-sm transition-colors flex items-center gap-1.5"
+                  >
+                    {isSavingEditCourse ? "Saving..." : "Save Changes"}
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         </div>
       )}

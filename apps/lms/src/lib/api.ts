@@ -875,6 +875,15 @@ export const createAdminCourse = async (courseData: Record<string, unknown>) => 
   return res.json();
 };
 
+export const updateAdminCourse = async (courseId: string, courseData: Record<string, unknown>) => {
+  const res = await fetchWithAuth(`/admin/courses/${encodeURIComponent(courseId)}`, {
+    method: 'PUT',
+    body: JSON.stringify(courseData)
+  });
+  if (!res.ok) throw new Error('Failed to update course');
+  return res.json();
+};
+
 export const deleteAdminCourse = async (courseId: string) => {
   const res = await fetchWithAuth(`/admin/courses/${encodeURIComponent(courseId)}`, {
     method: 'DELETE'
