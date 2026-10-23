@@ -91,6 +91,7 @@ export default function AdminCoursesPage() {
   const [newLevel, setNewLevel] = useState("Intermediate");
   const [newPrice, setNewPrice] = useState("");
   const [newMentor, setNewMentor] = useState("");
+  const [showCreateModal, setShowCreateModal] = useState(false);
 
   // Approval review feedback
   const [feedback, setFeedback] = useState("");
@@ -427,13 +428,13 @@ export default function AdminCoursesPage() {
           onOpenMobile={() => setMobileOpen(true)}
           actions={
             <div className="flex items-center gap-2">
-              <Link
-                href="/admin/courses/create"
+              <button
+                onClick={() => setShowCreateModal(true)}
                 className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-sm"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>+ Create course</span>
-              </Link>
+              </button>
               <button
                 onClick={() => alert("Category management opened")}
                 className="px-3.5 py-2 bg-white border border-[#E2E8F0] text-slate-700 text-xs font-bold rounded-xl hover:bg-slate-50 transition-colors"
@@ -512,10 +513,8 @@ export default function AdminCoursesPage() {
             ))}
           </div>
 
-          {/* Main Layout: 2 Columns */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Left 2 Cols: Course Folder Hierarchy & Classes + Catalog Table */}
-            <div className="lg:col-span-2 space-y-6">
+          {/* Main Layout: Full Width */}
+          <div className="space-y-6 w-full">
               
               {/* Properly Aligned Course & Classes Section */}
               <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-5">
@@ -949,14 +948,24 @@ export default function AdminCoursesPage() {
 
               {/* Catalog Management Table */}
               <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm">
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
                   <div>
                     <h3 className="text-sm font-extrabold text-[#0F172A]">Catalog management ({courses.length} Live Courses)</h3>
                     <p className="text-xs text-[#64748B]">Admin-owned courses synced with MongoDB Atlas catalog.</p>
                   </div>
-                  <span className="px-2 py-0.5 bg-slate-100 text-slate-700 text-[10px] font-bold rounded">
-                    MongoDB Synced
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 bg-slate-100 text-slate-700 text-[10px] font-bold rounded">
+                      MongoDB Synced
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowCreateModal(true)}
+                      className="px-3 py-1.5 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-sm"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>+ Create Course</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="overflow-x-auto">
@@ -1040,201 +1049,6 @@ export default function AdminCoursesPage() {
                   </table>
                 </div>
               </div>
-            </div>
-
-            {/* Right Column: Quick Create Course Card & Approval Review Card */}
-            <div className="space-y-6">
-              {/* Quick Create Course Card */}
-              <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-extrabold text-[#0F172A]">Create Main Course</h3>
-                  <span className="px-2 py-0.5 bg-slate-100 text-[#475569] font-bold text-[10px] rounded">
-                    Admin only
-                  </span>
-                </div>
-                <p className="text-xs text-[#64748B] mb-3 leading-relaxed">
-                  Create a primary course track (e.g. Java, Python). Subfolders for mentor batches and months with Google Drive links can be added inside.
-                </p>
-
-                {/* Preset Chips */}
-                <div className="mb-3">
-                  <label className="block text-[11px] font-bold text-[#64748B] mb-1.5">Quick Presets:</label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {[
-                      { name: "JAVA MASTERCLASS", cat: "Software Development", mentor: "Dr. Sarah Chen" },
-                      { name: "PYTHON & AI/ML", cat: "Data Science & AI", mentor: "Dr. Sarah Chen" },
-                      { name: "WEB DEVELOPMENT", cat: "Software Development", mentor: "Lead Full-Stack Mentor" },
-                      { name: "CLOUD & DEVOPS", cat: "Software Development", mentor: "Senior Cloud Architect" },
-                      { name: "DATA SCIENCE", cat: "Data Science & AI", mentor: "Dr. Sarah Chen" }
-                    ].map(p => (
-                      <button
-                        key={p.name}
-                        type="button"
-                        onClick={() => {
-                          setNewTitle(p.name);
-                          setNewCategory(p.cat);
-                          setNewMentor(p.mentor);
-                        }}
-                        className="px-2 py-1 bg-slate-100 hover:bg-[#FFF4ED] hover:text-[#FF5500] hover:border-[#FFCCB3] border border-slate-200 text-slate-700 text-[10px] font-bold rounded-lg transition-colors cursor-pointer"
-                      >
-                        + {p.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <form onSubmit={handleQuickCreate} className="space-y-3 text-xs">
-                  <div>
-                    <label className="block text-[#64748B] font-bold mb-1">Course title</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. JAVA MASTERCLASS or PYTHON & AI/ML"
-                      value={newTitle}
-                      onChange={(e) => setNewTitle(e.target.value)}
-                      className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[#64748B] font-bold mb-1">Category</label>
-                    <select
-                      value={newCategory}
-                      onChange={(e) => setNewCategory(e.target.value)}
-                      className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none"
-                    >
-                      <option value="Software Development">Software Development</option>
-                      <option value="Design & UX">Design & UX</option>
-                      <option value="Data Science & AI">Data Science & AI</option>
-                    </select>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-[#64748B] font-bold mb-1">Level</label>
-                      <select
-                        value={newLevel}
-                        onChange={(e) => setNewLevel(e.target.value)}
-                        className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none"
-                      >
-                        <option value="Beginner">Beginner</option>
-                        <option value="Intermediate">Intermediate</option>
-                        <option value="Advanced">Advanced</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-[#64748B] font-bold mb-1">Price (₹)</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. 3999"
-                        value={newPrice}
-                        onChange={(e) => setNewPrice(e.target.value)}
-                        className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[#64748B] font-bold mb-1">Assign mentor</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Priya Sharma"
-                      value={newMentor}
-                      onChange={(e) => setNewMentor(e.target.value)}
-                      className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none"
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="w-full py-2.5 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-sm transition-colors mt-2"
-                  >
-                    Create course &amp; generate folders
-                  </button>
-                </form>
-              </div>
-
-              {/* Approval Review Card */}
-              <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-extrabold text-[#0F172A]">Approval review</h3>
-                  <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${
-                    selectedCourse?.status === "In review" 
-                      ? "bg-amber-100 text-amber-700" 
-                      : "bg-emerald-100 text-emerald-700"
-                  }`}>
-                    ● {selectedCourse?.status || "Published"}
-                  </span>
-                </div>
-
-                <div>
-                  <h4 className="text-xs font-bold text-[#0F172A]">
-                    {selectedCourse?.name || selectedCourse?.title || "Course Verification"}
-                  </h4>
-                  <p className="text-[11px] text-[#64748B]">
-                    {selectedCourse?.instructor || selectedCourse?.mentor || "Mentor Submission"}
-                  </p>
-                </div>
-
-                <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-[#FFF4ED] text-[#FF5500] font-bold text-xs flex items-center justify-center">
-                      {(selectedCourse?.instructor || selectedCourse?.mentor || "M").charAt(0)}
-                    </div>
-                    <div>
-                      <p className="font-bold text-[#0F172A]">
-                        {selectedCourse?.instructor || selectedCourse?.mentor || "Assigned Mentor"}
-                      </p>
-                      <p className="text-[10px] text-[#64748B]">Curriculum module resources ready</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-1 text-xs text-[#475569] border-t border-slate-100 pt-3">
-                  <p className="flex justify-between">
-                    <span>Category:</span> 
-                    <span className="font-bold text-[#0F172A]">{selectedCourse?.category || "Development"}</span>
-                  </p>
-                  <p className="flex justify-between">
-                    <span>Price:</span> 
-                    <span className="font-bold text-[#0F172A]">₹{selectedCourse?.price || 0}</span>
-                  </p>
-                  <p className="flex justify-between">
-                    <span>Status:</span> 
-                    <span className="font-bold text-emerald-600">{selectedCourse?.status || "Active"}</span>
-                  </p>
-                </div>
-
-                {/* Governance checklist */}
-                <div className="space-y-1.5 text-[11px] text-[#475569] border-t border-slate-100 pt-3">
-                  <p className="font-bold text-[#0F172A] mb-1">Governance checklist</p>
-                  <p className="text-emerald-700">✓ Learning outcomes configured</p>
-                  <p className="text-emerald-700">✓ Curriculum matches stated level</p>
-                  <p className="text-emerald-700">✓ Pricing and access verified</p>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-[#64748B] mb-1">Review feedback</label>
-                  <textarea
-                    rows={3}
-                    value={feedback}
-                    onChange={(e) => setFeedback(e.target.value)}
-                    placeholder="Enter review feedback for course creator..."
-                    className="w-full p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <button
-                    onClick={() => handleApproveCourse(selectedCourse?.id || selectedCourse?._id || "c-1", selectedCourse?.name || selectedCourse?.title || "Course")}
-                    className="w-full py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-sm transition-colors"
-                  >
-                    Approve &amp; publish
-                  </button>
-                </div>
-              </div>
-            </div>
           </div>
         </main>
       </div>
@@ -1334,6 +1148,143 @@ export default function AdminCoursesPage() {
                 ✓ Streaming Ready
               </span>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create Main Course Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h4 className="text-base font-extrabold text-[#0F172A]">Create Main Course</h4>
+                <p className="text-xs text-[#64748B]">Admin defines primary course track. Subfolders and Google Drive classes can be added inside.</p>
+              </div>
+              <button 
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Quick Presets */}
+            <div>
+              <label className="block text-[11px] font-bold text-[#64748B] mb-1.5">Quick Presets:</label>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { name: "JAVA MASTERCLASS", cat: "Software Development", mentor: "Dr. Sarah Chen" },
+                  { name: "PYTHON & AI/ML", cat: "Data Science & AI", mentor: "Dr. Sarah Chen" },
+                  { name: "WEB DEVELOPMENT", cat: "Software Development", mentor: "Lead Full-Stack Mentor" },
+                  { name: "CLOUD & DEVOPS", cat: "Software Development", mentor: "Senior Cloud Architect" },
+                  { name: "DATA SCIENCE", cat: "Data Science & AI", mentor: "Dr. Sarah Chen" }
+                ].map(p => (
+                  <button
+                    key={p.name}
+                    type="button"
+                    onClick={() => {
+                      setNewTitle(p.name);
+                      setNewCategory(p.cat);
+                      setNewMentor(p.mentor);
+                    }}
+                    className="px-2 py-1 bg-slate-100 hover:bg-[#FFF4ED] hover:text-[#FF5500] hover:border-[#FFCCB3] border border-slate-200 text-slate-700 text-[10px] font-bold rounded-lg transition-colors cursor-pointer"
+                  >
+                    + {p.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <form onSubmit={async (e) => {
+              await handleQuickCreate(e);
+              setShowCreateModal(false);
+            }} className="space-y-3.5 text-xs">
+              <div>
+                <label className="block text-[#64748B] font-bold mb-1">Course Title *</label>
+                <input
+                  type="text"
+                  placeholder="e.g. JAVA MASTERCLASS or PYTHON & AI/ML"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-bold text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[#64748B] font-bold mb-1">Category</label>
+                  <select
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  >
+                    <option value="Software Development">Software Development</option>
+                    <option value="Data Science & AI">Data Science & AI</option>
+                    <option value="Cloud & DevOps">Cloud & DevOps</option>
+                    <option value="Cybersecurity">Cybersecurity</option>
+                    <option value="Design & UX">Design & UX</option>
+                    <option value="Product & Business">Product & Business</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[#64748B] font-bold mb-1">Level</label>
+                  <select
+                    value={newLevel}
+                    onChange={(e) => setNewLevel(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  >
+                    <option value="Beginner">Beginner</option>
+                    <option value="Intermediate">Intermediate</option>
+                    <option value="Advanced">Advanced</option>
+                    <option value="All Levels">All Levels</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[#64748B] font-bold mb-1">Price (₹)</label>
+                  <input
+                    type="number"
+                    placeholder="e.g. 3999"
+                    value={newPrice}
+                    onChange={(e) => setNewPrice(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[#64748B] font-bold mb-1">Assign Mentor</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Dr. Sarah Chen"
+                    value={newMentor}
+                    onChange={(e) => setNewMentor(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(false)}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-sm transition-colors"
+                >
+                  Create Course &amp; Generate Folders
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
