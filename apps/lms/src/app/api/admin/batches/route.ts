@@ -2,10 +2,10 @@ import { NextResponse } from 'next/server';
 import { getCollection } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
 import { User, Course } from '@/lib/server/types';
-import { ObjectId } from 'mongodb';
+import { ObjectId, Filter, UpdateFilter } from 'mongodb';
 
 export interface BatchDoc {
-  _id?: any;
+  _id?: ObjectId | string;
   id?: string;
   name: string;
   courseName: string;
@@ -84,6 +84,102 @@ export async function POST(req: Request) {
     await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']).catch(() => ({ authenticated: false, user: null }));
 
     const body = await req.json();
+
+    if (body.action === 'transfer') {
+      const fromBatchName = (body.fromBatch || body.from || '').trim();
+      const toBatchName = (body.toBatch || body.to || '').trim();
+
+      if (!fromBatchName || !toBatchName) {
+        return NextResponse.json({ error: 'Source and destination batches are required for transfer' }, { status: 400 });
+      }
+      if (fromBatchName.toLowerCase() === toBatchName.toLowerCase()) {
+        return NextResponse.json({ error: 'Source and destination batches cannot be the same' }, { status: 400 });
+      }
+
+      const batchesCol = await getCollection<BatchDoc>('batches');
+      const usersCol = await getCollection<User>('users');
+
+      // Find source batch
+      const sourceBatch = await batchesCol.findOne({
+        name: { $regex: `^${fromBatchName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' }
+      });
+
+      if (!sourceBatch) {
+        return NextResponse.json({ error: `Source batch "${fromBatchName}" not found` }, { status: 404 });
+      }
+
+      // Find target batch
+      const targetBatch = await batchesCol.findOne({
+        name: { $regex: `^${toBatchName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' }
+      });
+
+      if (!targetBatch) {
+        return NextResponse.json({ error: `Destination batch "${toBatchName}" not found` }, { status: 404 });
+      }
+
+      const emailsToTransfer = sourceBatch.studentEmails || [];
+      const now = Date.now();
+
+      if (emailsToTransfer.length > 0) {
+        // 1. Add all student emails to target batch
+        await batchesCol.updateOne(
+          { _id: targetBatch._id },
+          {
+            $addToSet: { studentEmails: { $each: emailsToTransfer } },
+            $set: { updatedAt: now }
+          }
+        );
+
+        // 2. Remove all students from source batch
+        await batchesCol.updateOne(
+          { _id: sourceBatch._id },
+          {
+            $set: { studentEmails: [], updatedAt: now }
+          }
+        );
+
+        // 3. Update student user records
+        for (const email of emailsToTransfer) {
+          const userDoc = await usersCol.findOne({ email: email.toLowerCase() });
+          if (userDoc) {
+            const currentBatches = (userDoc.batches || []).filter(
+              (b) => b.toLowerCase() !== fromBatchName.toLowerCase()
+            );
+            if (!currentBatches.some((b) => b.toLowerCase() === toBatchName.toLowerCase())) {
+              currentBatches.push(toBatchName);
+            }
+
+            const cleanEnrolled = (userDoc.enrolledCourses || []).filter(
+              (c) => c.toLowerCase() !== fromBatchName.toLowerCase() && !c.toLowerCase().endsWith(` - ${fromBatchName.toLowerCase()}`)
+            );
+            if (!cleanEnrolled.some((c) => c.toLowerCase() === toBatchName.toLowerCase())) {
+              cleanEnrolled.push(toBatchName);
+            }
+
+            await usersCol.updateOne(
+              { _id: userDoc._id },
+              {
+                $set: {
+                  batch: toBatchName,
+                  batches: currentBatches,
+                  enrolledCourses: cleanEnrolled,
+                  updatedAt: now,
+                }
+              }
+            );
+          }
+        }
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: `Successfully transferred ${emailsToTransfer.length} students from "${fromBatchName}" to "${toBatchName}".`,
+        transferredCount: emailsToTransfer.length,
+        fromBatch: fromBatchName,
+        toBatch: toBatchName,
+      });
+    }
+
     const { name, courseName, courseId, cohort, studentEmails } = body;
 
     if (!name || !name.trim()) {
@@ -138,16 +234,16 @@ export async function POST(req: Request) {
       );
 
       // Increment course enrolledCount
-      let courseFilter: Record<string, unknown> = { name: cleanCourseName };
+      let courseFilter: Filter<Course> = { name: cleanCourseName };
       if (courseId) {
         try {
-          courseFilter = { _id: new ObjectId(courseId) };
+          courseFilter = { _id: new ObjectId(courseId) } as Filter<Course>;
         } catch {
-          courseFilter = { id: courseId };
+          courseFilter = { id: courseId } as Filter<Course>;
         }
       }
       await coursesCol.updateOne(courseFilter, {
-        $inc: { enrolledCount: cleanEmails.length } as any,
+        $inc: { enrolledCount: cleanEmails.length },
       }).catch(() => null);
     }
 
@@ -163,6 +259,127 @@ export async function POST(req: Request) {
   } catch (error: unknown) {
     const errorMsg = error instanceof Error ? error.message : 'Internal Server Error';
     console.error('Error creating batch:', error);
+    return NextResponse.json({ error: errorMsg }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']).catch(() => ({ authenticated: false, user: null }));
+
+    const url = new URL(req.url);
+    let batchNameOrId = url.searchParams.get('batch') || url.searchParams.get('id') || url.searchParams.get('name') || '';
+
+    if (!batchNameOrId) {
+      try {
+        const body = await req.json();
+        batchNameOrId = body.batch || body.id || body.name || '';
+      } catch {
+        // empty body
+      }
+    }
+
+    if (!batchNameOrId || !batchNameOrId.trim()) {
+      return NextResponse.json({ error: 'Batch identifier is required to delete' }, { status: 400 });
+    }
+
+    const cleanTarget = batchNameOrId.trim();
+    const batchesCol = await getCollection<BatchDoc>('batches');
+    const usersCol = await getCollection<User>('users');
+    const coursesCol = await getCollection<Course>('courses');
+
+    const escapedTarget = cleanTarget.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const batchFilter: Record<string, unknown> = {
+      $or: [
+        { name: cleanTarget },
+        { name: { $regex: `^${escapedTarget}$`, $options: 'i' } },
+        ...(ObjectId.isValid(cleanTarget) && cleanTarget.length === 24 ? [{ _id: new ObjectId(cleanTarget) }] : []),
+        { id: cleanTarget }
+      ]
+    };
+
+    const targetDoc = await batchesCol.findOne(batchFilter);
+    const actualBatchName = targetDoc ? targetDoc.name : cleanTarget;
+
+    // 1. Delete batch document from batches collection
+    await batchesCol.deleteMany({
+      $or: [
+        { name: actualBatchName },
+        { name: { $regex: `^${escapedTarget}$`, $options: 'i' } },
+        ...(targetDoc?._id ? [{ _id: targetDoc._id }] : [])
+      ]
+    });
+
+    const now = Date.now();
+
+    // 2. Clear batch string from students where batch == actualBatchName
+    await usersCol.updateMany(
+      {
+        batch: { $regex: `^${escapedTarget}$`, $options: 'i' }
+      },
+      {
+        $set: { batch: '', updatedAt: now }
+      }
+    );
+
+    // 3. Remove actualBatchName from batches array and clean up enrolledCourses
+    const affectedUsers = await usersCol.find({
+      $or: [
+        { batch: { $regex: `^${escapedTarget}$`, $options: 'i' } },
+        { batches: { $regex: `^${escapedTarget}$`, $options: 'i' } },
+        { enrolledCourses: { $regex: escapedTarget, $options: 'i' } }
+      ]
+    }).toArray();
+
+    for (const u of affectedUsers) {
+      const cleanBatches = (u.batches || []).filter(
+        (b) => b.toLowerCase() !== actualBatchName.toLowerCase() && b.toLowerCase() !== cleanTarget.toLowerCase()
+      );
+      const cleanEnrolled = (u.enrolledCourses || []).filter((c) => {
+        const lower = c.toLowerCase();
+        const targetLower = actualBatchName.toLowerCase();
+        return (
+          lower !== targetLower &&
+          !lower.endsWith(` - ${targetLower}`) &&
+          !lower.endsWith(`:${targetLower}`) &&
+          lower !== cleanTarget.toLowerCase()
+        );
+      });
+
+      await usersCol.updateOne(
+        { _id: u._id },
+        {
+          $set: {
+            batches: cleanBatches,
+            enrolledCourses: cleanEnrolled,
+            updatedAt: now,
+          }
+        }
+      );
+    }
+
+    // 4. Also unassign from mentorFolders in courses if matched
+    await coursesCol.updateMany(
+      { 'mentorFolders.name': { $regex: `^${escapedTarget}$`, $options: 'i' } },
+      {
+        $set: {
+          'mentorFolders.$[elem].assignedStudentEmails': [],
+          'mentorFolders.$[elem].assignedStudentIds': [],
+        }
+      },
+      {
+        arrayFilters: [{ 'elem.name': { $regex: `^${escapedTarget}$`, $options: 'i' } }]
+      } as any
+    ).catch(() => null);
+
+    return NextResponse.json({
+      success: true,
+      message: `Batch "${actualBatchName}" deleted successfully.`,
+      deletedBatch: actualBatchName,
+    });
+  } catch (error: unknown) {
+    const errorMsg = error instanceof Error ? error.message : 'Internal Server Error';
+    console.error('Error deleting batch:', error);
     return NextResponse.json({ error: errorMsg }, { status: 500 });
   }
 }

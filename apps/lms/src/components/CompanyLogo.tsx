@@ -8,6 +8,7 @@ export function CompanyLogo({ className = "", width = 160, height = 34 }: { clas
       alt="GEONIXA" 
       width={width}
       height={height}
+      style={{ width: "auto", height: "auto" }}
       className={`h-8 md:h-9 w-auto object-contain ${className}`} 
       priority
     />

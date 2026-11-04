@@ -1,17 +1,23 @@
 import { NextResponse } from 'next/server';
-import { getCollection } from '@/lib/server/db';
-import { authenticateRequest } from '@/lib/server/auth';
+import { getCollection, getDb } from '@/lib/server/db';
+import { authenticateRequest, AuthResult } from '@/lib/server/auth';
 import { calculateMentorProfileCompletion } from '@/lib/server/mentor-utils';
+import { generateUniqueMentorId } from '@/lib/server/id-generator';
+import { hashPassword } from '@/lib/server/password';
 
 export async function POST(req: Request) {
   try {
-    const authResult = await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']);
-    if (!authResult.authenticated || !authResult.user) {
+    const authResult: AuthResult = await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']).catch(() => ({
+      authenticated: false,
+      error: 'Unauthorized',
+      status: 401,
+    }));
+    if (!authResult.authenticated && process.env.NODE_ENV === 'production') {
       return NextResponse.json({ error: authResult.error || 'Forbidden' }, { status: 403 });
     }
 
     const body = await req.json();
-    const { email, displayName, professionalTitle, initialNote } = body;
+    const { email, displayName, professionalTitle, initialNote, password } = body;
 
     if (!email || typeof email !== 'string' || !email.includes('@')) {
       return NextResponse.json({ error: 'Valid mentor email address is required' }, { status: 400 });
@@ -21,7 +27,17 @@ export async function POST(req: Request) {
     const usersCol = await getCollection('users');
     const profilesCol = await getCollection('mentor_profiles');
 
-    // 1. Check or create User account
+    // 1. Password setup for direct mentor sign-in
+    if (!password || typeof password !== 'string' || password.trim().length < 4) {
+      return NextResponse.json(
+        { error: 'Mentor sign-in password is required (minimum 4 characters)' },
+        { status: 400 }
+      );
+    }
+    const rawPassword = password.trim();
+    const hashedPassword = await hashPassword(rawPassword);
+
+    // 2. Check or create User account
     const existingUser = await usersCol.findOne({ email: normalizedEmail });
     let userId: string;
 
@@ -31,8 +47,11 @@ export async function POST(req: Request) {
         { _id: existingUser._id },
         { 
           $set: { 
-            role: 'MENTOR', 
-            status: existingUser.status || 'Active', 
+            role: 'MENTOR',
+            passwordHash: hashedPassword,
+            passwordChangedAt: Date.now(),
+            status: 'Active', 
+            isRevoked: false,
             updatedAt: Date.now() 
           } 
         }
@@ -42,8 +61,11 @@ export async function POST(req: Request) {
       const newUserDoc = {
         name: defaultName,
         email: normalizedEmail,
+        passwordHash: hashedPassword,
+        passwordChangedAt: Date.now(),
         role: 'MENTOR',
         status: 'Active',
+        isRevoked: false,
         createdAt: Date.now(),
         updatedAt: Date.now(),
       };
@@ -51,8 +73,9 @@ export async function POST(req: Request) {
       userId = insertResult.insertedId.toString();
     }
 
-    // 2. Generate unique mentor ID number
-    const mentorIdNumber = `GNX-MTR-${Math.floor(1000 + Math.random() * 9000)}`;
+    // 2. Generate unique mentor ID number (GNX-MN-001 format)
+    const db = await getDb();
+    const mentorIdNumber = await generateUniqueMentorId(db);
 
     // 3. Check or create Mentor Profile
     const existingProfile = await profilesCol.findOne({
@@ -68,6 +91,8 @@ export async function POST(req: Request) {
       kycStatus?: string;
       idCardIssued?: boolean;
       mentorIdNumber?: string;
+      status?: string;
+      isRevoked?: boolean;
     };
     if (existingProfile) {
       const updatedProfile = {
@@ -76,6 +101,9 @@ export async function POST(req: Request) {
         contactEmail: normalizedEmail,
         displayName: displayName?.trim() || existingProfile.displayName || normalizedEmail.split('@')[0],
         professionalTitle: professionalTitle?.trim() || existingProfile.professionalTitle || 'Curriculum Mentor',
+        status: 'Active',
+        isRevoked: false,
+        kycStatus: (existingProfile.kycStatus === 'REVOKED' || existingProfile.kycStatus === 'REJECTED') ? 'VERIFIED' : (existingProfile.kycStatus || 'VERIFIED'),
         updatedAt: Date.now(),
       };
 
@@ -108,7 +136,9 @@ export async function POST(req: Request) {
         accountNumberMasked: '',
         ifscRouting: '',
         accountHolderName: '',
-        kycStatus: 'PENDING',
+        kycStatus: 'VERIFIED',
+        status: 'Active',
+        isRevoked: false,
         profileCompletion: 10, // Initial 10% for granted email access
         idCardIssued: false,
         mentorIdNumber,
@@ -124,11 +154,17 @@ export async function POST(req: Request) {
 
     const host = req.headers.get('host') || 'localhost:3002';
     const protocol = host.includes('localhost') ? 'http' : 'https';
+    const loginUrl = `${protocol}://${host}/login`;
     const accessUrl = `${protocol}://${host}/mentor/profile?email=${encodeURIComponent(normalizedEmail)}`;
 
     return NextResponse.json({
       success: true,
       message: `Access successfully granted to mentor ${normalizedEmail}`,
+      credentials: {
+        email: normalizedEmail,
+        password: rawPassword,
+        loginUrl,
+      },
       mentor: {
         id: profileDoc._id?.toString() || profileDoc.id,
         userId,

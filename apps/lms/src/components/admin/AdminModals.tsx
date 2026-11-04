@@ -193,7 +193,7 @@ export function KycApprovalModal({
 
           <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
             <p className="text-[11px] font-bold text-[#64748B]">Sample mentor</p>
-            <p className="text-xs font-bold text-[#0F172A] mt-0.5">{mentorName} · GNX-MTR-5482</p>
+            <p className="text-xs font-bold text-[#0F172A] mt-0.5">{mentorName} · GNX-MN-001</p>
           </div>
 
           <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex items-center justify-between">

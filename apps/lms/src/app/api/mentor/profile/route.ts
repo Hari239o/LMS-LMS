@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
-import { getCollection } from '@/lib/server/db';
+import { getCollection, getDb } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
 import { calculateMentorProfileCompletion } from '@/lib/server/mentor-utils';
+import { generateUniqueMentorId } from '@/lib/server/id-generator';
 import { ObjectId } from 'mongodb';
 
 export async function GET(req: Request) {
@@ -39,6 +40,9 @@ export async function GET(req: Request) {
       const resolvedUserId = userId || userDoc?._id?.toString() || new ObjectId().toString();
       const defaultName = userDoc?.name || (userEmail ? userEmail.split('@')[0].replace(/[._]/g, ' ') : 'Mentor Applicant');
 
+      const db = await getDb();
+      const uniqueMentorId = await generateUniqueMentorId(db);
+
       const newProfile = {
         userId: resolvedUserId,
         displayName: defaultName,
@@ -58,13 +62,25 @@ export async function GET(req: Request) {
         kycStatus: 'PENDING',
         profileCompletion: 10,
         idCardIssued: false,
-        mentorIdNumber: `GNX-MTR-${Math.floor(1000 + Math.random() * 9000)}`,
+        mentorIdNumber: uniqueMentorId,
         createdAt: Date.now(),
         updatedAt: Date.now(),
       };
 
       const insertRes = await profilesCol.insertOne(newProfile);
       profile = { ...newProfile, _id: insertRes.insertedId };
+    } else if (!profile.mentorIdNumber || !/^GNX-MN-\d{3,}$/.test(profile.mentorIdNumber)) {
+      // Normalize existing mentor ID to GNX-MN-xxx format
+      const db = await getDb();
+      const uniqueMentorId = await generateUniqueMentorId(db);
+      await profilesCol.updateOne({ _id: profile._id }, { $set: { mentorIdNumber: uniqueMentorId, updatedAt: Date.now() } });
+      profile.mentorIdNumber = uniqueMentorId;
+      if (profile.contactEmail) {
+        await usersCol.updateMany(
+          { email: profile.contactEmail.toLowerCase().trim() },
+          { $set: { mentorIdNumber: uniqueMentorId, updatedAt: Date.now() } }
+        );
+      }
     }
 
     // Always calculate fresh completion
@@ -168,9 +184,10 @@ export async function PUT(req: Request) {
     if (ifscRouting !== undefined) updateFields.ifscRouting = ifscRouting.trim();
     if (accountHolderName !== undefined) updateFields.accountHolderName = accountHolderName.trim();
 
-    // Preserve or generate mentorIdNumber
-    if (!existing?.mentorIdNumber) {
-      updateFields.mentorIdNumber = `GNX-MTR-${Math.floor(1000 + Math.random() * 9000)}`;
+    // Preserve or generate strictly unique mentorIdNumber (GNX-MN-001 format)
+    if (!existing?.mentorIdNumber || !/^GNX-MN-\d{3,}$/.test(existing.mentorIdNumber)) {
+      const db = await getDb();
+      updateFields.mentorIdNumber = await generateUniqueMentorId(db);
     }
 
     const candidateProfile = {
@@ -201,6 +218,15 @@ export async function PUT(req: Request) {
         ...updateFields,
       };
       await profilesCol.insertOne(newDoc);
+    }
+
+    // Sync mentorIdNumber to users collection for consistent student/admin views
+    const finalMentorId = (updateFields.mentorIdNumber || existing?.mentorIdNumber) as string | undefined;
+    if (finalMentorId && targetEmail) {
+      await usersCol.updateMany(
+        { email: targetEmail },
+        { $set: { mentorIdNumber: finalMentorId, updatedAt: Date.now() } }
+      );
     }
 
     // Also update users collection name if displayName changed

@@ -8,13 +8,14 @@ import {
   BookOpen, 
   Users, 
   Video, 
-  Sparkles, 
   ShieldCheck, 
   Database, 
   Activity, 
   CheckCircle,
   ArrowRight
 } from "lucide-react";
+
+import PublicNavbar from "@/components/PublicNavbar";
 
 export default function AboutUsPage() {
   const [stats, setStats] = useState({
@@ -46,88 +47,58 @@ export default function AboutUsPage() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-['Outfit',sans-serif]">
-      {/* Top Navbar */}
-      <nav className="h-20 border-b border-[#E2E8F0] flex items-center justify-between px-6 md:px-12 bg-white sticky top-0 z-40">
-        <Link href="/" className="flex items-center gap-2 py-1">
-          <Image 
-            src="/WhatsApp_Image_2026-10-21_at_1.17.39_PM-removebg-preview.png" 
-            alt="GEONIXA" 
-            width={160}
-            height={34}
-            className="h-8 md:h-9 w-auto object-contain transition-transform duration-200" 
-            priority
-          />
-        </Link>
-
-        <div className="hidden lg:flex items-center gap-8 text-sm font-semibold text-[#64748B]">
-          <Link href="/courses" className="hover:text-[#FE5007] transition-colors">Explore Courses</Link>
-          <Link href="/enterprise" className="hover:text-[#FE5007] transition-colors">Enterprise</Link>
-          <Link href="/about" className="text-[#FE5007] font-bold transition-colors">About Us</Link>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Link href="/login">
-            <button className="hidden sm:inline-flex px-4 py-2 text-xs font-bold text-[#0F172A] border border-[#CBD5E1] rounded-xl hover:bg-slate-50 transition-colors">
-              Sign In
-            </button>
-          </Link>
-          <Link href="/signup">
-            <button className="px-4 py-2 text-xs font-bold text-white bg-[#FE5007] hover:bg-[#E04604] rounded-xl shadow-sm transition-colors">
-              Get Started Free
-            </button>
-          </Link>
-        </div>
-      </nav>
+      {/* Top Responsive Navbar */}
+      <PublicNavbar />
 
       {/* Hero Section */}
-      <section className="bg-white border-b border-[#E2E8F0] py-16 md:py-24 px-6 md:px-12">
-        <div className="max-w-4xl mx-auto text-center space-y-6">
+      <section className="bg-white border-b border-[#E2E8F0] py-10 sm:py-16 md:py-24 px-4 sm:px-6 md:px-12">
+        <div className="max-w-4xl mx-auto text-center space-y-4 sm:space-y-6">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-[#FFF4ED] text-[#FE5007] border border-[#FFD8C7]">
-            <Sparkles className="w-3.5 h-3.5" />
+            <Award className="w-3.5 h-3.5" />
             ENGINEERED FOR REAL-WORLD MASTERY
           </div>
 
-          <h1 className="text-4xl md:text-6xl font-black text-[#0F172A] tracking-tight leading-[1.1]">
+          <h1 className="text-2xl sm:text-4xl md:text-6xl font-black text-[#0F172A] tracking-tight leading-[1.15]">
             We Bridge the Gap Between <br className="hidden md:inline" />
             <span className="text-[#FE5007]">Theory and Production.</span>
           </h1>
 
-          <p className="text-base md:text-lg text-[#64748B] leading-relaxed max-w-2xl mx-auto">
+          <p className="text-sm sm:text-base md:text-lg text-[#64748B] leading-relaxed max-w-2xl mx-auto">
             GEONIXA was founded on a simple conviction: technology education should not be passive video consumption. It must be interactive, code-driven, and evaluated by practicing senior architects.
           </p>
         </div>
       </section>
 
       {/* Live Platform Stats */}
-      <section className="max-w-7xl mx-auto px-6 md:px-12 -mt-8 w-full z-10">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-[#0F172A] text-white p-6 md:p-8 rounded-3xl shadow-xl border border-slate-800">
-          <div className="p-4 border-r border-slate-800 last:border-none">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 -mt-6 sm:-mt-8 w-full z-10">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 bg-[#0F172A] text-white p-5 sm:p-6 md:p-8 rounded-2xl sm:rounded-3xl shadow-xl border border-slate-800">
+          <div className="p-3 sm:p-4 border-b sm:border-b-0 sm:border-r border-slate-800">
             <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Global Learners</p>
-            <p className="text-3xl md:text-4xl font-black text-white mt-2">
+            <p className="text-2xl sm:text-3xl md:text-4xl font-black text-white mt-1 sm:mt-2">
               {stats.totalStudents.toLocaleString()}+
             </p>
             <p className="text-[11px] text-emerald-400 font-semibold mt-1">Active across 42 countries</p>
           </div>
 
-          <div className="p-4 border-r border-slate-800 last:border-none">
+          <div className="p-3 sm:p-4 border-b sm:border-b-0 md:border-r border-slate-800">
             <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Production Courses</p>
-            <p className="text-3xl md:text-4xl font-black text-[#FE5007] mt-2">
+            <p className="text-2xl sm:text-3xl md:text-4xl font-black text-[#FE5007] mt-1 sm:mt-2">
               {stats.totalCourses}+
             </p>
             <p className="text-[11px] text-slate-400 font-semibold mt-1">Live in MongoDB Atlas</p>
           </div>
 
-          <div className="p-4 border-r border-slate-800 last:border-none">
+          <div className="p-3 sm:p-4 border-b sm:border-b-0 sm:border-r border-slate-800">
             <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Certified Mentors</p>
-            <p className="text-3xl md:text-4xl font-black text-white mt-2">
+            <p className="text-2xl sm:text-3xl md:text-4xl font-black text-white mt-1 sm:mt-2">
               {stats.totalMentors}
             </p>
             <p className="text-[11px] text-amber-400 font-semibold mt-1">KYC verified practitioners</p>
           </div>
 
-          <div className="p-4">
+          <div className="p-3 sm:p-4">
             <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Cluster Latency</p>
-            <p className="text-3xl md:text-4xl font-black text-emerald-400 mt-2">
+            <p className="text-2xl sm:text-3xl md:text-4xl font-black text-emerald-400 mt-1 sm:mt-2">
               {stats.dbLatencyMs}ms
             </p>
             <p className="text-[11px] text-slate-400 font-semibold mt-1">MongoDB Atlas Replica Set</p>
@@ -136,7 +107,7 @@ export default function AboutUsPage() {
       </section>
 
       {/* Core Principles */}
-      <section className="max-w-7xl mx-auto px-6 md:px-12 py-20 w-full">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 py-12 sm:py-20 w-full">
         <div className="text-center max-w-2xl mx-auto mb-14">
           <h2 className="text-3xl font-extrabold text-[#0F172A]">The Three Pillars of GEONIXA</h2>
           <p className="text-sm text-[#64748B] mt-2">

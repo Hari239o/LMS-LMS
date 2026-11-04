@@ -14,14 +14,16 @@ export interface MentorIdBackProps {
 
 export default function MentorIdBack({
   name = "Dr. Sarah Jenkins",
-  idNumber = "GNX-MTR-S471",
-  issueDate = "May 2026",
-  validThrough = "May 2027",
+  idNumber = "GNX-MN-001",
+  issueDate,
+  validThrough,
   courseCount = 4,
   courseScope = "Fullstack Web & AI Architecture",
   permissions = "Teach, publish curriculum, conduct live classes and grade assigned cohorts.",
   email,
 }: MentorIdBackProps) {
+  const displayIssueDate = issueDate || new Date().toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  const displayValidThrough = validThrough || "Until Leaving GEONIXA";
   return (
     <div
       className="bg-[#fffcf4] border-2 border-[#d5e1ce] border-solid overflow-hidden relative rounded-[24px] w-[360px] h-[650px] font-['Outfit',sans-serif] select-none shadow-2xl text-left"
@@ -66,13 +68,13 @@ export default function MentorIdBack({
       <div className="absolute bg-[#d5e1ce] h-px left-[27px] top-[148px] w-[304px]" />
 
       {/* Issue Dates */}
-      <div className="absolute left-[27px] top-[158px] w-[140px]">
+      <div className="absolute left-[27px] top-[158px] w-[130px]">
         <p className="text-[10px] font-bold text-[#627c62] uppercase tracking-wider">Issued Date</p>
-        <p className="text-[14px] font-bold text-[#2D5A43] mt-0.5">{issueDate}</p>
+        <p className="text-[13px] font-bold text-[#2D5A43] mt-0.5">{displayIssueDate}</p>
       </div>
-      <div className="absolute left-[180px] top-[158px] w-[150px]">
+      <div className="absolute left-[165px] top-[158px] w-[165px]">
         <p className="text-[10px] font-bold text-[#627c62] uppercase tracking-wider">Valid Through</p>
-        <p className="text-[14px] font-bold text-[#2D5A43] mt-0.5">{validThrough}</p>
+        <p className="text-[12px] font-bold text-[#2D5A43] mt-0.5 leading-snug">{displayValidThrough}</p>
       </div>
 
       {/* QR Code & Verification Block */}

@@ -7,15 +7,15 @@ import {
   Search, 
   Menu, 
   Lock, 
-  PlayCircle,
+  PlayCircle, 
   CheckCircle2,
   BookOpen,
   X,
-  CreditCard,
   Check
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { MentorFolder } from "@/lib/server/types";
 
 interface DynamicCourse {
   id: string;
@@ -29,6 +29,7 @@ interface DynamicCourse {
   thumbnail?: string;
   progress?: number;
   classes?: Array<{ title: string; duration: string }>;
+  mentorFolders?: MentorFolder[];
 }
 
 interface RawExploreCourse {
@@ -43,6 +44,7 @@ interface RawExploreCourse {
   duration?: string;
   thumbnail?: string;
   classes?: Array<{ title: string; duration: string }>;
+  mentorFolders?: MentorFolder[];
 }
 
 const DEFAULT_COURSE_IMAGES: Record<string, string> = {
@@ -91,10 +93,45 @@ export default function CourseDiscoveryPage() {
   const [loading, setLoading] = useState(true);
   
   // Access control state
-  const [enrolledCourseIds, setEnrolledCourseIds] = useState<string[]>([]);
-  const [userRole, setUserRole] = useState<string>("STUDENT");
-  const [subscribingCourse, setSubscribingCourse] = useState<DynamicCourse | null>(null);
-  const [subscribingLoading, setSubscribingLoading] = useState(false);
+  const [currentUserEmail, setCurrentUserEmail] = useState<string>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const storedUser = localStorage.getItem("user");
+        if (storedUser) {
+          const u = JSON.parse(storedUser);
+          return u.email ? u.email.toLowerCase().trim() : "";
+        }
+      } catch {}
+    }
+    return "";
+  });
+  const [currentUserId, setCurrentUserId] = useState<string>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const storedUser = localStorage.getItem("user");
+        if (storedUser) {
+          const u = JSON.parse(storedUser);
+          return String(u.id || u._id || "").trim();
+        }
+      } catch {}
+    }
+    return "";
+  });
+  const [enrolledCourseIds, setEnrolledCourseIds] = useState<string[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const storedUser = localStorage.getItem("user");
+        if (storedUser) {
+          const u = JSON.parse(storedUser);
+          const initEnrolled: string[] = [];
+          if (Array.isArray(u.enrolledCourses)) initEnrolled.push(...u.enrolledCourses);
+          if (Array.isArray(u.assignedCourses)) initEnrolled.push(...u.assignedCourses);
+          return initEnrolled;
+        }
+      } catch {}
+    }
+    return [];
+  });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const topics = ["All Topics", "Cloud Computing", "Web Development", "Data Science & AI", "Digital Marketing", "UI/UX Design"];
@@ -107,35 +144,29 @@ export default function CourseDiscoveryPage() {
   useEffect(() => {
     let active = true;
 
-    // Load local subscriptions asynchronously to avoid cascading render lint warning
+    // Clear legacy mock subscriptions if any
     if (typeof window !== "undefined") {
-      queueMicrotask(() => {
-        if (!active) return;
-        try {
-          const storedUser = localStorage.getItem("user");
-          let initialEnrolled: string[] = [];
-          if (storedUser) {
-            const u = JSON.parse(storedUser);
-            if (u.role) setUserRole(u.role);
-            if (Array.isArray(u.enrolledCourses)) {
-              initialEnrolled = [...u.enrolledCourses];
-            }
-          }
-          const persistedSubs = localStorage.getItem("geonixa_subscribed_courses");
-          if (persistedSubs) {
-            const parsed = JSON.parse(persistedSubs);
-            if (Array.isArray(parsed)) {
-              initialEnrolled = Array.from(new Set([...initialEnrolled, ...parsed]));
-            }
-          }
-          setEnrolledCourseIds(initialEnrolled);
-        } catch (e) {
-          console.error("Failed to load user session", e);
-        }
-      });
+      try {
+        localStorage.removeItem("geonixa_subscribed_courses");
+      } catch {}
     }
 
-    // Dynamic MongoDB Course query
+    // 2. Fetch verified current user profile from DB
+    fetch("/api/auth/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((me) => {
+        if (!active || !me) return;
+        if (me.email) setCurrentUserEmail(me.email.toLowerCase().trim());
+        if (me.id || me._id) setCurrentUserId(String(me.id || me._id).trim());
+        const freshIds: string[] = [];
+        if (Array.isArray(me.enrolledCourses)) freshIds.push(...me.enrolledCourses);
+        if (Array.isArray(me.assignedCourses)) freshIds.push(...me.assignedCourses);
+        if (me.courseId) freshIds.push(me.courseId);
+        setEnrolledCourseIds(freshIds);
+      })
+      .catch(() => {});
+
+    // 3. Dynamic MongoDB Course query
     fetch("/api/courses")
       .then((res) => res.json())
       .then((data) => {
@@ -144,7 +175,7 @@ export default function CourseDiscoveryPage() {
           const mapped: DynamicCourse[] = data.map((c: RawExploreCourse, idx: number) => {
             const courseTitle = c.title || c.name || `Masterclass ${idx + 1}`;
             return {
-              id: c.id || c._id?.toString() || `crs-${idx}`,
+              id: c.id || (typeof c._id === "string" ? c._id : c._id?.toString()) || `crs-${idx}`,
               title: courseTitle,
               instructor: c.instructor || "Lead Course Mentor",
               price: c.price || "₹4,999",
@@ -154,6 +185,7 @@ export default function CourseDiscoveryPage() {
               thumbnail: c.thumbnail,
               badge: getCoursePill(courseTitle, c.category),
               progress: 0,
+              mentorFolders: c.mentorFolders,
               classes: c.classes || [
                 { title: `Class 1: ${courseTitle} Architecture & Systems`, duration: "45m" },
                 { title: `Class 2: Core Engineering & Live Patterns`, duration: "1h 10m" },
@@ -164,81 +196,7 @@ export default function CourseDiscoveryPage() {
           });
           setCourses(mapped);
         } else {
-          // Fallback matching Image 2
-          setCourses([
-            {
-              id: "cloud-sep-2026",
-              title: "CLOUD COMPUTING SEP",
-              category: "Cloud Computing",
-              badge: "CLOUD COMPUTING SEP",
-              instructor: "Senior Cloud Architect",
-              price: "₹4,999",
-              duration: "48h",
-              level: "Intermediate",
-              progress: 0,
-              thumbnail: DEFAULT_COURSE_IMAGES.cloud
-            },
-            {
-              id: "web-july-2026",
-              title: "Web development JULY",
-              category: "Web Development",
-              badge: "Web development JULY",
-              instructor: "Lead Full-Stack Engineer",
-              price: "₹4,999",
-              duration: "52h",
-              level: "Intermediate",
-              progress: 0,
-              thumbnail: DEFAULT_COURSE_IMAGES.web
-            },
-            {
-              id: "ai-june-2026",
-              title: "AI DS ML JUNE",
-              category: "Data Science & AI",
-              badge: "AI DS ML JUNE",
-              instructor: "AI Research Scientist",
-              price: "₹4,999",
-              duration: "60h",
-              level: "Advanced",
-              progress: 0,
-              thumbnail: DEFAULT_COURSE_IMAGES.ai
-            },
-            {
-              id: "ai-jan-2026",
-              title: "AI DS ML JANUARY",
-              category: "Data Science & AI",
-              badge: "AI DS ML JANUARY",
-              instructor: "AI Research Scientist",
-              price: "₹4,999",
-              duration: "60h",
-              level: "Advanced",
-              progress: 0,
-              thumbnail: DEFAULT_COURSE_IMAGES.ai
-            },
-            {
-              id: "ai-feb-2026",
-              title: "AI DS ML FEBRUARY",
-              category: "Data Science & AI",
-              badge: "AI DS ML FEBRUARY",
-              instructor: "Machine Learning Specialist",
-              price: "₹4,999",
-              duration: "60h",
-              level: "Advanced",
-              progress: 0,
-              thumbnail: DEFAULT_COURSE_IMAGES.ai
-            },
-            {
-              id: "digital-marketing-2026",
-              title: "DIGITAL MARKETING",
-              category: "Digital Marketing",
-              badge: "DIGITAL MARKETING",
-              instructor: "Growth Marketing Director",
-              price: "₹4,999",
-              duration: "36h",
-              level: "Beginner",
-              progress: 0,
-              thumbnail: DEFAULT_COURSE_IMAGES.marketing
-            }
-          ]);
+          setCourses([]);
         }
       })
       .catch((err) => {
@@ -253,49 +211,48 @@ export default function CourseDiscoveryPage() {
     };
   }, []);
 
-  const hasAccess = (courseId: string, courseTitle?: string) => {
-    if (userRole === "ADMIN") return true;
-    if (enrolledCourseIds.includes(courseId)) return true;
-    if (courseTitle && enrolledCourseIds.some(id => id.toLowerCase() === courseTitle.toLowerCase())) return true;
-    return false;
-  };
+  // Strict Access: student ONLY has access if admin explicitly enrolled or assigned them
+  const hasAccess = (course: DynamicCourse): boolean => {
+    const cId = (course.id || "").toLowerCase().trim();
+    const cTitle = (course.title || "").toLowerCase().trim();
 
-  const handleSubscribe = async () => {
-    if (!subscribingCourse) return;
-    try {
-      setSubscribingLoading(true);
-      const courseId = subscribingCourse.id;
-      const updatedList = Array.from(new Set([...enrolledCourseIds, courseId, subscribingCourse.title || ""]));
+    // 1. Check direct enrollment in student DB record
+    const isEnrolledDirectly = enrolledCourseIds.some((item) => {
+      if (!item || typeof item !== "string") return false;
+      const lower = item.toLowerCase().trim();
+      return lower === cId || lower === cTitle;
+    });
+    if (isEnrolledDirectly) return true;
 
-      setEnrolledCourseIds(updatedList);
+    // 2. Check assignment in mentor folders by admin
+    if (Array.isArray(course.mentorFolders) && course.mentorFolders.length > 0) {
+      return course.mentorFolders.some((f: MentorFolder) => {
+        const assignedEmails = (Array.isArray(f.assignedStudentEmails) ? f.assignedStudentEmails : []).map((e: string) => String(e).toLowerCase().trim());
+        const assignedIds = (Array.isArray(f.assignedStudentIds) ? f.assignedStudentIds : []).map((id: string) => String(id).trim());
+        const enrolled = (Array.isArray((f as unknown as { enrolledStudents?: string[] }).enrolledStudents) 
+          ? (f as unknown as { enrolledStudents: string[] }).enrolledStudents 
+          : []).map((e: string) => String(e).toLowerCase().trim());
 
-      if (typeof window !== "undefined") {
-        localStorage.setItem("geonixa_subscribed_courses", JSON.stringify(updatedList));
-        try {
-          const userStr = localStorage.getItem("user");
-          if (userStr) {
-            const user = JSON.parse(userStr);
-            user.enrolledCourses = updatedList;
-            localStorage.setItem("user", JSON.stringify(user));
-          }
-        } catch (e) {
-          console.error(e);
-        }
-      }
+        if (currentUserEmail && (assignedEmails.includes(currentUserEmail) || enrolled.includes(currentUserEmail))) return true;
+        if (currentUserId && assignedIds.includes(currentUserId)) return true;
 
-      fetch(`/api/courses/${encodeURIComponent(courseId)}/enroll`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" }
-      }).catch(() => {});
+        const fId = (f.id || "").toLowerCase().trim();
+        const fName = (f.name || "").toLowerCase().trim();
 
-      const name = subscribingCourse.title || "Course";
-      setSubscribingCourse(null);
-      triggerToast(`Subscribed! Classes for "${name}" are now unlocked.`);
-    } catch {
-      alert("Failed to subscribe. Please try again.");
-    } finally {
-      setSubscribingLoading(false);
+        return enrolledCourseIds.some((sub) => {
+          if (!sub || typeof sub !== "string") return false;
+          const lower = sub.toLowerCase().trim();
+          return (
+            lower === fId ||
+            lower === fName ||
+            lower === `${cTitle} - ${fName}` ||
+            lower === `${cId}:${fId}`
+          );
+        });
+      });
     }
+
+    return false;
   };
 
   const filteredCourses = courses.filter((c) => {
@@ -324,61 +281,49 @@ export default function CourseDiscoveryPage() {
         </div>
       )}
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col h-screen overflow-y-auto w-full">
+      <main className="flex-1 lg:ml-[260px] flex flex-col h-screen overflow-y-auto w-full min-w-0">
         {/* Header */}
-        <header className="px-4 lg:px-10 py-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white lg:bg-[#F9FAFB] lg:sticky top-0 z-10 border-b border-gray-200 lg:border-none">
-          <div className="flex items-center gap-4">
+        <header className="px-4 lg:px-10 py-4 lg:py-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white lg:bg-[#F9FAFB] lg:sticky top-0 z-10 border-b border-gray-200 lg:border-none">
+          <div className="flex items-center gap-3 sm:gap-4">
             <button
-              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg"
+              className="lg:hidden p-2.5 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center"
               onClick={() => setIsSidebarOpen(true)}
+              aria-label="Open sidebar"
             >
               <Menu size={24} />
             </button>
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[#FFF4ED] text-[#FF5500] flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-[#FFF4ED] text-[#FF5500] flex items-center justify-center shrink-0">
                 <BookOpen className="w-5 h-5 stroke-[2.2]" />
               </div>
               <div>
-                <h1 className="text-2xl font-extrabold text-[#0F172A] leading-[1.2]">Explore Courses</h1>
-                <p className="text-xs text-[#64748B] mt-0.5">Subscribe to courses to unlock full class streaming access</p>
+                <h1 className="text-xl sm:text-2xl font-extrabold text-[#0F172A] leading-[1.2]">Explore Courses</h1>
               </div>
             </div>
           </div>
           
-          <div className="flex items-center gap-4 w-full sm:w-auto">
-            <div className="bg-white border border-[#e9e9e9] rounded-xl px-4 py-2 flex items-center gap-2.5 flex-1 sm:w-[320px] shadow-xs">
-              <Search size={18} className="text-gray-400" />
+          <div className="flex items-center gap-3 w-full sm:w-auto">
+            <div className="bg-white border border-[#e9e9e9] rounded-xl px-4 py-2.5 flex items-center gap-2.5 flex-1 sm:w-[320px] shadow-xs min-h-[44px]">
+              <Search size={18} className="text-gray-400 shrink-0" />
               <input 
                 type="text" 
                 placeholder="Search courses, tags, mentors..." 
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="flex-1 text-[14px] leading-[1.45] text-[#575757] bg-transparent outline-none"
+                className="flex-1 text-[14px] leading-[1.45] text-[#575757] bg-transparent outline-none w-full"
               />
             </div>
-            <button className="w-10 h-10 bg-white rounded-xl flex items-center justify-center border border-gray-200 shadow-xs text-gray-600 hover:text-gray-900 transition-colors shrink-0">
+            <button 
+              className="w-11 h-11 bg-white rounded-xl flex items-center justify-center border border-gray-200 shadow-xs text-gray-600 hover:text-gray-900 transition-colors shrink-0"
+              aria-label="Notifications"
+            >
               <Bell size={18} />
             </button>
           </div>
         </header>
 
         <div className="px-4 lg:px-10 pb-10 flex flex-col gap-6">
-          {/* Topics filter */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-            {topics.map(topic => (
-              <button
-                key={topic}
-                onClick={() => setActiveTab(topic)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-                  activeTab === topic
-                    ? "bg-[#FF5500] text-white shadow-xs"
-                    : "bg-white border border-[#E2E8F0] text-[#64748B] hover:text-[#0F172A] hover:bg-slate-50"
-                }`}
-              >
-                {topic}
-              </button>
-            ))}
-          </div>
+          {/* Topics filter hidden as requested */}
 
           {/* Dynamic Grid - 3 Columns matching Image 2 */}
           {loading ? (
@@ -395,7 +340,7 @@ export default function CourseDiscoveryPage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredCourses.map((course, idx) => {
-                const access = hasAccess(course.id, course.title);
+                const access = hasAccess(course);
                 const courseImg = course.thumbnail || getCourseImage(course.title, course.category, idx);
                 const pillLabel = course.badge || getCoursePill(course.title, course.category);
 
@@ -463,19 +408,21 @@ export default function CourseDiscoveryPage() {
                       {/* Action Button */}
                       <div className="mt-5 pt-3 border-t border-[#F1F5F9]">
                         {access ? (
-                          <Link href={`/student/courses/${course.id}`} className="block w-full">
-                            <button className="w-full py-2.5 px-4 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-extrabold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2">
-                              <PlayCircle className="w-4 h-4" />
-                              <span>Watch Classes</span>
-                            </button>
+                          <Link 
+                            href={`/student/courses/${encodeURIComponent(course.id)}`} 
+                            className="w-full py-2.5 px-4 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-extrabold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            <PlayCircle className="w-4 h-4" />
+                            <span>Watch Classes</span>
                           </Link>
                         ) : (
                           <button
-                            onClick={() => setSubscribingCourse(course)}
-                            className="w-full py-2.5 px-4 bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-extrabold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2"
+                            type="button"
+                            onClick={() => triggerToast(`Course Locked: Access requires administrator assignment. Contact your admin to enroll in ${course.title}.`)}
+                            className="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-xl border border-slate-200 shadow-2xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
                           >
-                            <Lock className="w-3.5 h-3.5 text-amber-400" />
-                            <span>Subscribe to Watch Classes</span>
+                            <Lock className="w-3.5 h-3.5 text-slate-400" />
+                            <span>Locked · Admin Assignment Required</span>
                           </button>
                         )}
                       </div>
@@ -487,80 +434,6 @@ export default function CourseDiscoveryPage() {
           )}
         </div>
       </main>
-
-      {/* Subscription Modal */}
-      {subscribingCourse && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl max-w-md w-full p-6 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between pb-4 border-b border-[#F1F5F9]">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-[#FFF4ED] text-[#FF5500] flex items-center justify-center">
-                  <CreditCard className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-extrabold text-[#0F172A]">Subscribe to Course</h3>
-                  <p className="text-[11px] text-[#64748B]">Instant access to watch all classes</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setSubscribingCourse(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="py-4 space-y-4 text-xs">
-              <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex items-center justify-between">
-                <div>
-                  <p className="text-[10px] text-[#64748B] font-bold uppercase tracking-wider">Course Title</p>
-                  <p className="text-sm font-extrabold text-[#0F172A] mt-0.5 uppercase">{subscribingCourse.title}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-[10px] text-[#64748B] font-bold uppercase tracking-wider">Plan</p>
-                  <p className="text-sm font-extrabold text-[#FF5500]">{String(subscribingCourse.price || "₹4,999")}</p>
-                </div>
-              </div>
-
-              <div className="space-y-2 text-[#334155]">
-                <p className="font-bold text-[#0F172A]">Subscription Includes:</p>
-                <div className="space-y-1.5 pl-1">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Immediate access to watch all recorded & live classes</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Mentor folder tracking and production resources</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Interactive video streaming player & lecture notes</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-[#F1F5F9] flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setSubscribingCourse(null)}
-                className="px-4 py-2 text-xs font-bold text-[#64748B] hover:text-[#0F172A]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={subscribingLoading}
-                onClick={handleSubscribe}
-                className="px-5 py-2.5 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-extrabold rounded-xl shadow-sm transition-colors disabled:opacity-50 flex items-center gap-1.5"
-              >
-                <span>{subscribingLoading ? "Subscribing..." : "Confirm & Unlock Classes"}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

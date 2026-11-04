@@ -33,10 +33,10 @@ export async function POST(
 
     // Add course to user's enrolledCourses
     const userFilter = user._id ? { _id: user._id } : { email: user.email };
-    await usersCol.updateOne(userFilter, {
-      $addToSet: { enrolledCourses: id },
+    await usersCol.updateOne(userFilter as any, {
+      $addToSet: { enrolledCourses: id } as any,
       $set: { updatedAt: Date.now() },
-    });
+    } as any);
 
     // Increment course enrolled count
     await coursesCol.updateOne(courseFilter, {

@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { 
   LayoutDashboard, BookOpen, Search, Video, FileText, FileCheck, Award, 
   UserCheck, FileBarChart, FolderOpen, Layers, 
-  MessageSquare, HelpCircle, Settings, Users, BookMarked, UploadCloud
+  MessageSquare, HelpCircle, Settings, Users, BookMarked
 } from "lucide-react";
 import Image from "next/image";
 
@@ -17,6 +17,42 @@ interface SidebarProps {
 
 export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProps) {
   const pathname = usePathname();
+  const [userName, setUserName] = React.useState<string>("");
+  const [userRoleTitle, setUserRoleTitle] = React.useState<string>("");
+  const [isProfileCompleted, setIsProfileCompleted] = React.useState<boolean | null>(null);
+
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        const stored = localStorage.getItem("user");
+        if (stored) {
+          const u = JSON.parse(stored);
+          if (u.name) setUserName(u.name);
+          if (u.role) {
+            const r = String(u.role).toUpperCase();
+            if (r.includes("ADMIN")) setUserRoleTitle("Super Admin");
+            else if (r.includes("MENTOR")) setUserRoleTitle("Assigned Mentor");
+            else setUserRoleTitle("GEONIXA Scholar");
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }, 0);
+
+    if (role === "student") {
+      fetch("/api/student/settings")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data && typeof data.isCompleted === "boolean") {
+            setIsProfileCompleted(data.isCompleted);
+          }
+        })
+        .catch(() => {});
+    }
+
+    return () => clearTimeout(timer);
+  }, [role, pathname]);
 
   const getNavItems = () => {
     switch(role) {
@@ -27,13 +63,11 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
             { icon: BookOpen, label: "My Courses", href: "/student/courses" },
             { icon: Search, label: "Browse", href: "/student/courses/explore" },
             { icon: Video, label: "Live Classes", href: "/student/live-classes" },
-            { icon: FileText, label: "Exams", href: "/student/exams" },
             { icon: FileCheck, label: "Assignments", href: "/student/assignments" },
-            { icon: Award, label: "Certificates", href: "/student/certificates" },
+            { icon: Award, label: "Exams", href: "/student/exams" },
           ]},
           { title: "COURSE WORKSPACE", items: [
             { icon: UserCheck, label: "Attendance", href: "/student/attendance" },
-            { icon: FileBarChart, label: "Monthly Reports", href: "/student/monthly-reports" },
             { icon: FolderOpen, label: "Projects", href: "/student/projects" },
             { icon: Layers, label: "Resources", href: "/student/resources" },
           ]},
@@ -43,24 +77,20 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
           { title: "TEACHING", items: [
             { icon: LayoutDashboard, label: "Dashboard", href: "/mentor" },
             { icon: BookOpen, label: "My Courses", href: "/mentor/courses" },
-            { icon: UploadCloud, label: "Course Content", href: "/mentor/course-content" },
             { icon: Users, label: "Students", href: "/mentor/students" },
             { icon: Video, label: "Live Classes", href: "/mentor/live-classes" },
             { icon: FileCheck, label: "Assignments", href: "/mentor/assignments" },
+            { icon: Award, label: "Exams", href: "/mentor/exams" },
           ]},
           { title: "COURSE OPERATIONS", items: [
             { icon: UserCheck, label: "Attendance", href: "/mentor/attendance" },
-            { icon: FileText, label: "Monthly Reports", href: "/mentor/monthly-reports" },
             { icon: HelpCircle, label: "Student Issues", href: "/mentor/student-issues" },
-            { icon: FileBarChart, label: "Exams", href: "/mentor/exams" },
             { icon: FolderOpen, label: "Projects", href: "/mentor/projects" },
             { icon: Layers, label: "Resources", href: "/mentor/resources" },
           ]},
-          { title: "INSIGHTS & FINANCE", items: [
+          { title: "INSIGHTS", items: [
             { icon: FileBarChart, label: "Analytics", href: "/mentor/analytics" },
-            { icon: Award, label: "Earnings", href: "/mentor/earnings" },
             { icon: Award, label: "Profile & ID Card", href: "/mentor/profile" },
-            { icon: Settings, label: "Settings", href: "/mentor/settings" },
           ]},
         ];
       case "admin":
@@ -80,6 +110,11 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
   };
 
   const getAccountItems = () => {
+    if (role === "mentor") {
+      return [
+        { icon: Settings, label: "Settings", href: "/mentor/settings" },
+      ];
+    }
     return [
       { icon: MessageSquare, label: "Messages", href: `/${role}/messages` },
       { icon: HelpCircle, label: "Help", href: `/${role}/help` },
@@ -97,27 +132,33 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
         />
       )}
       
-      {/* Sidebar */}
-      <div className={`w-[260px] h-screen border-r border-[#e6e6e6] bg-white flex flex-col fixed left-0 top-0 z-50 overflow-y-auto transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
+      {/* Sidebar with Image 2 Dot-Grid Matrix */}
+      <div className={`w-[260px] h-screen h-[100dvh] border-r border-[#E2E8F0] bg-[#F8FAFC] bg-dot-grid flex flex-col fixed left-0 top-0 z-50 overflow-hidden shrink-0 select-none transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
         {/* Logo */}
-        <div className="px-4 py-4 min-h-[72px] border-b border-[#eef2f6] flex justify-between items-center bg-white">
+        <div className="h-20 px-4 sm:px-5 shrink-0 border-b border-[#E2E8F0] flex justify-between items-center bg-white/90 backdrop-blur-md">
           <Link href={`/${role}`} className="flex items-center">
             <Image 
               src="/WhatsApp_Image_2026-10-21_at_1.17.39_PM-removebg-preview.png" 
               alt="GEONIXA LMS" 
               width={220}
               height={48}
+              style={{ width: "auto", height: "auto" }}
               className="h-12 w-auto max-w-[215px] object-contain hover:scale-[1.02] transition-transform duration-200" 
               priority
             />
           </Link>
-          <button className="lg:hidden text-gray-500 hover:text-gray-900 p-1 rounded-lg" onClick={() => setIsOpen && setIsOpen(false)}>
+          <button 
+            type="button"
+            className="lg:hidden text-gray-500 hover:text-gray-900 p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg cursor-pointer"
+            onClick={() => setIsOpen && setIsOpen(false)}
+            aria-label="Close Navigation"
+          >
             ✕
           </button>
         </div>
 
       {/* Nav Sections */}
-      <div className="flex-1 px-4 space-y-7">
+      <div className="flex-1 overflow-y-auto custom-scrollbar px-4 py-4 space-y-7">
         {getNavItems().map((section, idx) => (
           <div key={idx}>
             <p className="text-[11px] font-medium text-[#737373] leading-[20px] mb-2 px-2 uppercase tracking-wide">
@@ -126,9 +167,21 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
             <div className="space-y-1">
               {section.items.map((item, i) => {
                 const Icon = item.icon;
-                const isActive = pathname === item.href || (item.href !== "#" && item.href !== "/student" && item.href !== "/mentor" && item.href !== "/admin" && pathname.startsWith(item.href));
+                const isExact = pathname === item.href;
+                const isChildRoute = item.href !== "#" && 
+                  item.href !== "/student" && 
+                  item.href !== "/mentor" && 
+                  item.href !== "/admin" && 
+                  pathname.startsWith(item.href + "/") &&
+                  !(item.href === "/student/courses" && pathname.startsWith("/student/courses/explore")) &&
+                  !(item.href === "/mentor/courses" && pathname.startsWith("/mentor/courses/explore"));
+                const isActive = isExact || isChildRoute;
                 return (
-                  <Link href={item.href} key={i}>
+                  <Link 
+                    href={item.href} 
+                    key={i}
+                    onClick={() => setIsOpen && setIsOpen(false)}
+                  >
                     <div className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[14px] leading-[20px] transition-colors ${isActive ? 'bg-[#fff0ea] text-[#242424] font-bold' : 'text-[#242424] font-medium hover:bg-gray-50'}`}>
                       <Icon size={18} className={isActive ? 'text-[#ff4d00]' : 'text-[#737373]'} />
                       {item.label}
@@ -149,11 +202,31 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
             {getAccountItems().map((item, i) => {
               const Icon = item.icon;
               const isActive = pathname === item.href;
+              const isStudentSettings = role === "student" && item.label === "Settings";
+              const showIncompleteDot = isStudentSettings && isProfileCompleted === false;
+
               return (
-                <Link href={item.href} key={i}>
-                  <div className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[14px] leading-[20px] transition-colors ${isActive ? 'bg-[#fff0ea] text-[#242424] font-bold' : 'text-[#242424] font-medium hover:bg-gray-50'}`}>
-                    <Icon size={18} className={isActive ? 'text-[#ff4d00]' : 'text-[#737373]'} />
-                    {item.label}
+                <Link 
+                  href={item.href} 
+                  key={i}
+                  onClick={() => setIsOpen && setIsOpen(false)}
+                >
+                  <div className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-[14px] leading-[20px] transition-colors ${isActive ? 'bg-[#fff0ea] text-[#242424] font-bold' : 'text-[#242424] font-medium hover:bg-gray-50'}`}>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Icon size={18} className={isActive ? 'text-[#ff4d00]' : 'text-[#737373]'} />
+                      <span className="truncate">{item.label}</span>
+                    </div>
+                    {showIncompleteDot && (
+                      <span className="flex items-center gap-1 shrink-0">
+                        <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-md">
+                          Incomplete
+                        </span>
+                        <span className="relative flex h-2 w-2">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                          <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                        </span>
+                      </span>
+                    )}
                   </div>
                 </Link>
               )
@@ -162,18 +235,31 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
         </div>
       </div>
 
-      {/* Profile snippet */}
-      <div className="p-4 border-t border-[#e9e9e9] mt-auto">
-        <div className="flex items-center gap-3 bg-[#f8fafc] border border-[#e9e9e9] p-3 rounded-[10px]">
+      {/* Profile snippet - Pinned at bottom */}
+      <div className="p-4 pb-safe border-t border-[#E2E8F0] bg-white/90 backdrop-blur-md mt-auto shrink-0">
+        <div className="flex items-center gap-3 bg-white/80 border border-[#E2E8F0] p-3 rounded-[10px]">
           <div className="w-9 h-9 rounded-full bg-gray-200 overflow-hidden relative shrink-0">
-            <Image src="/images/sarah_jenkins.jpg" alt="Profile" fill className="object-cover" />
+            <Image 
+              src="/images/sarah_jenkins.jpg" 
+              alt="Profile" 
+              fill 
+              sizes="36px"
+              className="object-cover" 
+            />
           </div>
           <div className="flex-1 overflow-hidden">
             <p className="text-[14px] font-semibold text-[#242424] truncate leading-tight">
-              {role === 'student' ? 'Alex Carter' : role === 'mentor' ? 'Dr. Sarah Jenkins' : 'Alexander Mercer'}
+              {userName || (role === 'student' ? 'Student Scholar' : role === 'mentor' ? 'Verified Mentor' : 'Super Admin')}
             </p>
-            <p className="text-[11px] font-normal text-[#737373] truncate leading-tight mt-0.5">
-              {role === 'student' ? 'GEONIXA Premium Scholar' : role === 'mentor' ? 'Senior Mentor' : 'Super Admin'}
+            <p className="text-[11px] font-normal text-[#737373] truncate leading-tight mt-0.5 flex items-center gap-1.5">
+              <span className="truncate">
+                {userRoleTitle || (role === 'student' ? 'GEONIXA Premium Scholar' : role === 'mentor' ? 'Senior Mentor' : 'Super Admin')}
+              </span>
+              {role === 'student' && isProfileCompleted === false && (
+                <span className="text-[9px] font-bold px-1.5 py-0.2 bg-amber-100 text-amber-800 rounded shrink-0">
+                  Profile Incomplete
+                </span>
+              )}
             </p>
           </div>
         </div>

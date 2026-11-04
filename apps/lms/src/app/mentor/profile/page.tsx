@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Sidebar from "@/components/dashboard/Sidebar";
 import MentorIdFront from "@/components/id-cards/MentorIdFront";
 import MentorIdBack from "@/components/id-cards/MentorIdBack";
-import { getMentorProfileData, updateMentorProfileData } from "@/lib/api";
+import { getMentorProfileData, updateMentorProfileData, uploadMentorFile } from "@/lib/api";
 import {
   Menu,
   CheckCircle,
@@ -21,6 +21,10 @@ import {
   Save,
   RefreshCw,
   Award,
+  UploadCloud,
+  Camera,
+  Trash2,
+  Loader2,
 } from "lucide-react";
 
 function MentorProfileContent() {
@@ -54,10 +58,15 @@ function MentorProfileContent() {
   const [accountNumber, setAccountNumber] = useState("");
   const [ifscRouting, setIfscRouting] = useState("");
 
-  const [mentorIdNumber, setMentorIdNumber] = useState("GNX-MTR-8492");
+  const [mentorIdNumber, setMentorIdNumber] = useState("GNX-MN-001");
+  const [issueDate, setIssueDate] = useState<string>("");
   const [profileCompletion, setProfileCompletion] = useState(10);
   const [idCardIssued, setIdCardIssued] = useState(false);
   const [missingSections, setMissingSections] = useState<string[]>([]);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoUploadError, setPhotoUploadError] = useState<string | null>(null);
+  const [validationWarning, setValidationWarning] = useState<string | null>(null);
+
   const [checklist, setChecklist] = useState({
     emailGranted: true,
     personalInfo: false,
@@ -72,6 +81,42 @@ function MentorProfileContent() {
   const showToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(null), 4500);
+  };
+
+  const handlePhotoUpload = async (file: File) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setPhotoUploadError("Please select a valid image file (JPG, PNG, WebP).");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoUploadError("Image size must be less than 5MB.");
+      return;
+    }
+
+    setPhotoUploadError(null);
+    setUploadingPhoto(true);
+
+    // Immediate preview with FileReader
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target?.result as string;
+      if (dataUrl) {
+        setAvatarUrl(dataUrl);
+      }
+    };
+    reader.readAsDataURL(file);
+
+    try {
+      const uploadRes = await uploadMentorFile(file);
+      if (uploadRes?.url) {
+        setAvatarUrl(uploadRes.url);
+      }
+    } catch (err) {
+      console.warn("Upload endpoint failed, fallback to local base64:", err);
+    } finally {
+      setUploadingPhoto(false);
+    }
   };
 
   const loadProfile = useCallback(async () => {
@@ -95,7 +140,10 @@ function MentorProfileContent() {
         setAccountHolderName(data.accountHolderName || data.displayName || "");
         setAccountNumber(data.accountNumber || data.accountNumberMasked || "");
         setIfscRouting(data.ifscRouting || "");
-        setMentorIdNumber(data.mentorIdNumber || "GNX-MTR-8492");
+        setMentorIdNumber(data.mentorIdNumber || "GNX-MN-001");
+        const parsedIssueDate = data.issueDate
+          || (data.createdAt ? new Date(data.createdAt).toLocaleDateString("en-US", { month: "short", year: "numeric" }) : new Date().toLocaleDateString("en-US", { month: "short", year: "numeric" }));
+        setIssueDate(parsedIssueDate);
         setProfileCompletion(typeof data.profileCompletion === "number" ? data.profileCompletion : 10);
         setIdCardIssued(Boolean(data.idCardIssued || (data.profileCompletion || 0) >= 100));
         if (data.missingSections) setMissingSections(data.missingSections);
@@ -126,6 +174,35 @@ function MentorProfileContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setValidationWarning(null);
+
+    // Strict validation: every single section and photo is mandatory
+    if (!avatarUrl || avatarUrl.trim().length < 5) {
+      setValidationWarning("Official Profile Photo is strictly mandatory. Please upload your photo before submitting.");
+      showToast("⚠️ Official Profile Photo is strictly mandatory.");
+      return;
+    }
+    if (!displayName.trim() || !phone.trim() || !bio.trim()) {
+      setValidationWarning("Personal & Contact Information (Full Name, Phone Number, Teaching Biography) is strictly mandatory.");
+      showToast("⚠️ Please fill in all required Personal Information fields.");
+      return;
+    }
+    if (!professionalTitle.trim() || !expertise.trim()) {
+      setValidationWarning("Professional Expertise (Faculty Title and Core Skills) is strictly mandatory.");
+      showToast("⚠️ Please fill in Faculty Title and Core Skills.");
+      return;
+    }
+    if (!idType.trim() || !idNumber.trim()) {
+      setValidationWarning("Government ID & KYC Proof (Identity Document Type and Document Number) is strictly mandatory.");
+      showToast("⚠️ Government ID and Document Number are mandatory.");
+      return;
+    }
+    if (!bankName.trim() || !accountHolderName.trim() || !accountNumber.trim() || !ifscRouting.trim()) {
+      setValidationWarning("Banking & Payout Credentials (Bank Name, Account Holder Name, Account Number, IFSC) is strictly mandatory.");
+      showToast("⚠️ All banking credentials are required for verification.");
+      return;
+    }
+
     try {
       setSaving(true);
       const payload = {
@@ -179,41 +256,38 @@ function MentorProfileContent() {
     <div className="min-h-screen bg-[#F8FAFC] font-['Outfit',sans-serif] flex text-left">
       <Sidebar role="mentor" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col min-h-screen overflow-y-auto w-full">
+      <main className="flex-1 lg:ml-[260px] flex flex-col min-h-screen overflow-y-auto w-full min-w-0">
         {/* Header Bar */}
-        <header className="px-5 sm:px-8 py-5 flex items-center justify-between gap-4 bg-white/80 backdrop-blur-md sticky top-0 z-20 border-b border-[#e9e9e9]">
-          <div className="flex items-center gap-3">
-            <button
-              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
-              onClick={() => setIsSidebarOpen(true)}
-              aria-label="Toggle navigation menu"
-            >
-              <Menu size={22} />
-            </button>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tracking-tight">
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-[#E2E8F0] px-5 sm:px-8 lg:px-10 h-20 shrink-0 flex items-center transition-all">
+          <div className="flex items-center justify-between gap-4 w-full">
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+                onClick={() => setIsSidebarOpen(true)}
+                aria-label="Toggle navigation menu"
+              >
+                <Menu size={22} />
+              </button>
+              <div className="flex items-center gap-2.5">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tracking-tight whitespace-nowrap">
                   Mentor Profile & ID Card Studio
                 </h1>
                 <span className="px-2 py-0.5 bg-orange-100 text-[#FF5500] text-[10px] font-mono font-bold rounded-md">
                   {mentorIdNumber}
                 </span>
               </div>
-              <p className="text-xs text-[#64748B] mt-0.5">
-                Complete all profile requirements to 100% to unlock your official GEONIXA Mentor ID Card.
-              </p>
             </div>
-          </div>
 
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handleSubmit}
-              disabled={saving || loading}
-              className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer"
-            >
-              {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-              <span>{saving ? "Saving..." : "Save Profile"}</span>
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={handleSubmit}
+                disabled={saving || loading}
+                className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-xs active:scale-95 cursor-pointer disabled:opacity-50"
+              >
+                {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                <span>{saving ? "Saving..." : "Save Profile"}</span>
+              </button>
+            </div>
           </div>
         </header>
 
@@ -322,6 +396,15 @@ function MentorProfileContent() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left Column: Profile Form (7 cols) */}
             <form onSubmit={handleSubmit} className="lg:col-span-7 space-y-6">
+              {validationWarning && (
+                <div className="p-4 bg-rose-50 border-2 border-rose-300 rounded-2xl flex items-start gap-3 text-rose-800 text-xs shadow-xs animate-in fade-in">
+                  <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-extrabold text-rose-900">Mandatory Details Required</p>
+                    <p className="mt-0.5 leading-relaxed text-rose-700 font-medium">{validationWarning}</p>
+                  </div>
+                </div>
+              )}
               {/* Section 1: Personal Information */}
               <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
                 <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
@@ -375,15 +458,88 @@ function MentorProfileContent() {
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Avatar / Photo URL</label>
-                    <input
-                      type="url"
-                      placeholder="https://example.com/photo.jpg"
-                      value={avatarUrl}
-                      onChange={(e) => setAvatarUrl(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#FF5500] focus:bg-white transition-colors"
-                    />
+                  <div className="col-span-1 sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
+                      <span>
+                        Official Profile Photo <span className="text-rose-500">* (Upload Required)</span>
+                      </span>
+                      {avatarUrl ? (
+                        <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
+                          <CheckCircle className="w-3.5 h-3.5" /> Photo Uploaded
+                        </span>
+                      ) : (
+                        <span className="text-[11px] font-bold text-rose-500 flex items-center gap-1">
+                          <AlertCircle className="w-3.5 h-3.5" /> Mandatory
+                        </span>
+                      )}
+                    </label>
+
+                    <div className="flex flex-col sm:flex-row items-center gap-4 p-4 bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl hover:border-[#FF5500]/50 transition-colors">
+                      {avatarUrl ? (
+                        <div className="relative group shrink-0">
+                          <div className="w-20 h-20 rounded-2xl overflow-hidden border-2 border-[#FF5500] shadow-sm bg-slate-200">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={avatarUrl}
+                              alt="Profile Preview"
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setAvatarUrl("")}
+                            className="absolute -top-2 -right-2 w-6 h-6 bg-rose-500 hover:bg-rose-600 text-white rounded-full flex items-center justify-center shadow-md transition-all cursor-pointer"
+                            title="Remove photo"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="w-20 h-20 rounded-2xl bg-orange-50 border border-orange-200 flex flex-col items-center justify-center text-[#FF5500] shrink-0">
+                          <Camera className="w-7 h-7" />
+                          <span className="text-[9px] font-bold mt-1 uppercase">Upload</span>
+                        </div>
+                      )}
+
+                      <div className="flex-1 text-center sm:text-left">
+                        <div className="flex flex-wrap items-center gap-2 justify-center sm:justify-start">
+                          <label className="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-slate-200 hover:border-[#FF5500] hover:text-[#FF5500] rounded-xl text-xs font-bold text-slate-700 shadow-sm transition-all active:scale-95">
+                            {uploadingPhoto ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FF5500]" />
+                            ) : (
+                              <UploadCloud className="w-3.5 h-3.5 text-[#FF5500]" />
+                            )}
+                            <span>{uploadingPhoto ? "Uploading Photo..." : avatarUrl ? "Change Photo File" : "Choose Photo File"}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) handlePhotoUpload(file);
+                              }}
+                            />
+                          </label>
+                          {avatarUrl && (
+                            <button
+                              type="button"
+                              onClick={() => setAvatarUrl("")}
+                              className="px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-1.5">
+                          Upload high-resolution educator headshot (PNG, JPG, WebP up to 5MB). Photo upload is mandatory for verified ID badge issuance.
+                        </p>
+                        {photoUploadError && (
+                          <p className="text-[11px] font-bold text-rose-600 mt-1 flex items-center gap-1 justify-center sm:justify-start">
+                            <AlertCircle className="w-3.5 h-3.5" /> {photoUploadError}
+                          </p>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -663,6 +819,7 @@ function MentorProfileContent() {
                           idNumber={mentorIdNumber}
                           email={contactEmail}
                           avatarUrl={avatarUrl}
+                          issueDate={issueDate || undefined}
                           isOfficial={true}
                         />
                       ) : (
@@ -671,6 +828,8 @@ function MentorProfileContent() {
                           idNumber={mentorIdNumber}
                           email={contactEmail}
                           courseScope={expertise || "Distributed Systems & Fullstack Architecture"}
+                          issueDate={issueDate || undefined}
+                          validThrough="Until Leaving GEONIXA"
                         />
                       )}
                     </div>

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { getCollection } from '@/lib/server/db';
+import { getDb } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
-import { CourseResource } from '@/lib/server/types';
+import { Document } from 'mongodb';
 
 export async function GET(req: Request) {
   try {
@@ -10,32 +10,46 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: authResult.error || 'Forbidden' }, { status: 403 });
     }
 
-    const resCol = await getCollection<CourseResource>('course_resources');
-    const resources = await resCol.find({}).sort({ createdAt: -1 }).toArray();
+    const { searchParams } = new URL(req.url);
+    const course = searchParams.get('course');
+    const batch = searchParams.get('batch');
 
-    if (resources.length === 0) {
-      return NextResponse.json([
-        {
-          id: 'res-001',
-          title: 'System Design Architecture Cheat Sheet (PDF)',
-          resourceType: 'PDF',
-          fileUrl: 'https://example.com/system-design.pdf',
-          createdAt: Date.now() - 86400000,
-        },
-        {
-          id: 'res-002',
-          title: 'Microservices Deployment Guide & Docker Compose',
-          resourceType: 'LINK',
-          externalLink: 'https://github.com/example/microservices-compose',
-          createdAt: Date.now() - 172800000,
-        },
-      ]);
+    const db = await getDb();
+    const filter: Record<string, unknown> = {};
+
+    if (course && course !== 'All Courses' && course !== 'All') {
+      filter.courseName = course;
+    }
+    if (batch && batch !== 'All Batches' && batch !== 'All') {
+      filter.batch = batch;
     }
 
+    const resources = await db
+      .collection('course_resources')
+      .find(filter)
+      .sort({ createdAt: -1 })
+      .toArray()
+      .catch(() => []);
+
     return NextResponse.json(
-      resources.map((r) => ({ ...r, id: r.id || r._id?.toString() }))
+      resources.map((r: Document) => ({
+        id: String(r._id || r.id),
+        title: r.title || 'Learning Resource',
+        courseName: r.courseName || 'Python Full Stack Bootcamp',
+        batch: r.batch || 'Batch 1',
+        resourceType: r.resourceType || 'PDF',
+        fileUrl: r.fileUrl || '',
+        fileName: r.fileName || '',
+        fileSize: r.fileSize || '',
+        externalUrl: r.externalUrl || '',
+        content: r.content || '',
+        description: r.description || '',
+        mentorId: r.mentorId || '',
+        mentorName: r.mentorName || 'Assigned Mentor',
+        createdAt: Number(r.createdAt || Date.now()),
+      }))
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error fetching resources:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
@@ -50,24 +64,54 @@ export async function POST(req: Request) {
 
     const user = authResult.user;
     const body = await req.json();
-    const { title, resourceType, fileUrl, externalLink, courseId } = body;
+    const {
+      title,
+      courseName,
+      batch,
+      resourceType,
+      fileUrl,
+      fileName,
+      fileSize,
+      externalUrl,
+      content,
+      description,
+    } = body;
 
-    const resCol = await getCollection<CourseResource>('course_resources');
+    if (!title?.trim()) {
+      return NextResponse.json({ error: 'Resource title is required' }, { status: 400 });
+    }
+
+    const db = await getDb();
     const now = Date.now();
 
-    const resource: CourseResource = {
-      courseId: courseId || 'general',
-      mentorId: user.id || user._id?.toString(),
-      title: title || 'Learning Resource',
-      resourceType: resourceType || 'LINK',
-      fileUrl,
-      externalLink,
+    const resource = {
+      title: title.trim(),
+      courseName: courseName || 'Python Full Stack Bootcamp',
+      batch: batch || 'Batch 1',
+      resourceType: resourceType || 'PDF',
+      fileUrl: fileUrl || '',
+      fileName: fileName || '',
+      fileSize: fileSize || '',
+      externalUrl: externalUrl || '',
+      content: content || '',
+      description: description?.trim() || '',
+      mentorId: user.id || String(user._id || ''),
+      mentorName: user.name || 'Course Mentor',
       createdAt: now,
+      updatedAt: now,
     };
 
-    const res = await resCol.insertOne(resource);
-    return NextResponse.json({ ...resource, id: res.insertedId.toString() });
-  } catch (error: any) {
+    const result = await db.collection('course_resources').insertOne(resource);
+
+    return NextResponse.json({
+      success: true,
+      message: 'Resource published to batch successfully',
+      resource: {
+        ...resource,
+        id: result.insertedId.toString(),
+      },
+    });
+  } catch (error: unknown) {
     console.error('Error creating resource:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

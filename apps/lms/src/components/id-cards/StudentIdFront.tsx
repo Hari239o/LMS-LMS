@@ -36,7 +36,7 @@ export default function StudentIdFront() {
       </p>
       <div className="absolute bg-[#dcd2ef] h-px left-[27px] top-[552px] w-[304px]" data-node-id="64:2063" data-name="Information rule" />
       <p className="absolute font-semibold leading-[1.3] left-[27px] text-[#544480] text-[14px] top-[564px] w-[196px]" data-node-id="64:2062">
-        GNX-STU-S012
+        GNX-ST-0001
       </p>
       <p className="absolute font-medium leading-[1.3] right-[29px] text-[#544480] text-[12px] text-right top-[566px] w-[108px]" data-node-id="64:2061">
         Student · Active

@@ -2,7 +2,7 @@ import React from "react";
 
 export function Table({ className = "", children, ...props }: React.TableHTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="w-full overflow-x-auto rounded-xl border border-border bg-surface">
+    <div className="w-full overflow-x-auto touch-scroll rounded-xl border border-border bg-surface">
       <table className={`w-full text-left text-sm ${className}`} {...props}>
         {children}
       </table>
@@ -36,7 +36,7 @@ export function TableRow({ className = "", children, ...props }: React.HTMLAttri
 
 export function TableHead({ className = "", children, ...props }: React.ThHTMLAttributes<HTMLTableCellElement>) {
   return (
-    <th className={`px-6 py-4 whitespace-nowrap ${className}`} {...props}>
+    <th className={`px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap ${className}`} {...props}>
       {children}
     </th>
   );
@@ -44,7 +44,7 @@ export function TableHead({ className = "", children, ...props }: React.ThHTMLAt
 
 export function TableCell({ className = "", children, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
   return (
-    <td className={`px-6 py-4 whitespace-nowrap text-text-primary ${className}`} {...props}>
+    <td className={`px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-text-primary ${className}`} {...props}>
       {children}
     </td>
   );

@@ -1,322 +1,523 @@
 "use client";
-import React, { useState } from "react";
-import Sidebar from "@/components/dashboard/Sidebar";
-import { ChevronDown, Menu, Bell, Download, UploadCloud } from "lucide-react";
 
-export default function StudentProjects() {
-  const [activeTab, setActiveTab] = useState("Active projects");
+import React, { useState, useEffect, useRef } from "react";
+import Sidebar from "@/components/dashboard/Sidebar";
+import {
+  Menu,
+  Download,
+  Upload,
+  CheckCircle2,
+  Clock,
+  Inbox,
+  User,
+  Users,
+  FileText,
+  Lock,
+  ExternalLink,
+} from "lucide-react";
+import { uploadMentorFile, fetchWithAuth } from "@/lib/api";
+
+interface StudentProject {
+  id: string;
+  title: string;
+  assignTo: "COURSE" | "INDIVIDUAL";
+  courseId?: string;
+  courseTitle: string;
+  pdfUrl: string;
+  pdfFileName?: string;
+  description?: string;
+  dueDate?: string;
+  mentorName?: string;
+  createdAt?: number;
+  submission?: {
+    id: string;
+    submissionPdfUrl?: string;
+    submissionPdfName?: string;
+    repoUrl?: string;
+    notes?: string;
+    grade?: number | string;
+    feedback?: string;
+    status: string;
+    submittedAt?: number;
+  } | null;
+}
+
+export default function StudentProjectsPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [projects, setProjects] = useState<StudentProject[]>([]);
+  const [selectedProject, setSelectedProject] = useState<StudentProject | null>(null);
+
+  // Submission State
+  const [submissionPdf, setSubmissionPdf] = useState<File | null>(null);
+  const [repoUrl, setRepoUrl] = useState("");
+  const [notes, setNotes] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  useEffect(() => {
+    let ignore = false;
+
+    async function loadProjects() {
+      try {
+        const res = await fetch("/api/student/projects");
+        if (res.ok) {
+          const data = await res.json();
+          const valid = Array.isArray(data) ? data : [];
+          if (!ignore) {
+            setProjects(valid);
+            setSelectedProject((prev) => {
+              if (!prev && valid.length > 0) return valid[0];
+              if (prev) {
+                const updated = valid.find((p: StudentProject) => p.id === prev.id);
+                return updated || prev;
+              }
+              return null;
+            });
+          }
+        }
+      } catch (err) {
+        console.warn("Failed to fetch student projects:", err);
+      }
+    }
+
+    loadProjects();
+    return () => {
+      ignore = true;
+    };
+  }, [refreshTrigger]);
+
+  const handleSelect = (p: StudentProject) => {
+    setSelectedProject(p);
+    setSubmissionPdf(null);
+    setRepoUrl(p.submission?.repoUrl || "");
+    setSubmitSuccess(false);
+    setSubmitError(null);
+  };
+
+  const handleSubmitSolution = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedProject) return;
+    setSubmitError(null);
+
+    if (!submissionPdf && !repoUrl.trim() && !selectedProject.submission?.submissionPdfUrl) {
+      setSubmitError("Please upload your project PDF or provide a repository/demo link.");
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+
+      let pdfUrl = selectedProject.submission?.submissionPdfUrl || "";
+      let pdfName = selectedProject.submission?.submissionPdfName || "";
+
+      if (submissionPdf) {
+        const uploadRes = await uploadMentorFile(submissionPdf);
+        if (!uploadRes?.url) throw new Error("Failed to upload project PDF.");
+        pdfUrl = uploadRes.url;
+        pdfName = submissionPdf.name;
+      }
+
+      const res = await fetchWithAuth("/student/projects", {
+        method: "POST",
+        body: JSON.stringify({
+          projectId: selectedProject.id,
+          projectTitle: selectedProject.title,
+          submissionPdfUrl: pdfUrl,
+          submissionPdfName: pdfName,
+          repoUrl: repoUrl.trim(),
+          notes: notes.trim(),
+        }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to submit project.");
+      }
+
+      setSubmitSuccess(true);
+      setSubmissionPdf(null);
+      setRefreshTrigger((c) => c + 1);
+      setTimeout(() => setSubmitSuccess(false), 3500);
+    } catch (err: unknown) {
+      setSubmitError(err instanceof Error ? err.message : "Failed to submit project.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
 
   return (
     <div className="flex h-screen bg-[#fafafa] font-outfit overflow-hidden">
       <Sidebar role="student" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
-      
+
       <main className="flex-1 overflow-y-auto min-w-0 lg:ml-[260px]">
-        <div className="max-w-[1200px] mx-auto p-8 lg:p-10 flex flex-col gap-8 h-full">
-          
+        <div className="max-w-[1400px] mx-auto p-6 lg:p-10 flex flex-col gap-6">
           {/* Header */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 shrink-0">
-            <div className="flex items-start gap-4">
+          <div className="flex items-center justify-between gap-4 shrink-0">
+            <div className="flex items-center gap-3">
               <button
-                className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg mt-1"
+                className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg"
                 onClick={() => setIsSidebarOpen(true)}
               >
                 <Menu size={24} />
               </button>
-              <div>
-                <p className="text-[12px] font-normal text-[#575757] uppercase tracking-wider mb-2">STUDENT WORKSPACE / Projects</p>
-                <h1 className="text-[30px] font-semibold text-[#1b1b1b] leading-tight mb-2">Projects &amp; mentor feedback</h1>
-                <p className="text-[14px] text-[#575757]">
-                  Turn lessons into practical work, then refine it with your mentor.
-                </p>
-              </div>
-            </div>
-            <button className="bg-white border border-[#e9e9e9] text-[#575757] hover:text-[#0f172a] p-2.5 rounded-lg transition-colors hidden md:block">
-              <Bell size={18} />
-            </button>
-          </div>
-
-          {/* Banner */}
-          <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-xl p-5 flex flex-col shrink-0">
-            <h3 className="text-[13px] font-semibold text-[#1b1b1b] mb-1">Sample data - Static workflow design</h3>
-            <p className="text-[13px] text-[#575757]">New records, IDs, dates and figures are illustrative. No access changes, payments or integrations are executed.</p>
-          </div>
-
-          {/* Filters */}
-          <div className="flex flex-col md:flex-row items-stretch md:items-center gap-4 shrink-0">
-            <div className="flex-1 bg-white border border-[#e9e9e9] rounded-lg p-3">
-              <label className="block text-[12px] font-semibold text-[#1b1b1b] uppercase tracking-wide mb-1">Course</label>
-              <div className="flex items-center justify-between text-[14px] text-[#575757] font-normal cursor-pointer">
-                Machine Learning Foundation Model Strategy
-                <ChevronDown size={16} className="text-gray-400" />
-              </div>
-            </div>
-            <div className="w-full md:w-[200px] bg-white border border-[#e9e9e9] rounded-lg p-3">
-              <label className="block text-[12px] font-semibold text-[#1b1b1b] uppercase tracking-wide mb-1">Month</label>
-              <div className="flex items-center justify-between text-[14px] text-[#575757] font-normal cursor-pointer">
-                October
-                <ChevronDown size={16} className="text-gray-400" />
-              </div>
-            </div>
-            <div className="w-full md:w-[150px] bg-white border border-[#e9e9e9] rounded-lg p-3">
-              <label className="block text-[12px] font-semibold text-[#1b1b1b] uppercase tracking-wide mb-1">Year</label>
-              <div className="flex items-center justify-between text-[14px] text-[#575757] font-normal cursor-pointer">
-                2026
-                <ChevronDown size={16} className="text-gray-400" />
-              </div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0f172a] tracking-tight">
+                Projects
+              </h1>
             </div>
           </div>
 
-          {/* Tabs */}
-          <div className="flex items-center gap-8 border-b border-[#e9e9e9] shrink-0">
-            {["Active projects", "Submitted", "Reviewed"].map((tab) => (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                className={`pb-4 text-[14px] font-semibold border-b-2 transition-colors ${
-                  activeTab === tab
-                    ? "border-[#ff4d00] text-[#1b1b1b]"
-                    : "border-transparent text-[#575757] hover:text-[#1b1b1b]"
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-6">
-            
-            {/* Left Column */}
-            <div className="flex flex-col gap-6">
-              
-              {/* Course Projects */}
-              <div className="bg-white border border-[#e9e9e9] rounded-xl flex flex-col p-6 shadow-sm">
-                <h2 className="text-[20px] font-semibold text-[#1b1b1b] mb-1">Course projects</h2>
-                <p className="text-[13px] text-[#8f8f8f] mb-6">Published projects - Sample data</p>
-                
-                <div className="flex flex-col gap-4">
-                  {/* Item 1 */}
-                  <div className="bg-[#fcfcfc] border-l-2 border-[#ff4d00] border-y border-r border-y-[#e9e9e9] border-r-[#e9e9e9] p-4 rounded-r-lg cursor-pointer">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-[15px] font-semibold text-[#1b1b1b]">LoRA evaluation notebook</span>
-                      <span className="text-[13px] text-[#575757]">• Resubmit</span>
-                    </div>
-                    <p className="text-[13px] text-[#575757]">Due 22 Oct • Milestone 3 of 3</p>
+          {/* Empty State */}
+          {projects.length === 0 ? (
+            <div className="bg-white border border-[#e2e8f0] rounded-xl p-12 text-center flex flex-col items-center justify-center gap-3 shadow-2xs">
+              <div className="size-16 rounded-full bg-orange-50 flex items-center justify-center text-[#ff4d00] mb-1">
+                <Inbox size={32} />
+              </div>
+              <h3 className="text-lg font-bold text-[#0f172a]">No Projects Assigned</h3>
+              <p className="text-sm text-[#64748b] max-w-md">
+                There are currently no projects assigned to your course batch or individually to you.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Left Column: Projects List */}
+              <div className="flex flex-col gap-3">
+                <div className="bg-white border border-[#e2e8f0] rounded-xl overflow-hidden shadow-2xs">
+                  <div className="p-4 border-b border-[#e2e8f0] bg-slate-50/70">
+                    <h3 className="text-xs font-bold text-[#475569] uppercase tracking-wider">
+                      Your Projects ({projects.length})
+                    </h3>
                   </div>
-                  
-                  {/* Item 2 */}
-                  <div className="bg-white border border-[#e9e9e9] p-4 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-[15px] font-semibold text-[#1b1b1b]">Model comparison brief</span>
-                      <span className="text-[13px] text-[#575757]">• In progress</span>
-                    </div>
-                    <p className="text-[13px] text-[#575757]">Due 29 Oct • 2 milestones</p>
-                  </div>
-                  
-                  {/* Item 3 */}
-                  <div className="bg-white border border-[#e9e9e9] p-4 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-[15px] font-semibold text-[#1b1b1b]">Dataset quality audit</span>
-                      <span className="text-[13px] text-[#575757]">• Reviewed</span>
-                    </div>
-                    <p className="text-[13px] text-[#575757]">Submitted 03 Oct • 86 / 100</p>
+
+                  <div className="divide-y divide-[#f1f5f9]">
+                    {projects.map((p) => {
+                      const isSelected = p.id === selectedProject?.id;
+                      const hasSubmitted = !!p.submission;
+                      const isReviewed = p.submission?.status === "REVIEWED";
+
+                      return (
+                        <div
+                          key={p.id}
+                          onClick={() => handleSelect(p)}
+                          className={`p-4 flex flex-col gap-1.5 cursor-pointer transition-all ${
+                            isSelected
+                              ? "bg-[#fff0ea] border-l-4 border-l-[#ff4d00]"
+                              : "hover:bg-gray-50 border-l-4 border-l-transparent"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-bold text-[#0f172a] truncate">
+                              {p.title}
+                            </span>
+                            <span
+                              className={`text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                                isReviewed
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : hasSubmitted
+                                  ? "bg-blue-50 text-blue-700"
+                                  : "bg-amber-50 text-amber-700"
+                              }`}
+                            >
+                              {isReviewed ? "Reviewed" : hasSubmitted ? "Submitted" : "To Submit"}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center justify-between text-xs text-[#64748b]">
+                            <span className="truncate">{p.courseTitle}</span>
+                            {p.dueDate && <span>Due: {p.dueDate}</span>}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
 
-              {/* Milestones */}
-              <div className="bg-white border border-[#e9e9e9] rounded-xl flex flex-col p-6 shadow-sm">
-                <h2 className="text-[20px] font-semibold text-[#1b1b1b] mb-6">Milestones</h2>
-                
-                <div className="flex flex-col gap-4 relative before:content-[''] before:absolute before:left-2.5 before:top-4 before:bottom-4 before:w-[2px] before:bg-[#e9e9e9]">
-                  
-                  {/* Milestone 1 */}
-                  <div className="relative pl-8">
-                    <div className="absolute left-1.5 top-1.5 w-2.5 h-2.5 bg-gray-400 rounded-full"></div>
-                    <div className="bg-[#fafafa] border border-[#e9e9e9] p-4 rounded-lg">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-[14px] font-semibold text-[#1b1b1b]">Dataset &amp; baseline</span>
-                        <span className="text-[13px] text-[#575757]">• Done</span>
+              {/* Right Column: Selected Project & Submission */}
+              {selectedProject && (
+                <div className="lg:col-span-2 flex flex-col gap-5">
+                  <div className="bg-white border border-[#e2e8f0] rounded-xl p-6 shadow-2xs flex flex-col gap-5">
+                    {/* Top Info */}
+                    <div className="border-b border-[#f1f5f9] pb-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <span className="text-xs font-bold text-[#ff4d00] bg-orange-50 px-2.5 py-1 rounded-full flex items-center gap-1">
+                          {selectedProject.assignTo === "INDIVIDUAL" ? (
+                            <>
+                              <User size={12} /> Assigned to you individually
+                            </>
+                          ) : (
+                            <>
+                              <Users size={12} /> {selectedProject.courseTitle}
+                            </>
+                          )}
+                        </span>
+
+                        {selectedProject.dueDate && (
+                          <span className="text-xs text-[#64748b] flex items-center gap-1.5 font-medium">
+                            <Clock size={13} /> Due: {selectedProject.dueDate}
+                          </span>
+                        )}
                       </div>
-                      <p className="text-[13px] text-[#575757]">Completed • 08 Oct</p>
+
+                      <h2 className="text-xl sm:text-2xl font-bold text-[#0f172a]">
+                        {selectedProject.title}
+                      </h2>
+
+                      {selectedProject.description && (
+                        <p className="text-sm text-[#475569] mt-2.5 leading-relaxed bg-[#f8fafc] p-3.5 rounded-lg border border-[#e2e8f0]">
+                          {selectedProject.description}
+                        </p>
+                      )}
+
+                      {/* Mentor Attached Project PDF */}
+                      {selectedProject.pdfUrl && (
+                        <div className="mt-4">
+                          <p className="text-xs font-bold text-[#0f172a] mb-1.5">
+                            Project Brief Document (Uploaded by Mentor):
+                          </p>
+                          <a
+                            href={selectedProject.pdfUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="bg-[#fff0ea] hover:bg-[#ffe5dc] border border-[#ff4d00]/30 text-[#ff4d00] text-xs sm:text-sm font-bold py-2.5 px-4 rounded-lg inline-flex items-center gap-2 transition-all"
+                          >
+                            <Download size={16} />
+                            <span>Download / View Project PDF</span>
+                          </a>
+                        </div>
+                      )}
                     </div>
-                  </div>
-                  
-                  {/* Milestone 2 */}
-                  <div className="relative pl-8">
-                    <div className="absolute left-1.5 top-1.5 w-2.5 h-2.5 bg-gray-400 rounded-full"></div>
-                    <div className="bg-[#fafafa] border border-[#e9e9e9] p-4 rounded-lg">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-[14px] font-semibold text-[#1b1b1b]">Fine-tuning experiment</span>
-                        <span className="text-[13px] text-[#575757]">• Done</span>
+
+                    {/* Review Feedback if evaluated */}
+                    {selectedProject.submission?.status === "REVIEWED" && (
+                      <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 flex flex-col gap-2">
+                        <span className="text-xs font-bold text-emerald-800 uppercase flex items-center gap-1.5">
+                          <CheckCircle2 size={16} />
+                          Reviewed by Mentor
+                        </span>
+                        {selectedProject.submission.feedback && (
+                          <div className="mt-1 bg-white/80 p-3 rounded-lg border border-emerald-200 text-xs text-emerald-950">
+                            <strong className="block text-emerald-900 mb-0.5">Feedback:</strong>
+                            {selectedProject.submission.feedback}
+                          </div>
+                        )}
                       </div>
-                      <p className="text-[13px] text-[#575757]">Completed • 12 Oct</p>
-                    </div>
-                  </div>
-                  
-                  {/* Milestone 3 */}
-                  <div className="relative pl-8">
-                    <div className="absolute left-1.5 top-1.5 w-2.5 h-2.5 bg-[#ff4d00] rounded-full ring-4 ring-[#ff4d00]/20"></div>
-                    <div className="bg-white border border-[#e9e9e9] p-4 rounded-lg shadow-sm">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-[14px] font-semibold text-[#1b1b1b]">Evaluation &amp; write-up</span>
-                        <span className="text-[13px] text-[#575757]">• Changes requested</span>
+                    )}
+
+                    {/* Submission Section: Read-Only when Reviewed/Graded, or Form when Pending/Not Submitted */}
+                    {selectedProject.submission?.status === "REVIEWED" || selectedProject.submission?.status === "GRADED" || selectedProject.submission?.grade != null ? (
+                      <div className="flex flex-col gap-4 pt-3 border-t border-[#f1f5f9]">
+                        <div className="flex items-center justify-between">
+                          <h3 className="text-base font-bold text-[#0f172a]">
+                            Your Submitted Project
+                          </h3>
+                          <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full flex items-center gap-1.5">
+                            <Lock size={12} />
+                            Submissions Closed • Reviewed
+                          </span>
+                        </div>
+
+                        {/* Submitted PDF details */}
+                        <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="size-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                              <FileText size={20} />
+                            </div>
+                            <div className="flex flex-col min-w-0">
+                              <span className="text-xs sm:text-sm font-bold text-[#0f172a] truncate">
+                                {selectedProject.submission?.submissionPdfName || "Project_Report.pdf"}
+                              </span>
+                              <span className="text-[11px] text-[#64748b]">
+                                {selectedProject.submission?.submittedAt
+                                  ? `Submitted on ${new Date(selectedProject.submission.submittedAt).toLocaleDateString("en-US", {
+                                      month: "short",
+                                      day: "numeric",
+                                      year: "numeric",
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                    })}`
+                                  : "Completed Project Report"}
+                              </span>
+                            </div>
+                          </div>
+
+                          {selectedProject.submission?.submissionPdfUrl && (
+                            <a
+                              href={selectedProject.submission.submissionPdfUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="bg-white hover:bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold py-2 px-3.5 rounded-lg inline-flex items-center justify-center gap-1.5 transition-all shadow-2xs shrink-0 cursor-pointer"
+                            >
+                              <Download size={14} />
+                              <span>View / Download Submitted PDF</span>
+                            </a>
+                          )}
+                        </div>
+
+                        {/* Repo / Demo URL */}
+                        {selectedProject.submission?.repoUrl && (
+                          <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-3.5 flex flex-col gap-1">
+                            <span className="text-xs font-bold text-[#475569]">
+                              Repository / Demo Link:
+                            </span>
+                            <a
+                              href={selectedProject.submission.repoUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs font-bold text-[#ff4d00] hover:underline flex items-center gap-1.5 truncate"
+                            >
+                              <ExternalLink size={13} />
+                              <span>{selectedProject.submission.repoUrl}</span>
+                            </a>
+                          </div>
+                        )}
+
+                        {/* Student Notes */}
+                        {selectedProject.submission?.notes && (
+                          <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-3.5 flex flex-col gap-1">
+                            <span className="text-xs font-bold text-[#475569]">
+                              Your Notes for Mentor:
+                            </span>
+                            <p className="text-xs text-[#0f172a] leading-relaxed">
+                              {selectedProject.submission.notes}
+                            </p>
+                          </div>
+                        )}
+
+                        <div className="text-xs text-[#64748b] bg-slate-50 border border-slate-200 rounded-lg p-3 flex items-center gap-2">
+                          <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
+                          <span>
+                            This project has been reviewed and evaluated by your mentor. Resubmissions are closed.
+                          </span>
+                        </div>
                       </div>
-                      <p className="text-[13px] text-[#575757]">Resubmit by 22 Oct, 11:59 PM</p>
-                    </div>
+                    ) : (
+                      /* Submission Form */
+                      <form onSubmit={handleSubmitSolution} className="flex flex-col gap-4">
+                        <h3 className="text-base font-bold text-[#0f172a]">
+                          {selectedProject.submission ? "Your Submitted Project" : "Submit Your Project"}
+                        </h3>
+
+                        {submitError && (
+                          <div className="p-3 bg-red-50 text-red-600 text-xs rounded-lg border border-red-200">
+                            {submitError}
+                          </div>
+                        )}
+
+                        {submitSuccess && (
+                          <div className="p-3 bg-emerald-50 text-emerald-700 text-xs rounded-lg border border-emerald-200 font-semibold">
+                            Project submitted successfully!
+                          </div>
+                        )}
+
+                        {/* PDF Upload */}
+                        <div>
+                          <label className="block text-xs font-bold text-[#0f172a] mb-1.5">
+                            Upload Your Project PDF (Report / Documentation)
+                          </label>
+                          <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="application/pdf,.pdf"
+                            className="hidden"
+                            onChange={(e) => {
+                              if (e.target.files && e.target.files[0]) {
+                                setSubmissionPdf(e.target.files[0]);
+                              }
+                            }}
+                          />
+
+                          <div
+                            onClick={() => fileInputRef.current?.click()}
+                            className="border-2 border-dashed border-[#e2e8f0] hover:border-[#ff4d00] rounded-xl p-5 flex flex-col items-center justify-center text-center bg-[#f8fafc] cursor-pointer transition-all"
+                          >
+                            <div className="size-10 rounded-full bg-orange-50 text-[#ff4d00] flex items-center justify-center mb-1.5">
+                              <Upload size={18} />
+                            </div>
+                            {submissionPdf ? (
+                              <div className="flex flex-col items-center">
+                                <span className="text-xs font-bold text-[#0f172a]">
+                                  {submissionPdf.name}
+                                </span>
+                                <span className="text-[11px] text-[#64748b]">
+                                  {(submissionPdf.size / (1024 * 1024)).toFixed(2)} MB • Click to replace
+                                </span>
+                              </div>
+                            ) : selectedProject.submission?.submissionPdfUrl ? (
+                              <div className="flex flex-col items-center">
+                                <span className="text-xs font-bold text-emerald-700">
+                                  Previously Uploaded: {selectedProject.submission.submissionPdfName || "Project.pdf"}
+                                </span>
+                                <span className="text-[11px] text-[#64748b]">
+                                  Click to upload a new PDF revision
+                                </span>
+                              </div>
+                            ) : (
+                              <>
+                                <p className="text-xs font-bold text-[#0f172a]">
+                                  Click to browse or drop your project PDF
+                                </p>
+                                <p className="text-[11px] text-[#94a3b8] mt-0.5">PDF documents only</p>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Repository or Live Demo URL */}
+                        <div>
+                          <label className="block text-xs font-bold text-[#0f172a] mb-1.5">
+                            GitHub Repository / Live Demo URL (Optional)
+                          </label>
+                          <input
+                            type="url"
+                            value={repoUrl}
+                            onChange={(e) => setRepoUrl(e.target.value)}
+                            placeholder="https://github.com/username/project-repo"
+                            className="w-full bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3.5 py-2.5 text-xs sm:text-sm text-[#0f172a] outline-none focus:border-[#ff4d00]"
+                          />
+                        </div>
+
+                        {/* Notes for Mentor */}
+                        <div>
+                          <label className="block text-xs font-bold text-[#0f172a] mb-1.5">
+                            Notes / Summary (Optional)
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={notes}
+                            onChange={(e) => setNotes(e.target.value)}
+                            placeholder="Brief notes about your implementation..."
+                            className="w-full bg-[#f8fafc] border border-[#e2e8f0] rounded-lg p-2.5 text-xs text-[#0f172a] outline-none focus:border-[#ff4d00] resize-y"
+                          />
+                        </div>
+
+                        <div className="flex items-center gap-3 pt-1">
+                          <button
+                            type="submit"
+                            disabled={isSubmitting}
+                            className="bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-lg transition-all shadow-xs disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+                          >
+                            <Upload size={15} />
+                            <span>
+                              {isSubmitting
+                                ? "Submitting..."
+                                : selectedProject.submission
+                                ? "Re-Submit Project"
+                                : "Submit Project"}
+                            </span>
+                          </button>
+                        </div>
+                      </form>
+                    )}
                   </div>
-                  
                 </div>
-              </div>
-
-              {/* Course-only access banner */}
-              <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-xl p-5">
-                <h3 className="text-[13px] font-semibold text-[#1b1b1b] mb-1">Course-only access</h3>
-                <p className="text-[13px] text-[#575757]">Project briefs and supporting notes are visible only after mentor publication to your assigned course.</p>
-              </div>
-
+              )}
             </div>
-            
-            {/* Right Column */}
-            <div className="lg:col-span-2 flex flex-col gap-6">
-              
-              {/* Project Details */}
-              <div className="bg-white border border-[#e9e9e9] rounded-xl p-8 shadow-sm flex flex-col">
-                <h2 className="text-[24px] font-semibold text-[#1b1b1b] mb-2">LoRA evaluation notebook</h2>
-                <p className="text-[14px] text-[#575757] mb-6">Published by Prof. Angela Voight • 05 October 2026</p>
-                
-                <div className="flex items-center gap-3 mb-6">
-                  <span className="bg-[#fff1ec] text-[#ff4d00] px-3 py-1.5 rounded text-[12px] font-semibold">Changes requested</span>
-                  <span className="bg-[#f1f5f9] text-[#1b1b1b] px-3 py-1.5 rounded text-[12px] font-semibold">Individual project</span>
-                </div>
-                
-                <p className="text-[15px] text-[#1b1b1b] mb-8 leading-relaxed">
-                  Compare a baseline model with a LoRA-tuned version. Document dataset preparation, training parameters and evaluation results in a reproducible notebook.
-                </p>
-                
-                <h3 className="text-[15px] font-semibold text-[#1b1b1b] mb-4">Deliverables</h3>
-                <ul className="flex flex-col gap-2 text-[14px] text-[#1b1b1b] mb-8">
-                  <li>• Notebook with reproducible setup and fixed random seeds</li>
-                  <li>• Evaluation table: accuracy, latency and error analysis</li>
-                  <li>• A 500-word reflection explaining trade-offs</li>
-                </ul>
-                
-                <div className="flex flex-col sm:flex-row items-center gap-4 mb-10">
-                  <button className="w-full sm:w-auto bg-white border border-[#e9e9e9] text-[#1b1b1b] px-5 py-2.5 rounded-lg text-[14px] font-semibold hover:bg-gray-50 transition-colors flex items-center justify-center gap-2">
-                    <Download size={17} />
-                    Download project brief
-                  </button>
-                  <button className="w-full sm:w-auto bg-white border border-[#e9e9e9] text-[#1b1b1b] px-5 py-2.5 rounded-lg text-[14px] font-semibold hover:bg-gray-50 transition-colors">
-                    View mentor notes
-                  </button>
-                </div>
-                
-                <div className="border border-[#e9e9e9] rounded-lg overflow-hidden">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-[#f8fafc] border-b border-[#e9e9e9] text-[11px] font-semibold text-[#575757] uppercase tracking-wider">
-                        <th className="px-6 py-4">Rubric criterion</th>
-                        <th className="px-6 py-4">Weight</th>
-                        <th className="px-6 py-4">Current score</th>
-                      </tr>
-                    </thead>
-                    <tbody className="text-[14px]">
-                      <tr className="border-b border-[#e9e9e9] bg-[#fff1ec]">
-                        <td className="px-6 py-5 font-semibold text-[#1b1b1b]">Reproducibility</td>
-                        <td className="px-6 py-5 text-[#575757]">30%</td>
-                        <td className="px-6 py-5 font-semibold text-[#1b1b1b]">20 / 30</td>
-                      </tr>
-                      <tr className="border-b border-[#e9e9e9]">
-                        <td className="px-6 py-5 font-semibold text-[#1b1b1b]">Evaluation quality</td>
-                        <td className="px-6 py-5 text-[#575757]">40%</td>
-                        <td className="px-6 py-5 text-[#1b1b1b]">29 / 40</td>
-                      </tr>
-                      <tr>
-                        <td className="px-6 py-5 font-semibold text-[#1b1b1b]">Analysis &amp; clarity</td>
-                        <td className="px-6 py-5 text-[#575757]">30%</td>
-                        <td className="px-6 py-5 text-[#1b1b1b]">24 / 30</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-                
-                <div className="pt-4 text-[12px] text-[#575757] flex items-center justify-between">
-                  <span>Showing 3 sample records</span>
-                  <div className="flex items-center gap-2">
-                    <button className="hover:text-[#1b1b1b]">← Previous</button>
-                    <span>Page 1</span>
-                    <button className="hover:text-[#1b1b1b]">Next →</button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Mentor review */}
-              <div className="bg-white border border-[#e9e9e9] rounded-xl p-8 shadow-sm flex flex-col">
-                <h2 className="text-[20px] font-semibold text-[#1b1b1b] mb-2">Mentor review</h2>
-                <p className="text-[13px] text-[#575757] mb-6">Prof. Angela Voight • Reviewed 14 Oct, 10:15 AM • Sample data</p>
-                
-                <p className="text-[15px] font-semibold text-[#1b1b1b] mb-3">73 / 100 • Revision needed</p>
-                <p className="text-[14px] text-[#575757] mb-6 leading-relaxed">
-                  Add a held-out evaluation set, include your seed configuration and explain why latency increased. Your analysis is promising, but the results need to be reproducible.
-                </p>
-                
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-lg p-4 flex flex-col mb-4">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-[14px] font-semibold text-[#1b1b1b]">evaluation-feedback.pdf</span>
-                    <span className="text-[13px] text-[#575757]">• Preview</span>
-                  </div>
-                  <p className="text-[13px] text-[#575757]">Annotated feedback • 1.2 MB</p>
-                </div>
-                
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-lg p-4 flex flex-col">
-                  <p className="text-[13px] font-semibold text-[#1b1b1b] mb-1">Resubmission available</p>
-                  <p className="text-[13px] text-[#575757]">Version 1 is retained. Upload your revision before the deadline; the mentor will review the new version.</p>
-                </div>
-              </div>
-
-              {/* Submit a revision */}
-              <div className="bg-white border border-[#e9e9e9] rounded-xl p-8 shadow-sm flex flex-col mb-8">
-                <h2 className="text-[20px] font-semibold text-[#1b1b1b] mb-6">Submit a revision</h2>
-                
-                <div className="border-2 border-dashed border-[#e9e9e9] rounded-xl p-8 flex flex-col items-center justify-center text-center bg-[#fafafa] mb-6">
-                  <div className="text-[#ff4d00] mb-2">
-                    <UploadCloud size={28} />
-                  </div>
-                  <h4 className="text-[14px] font-semibold text-[#1b1b1b] mb-1">Drop your revised notebook or ZIP here</h4>
-                  <p className="text-[12px] text-[#8f8f8f] mb-4">IPYNB, PDF or ZIP • Up to 100 MB • Sample upload state</p>
-                  <button className="bg-white border border-[#e9e9e9] text-[#1b1b1b] px-4 py-2 rounded-lg text-[13px] font-semibold hover:bg-gray-50 transition-colors">
-                    Choose files
-                  </button>
-                </div>
-                
-                <div className="bg-[#fafafa] border border-[#e9e9e9] rounded-lg p-4 mb-6">
-                  <label className="block text-[12px] font-semibold text-[#1b1b1b] mb-2">Submission note</label>
-                  <input
-                    type="text"
-                    defaultValue="Added held-out evaluation and fixed seed configuration."
-                    className="w-full bg-transparent text-[13px] text-[#575757] outline-none"
-                  />
-                </div>
-                
-                <div className="flex flex-col sm:flex-row items-center gap-4 mb-4">
-                  <button className="w-full sm:w-auto bg-white border border-[#e9e9e9] text-[#1b1b1b] px-6 py-2.5 rounded-lg text-[14px] font-semibold hover:bg-gray-50 transition-colors">
-                    Save draft
-                  </button>
-                  <button className="w-full sm:w-auto bg-[#ff4d00] hover:bg-[#e64600] text-white px-6 py-2.5 rounded-lg text-[14px] font-semibold transition-colors shadow-sm">
-                    Upload &amp; resubmit
-                  </button>
-                </div>
-                
-                <p className="text-[12px] text-[#8f8f8f]">Previous submission: lora-evaluation-v1.zip • 12 Oct, 08:40 PM</p>
-              </div>
-
-            </div>
-          </div>
-          
-          <div className="text-[12px] text-[#8f8f8f] mt-4 pb-8">
-            GEONIXA learning workspace • Assigned-course access only • Existing identities and totals retained
-          </div>
-          
+          )}
         </div>
       </main>
     </div>

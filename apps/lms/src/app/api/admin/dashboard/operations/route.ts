@@ -1,33 +1,18 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
+import { calculateMentorProfileCompletion } from '@/lib/server/mentor-utils';
 
 interface DbUserDoc {
   role?: string;
   name?: string;
   email?: string;
   _id?: unknown;
+  createdAt?: number | string | Date;
   enrolledCourses?: string[];
   progress?: number | string;
   score?: number | string;
   status?: string;
-}
-
-interface AttendanceDoc {
-  courseName?: string;
-  roster?: Array<{
-    name?: string;
-    studentId?: string;
-    status?: string;
-  }>;
-}
-
-interface MonthlyReportDoc {
-  courseName?: string;
-  learnerScores?: Array<{
-    name?: string;
-    total?: number;
-  }>;
 }
 
 interface MentorProfileDoc {
@@ -131,8 +116,13 @@ export async function GET(req: Request) {
       db.collection('mentor_transactions').countDocuments().catch(() => 0),
       db.collection('mentor_student_issues').countDocuments({ status: { $ne: 'Resolved' } }).catch(() => 0),
       db.collection('mentor_profiles')
-        .find({ kycStatus: { $in: ['PENDING', 'pending', 'Under Review'] } })
-        .limit(10)
+        .find({
+          $or: [
+            { kycStatus: { $in: ['PENDING', 'pending', 'Under Review'] } },
+            { profileCompletion: { $lt: 100 } }
+          ]
+        })
+        .limit(20)
         .toArray()
         .catch(() => [] as MentorProfileDoc[]),
       db.collection('courses')
@@ -173,6 +163,61 @@ export async function GET(req: Request) {
       return role === 'STUDENT' || (!role.includes('ADMIN') && !role.includes('MENTOR'));
     });
     const calculatedStudents = studentUsers.length;
+
+    // 1b. Dynamic Monthly Student Joining Trends from MongoDB
+    function getRecentRollingMonths(count = 6) {
+      const result: Array<{ short: string; full: string; year: string }> = [];
+      const now = new Date();
+      for (let i = count - 1; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        result.push({
+          short: d.toLocaleString('en-US', { month: 'short' }),
+          full: d.toLocaleString('en-US', { month: 'long' }),
+          year: d.getFullYear().toString(),
+        });
+      }
+      return result;
+    }
+
+    const rollingMonths = getRecentRollingMonths(6);
+    const studentJoinBuckets: Record<string, number> = {};
+    rollingMonths.forEach((m) => {
+      studentJoinBuckets[`${m.short}-${m.year}`] = 0;
+    });
+
+    studentUsers.forEach((stu: DbUserDoc) => {
+      let joinDate: Date | null = null;
+      if (stu.createdAt) {
+        joinDate = new Date(stu.createdAt);
+      } else if (typeof stu._id === 'string' && stu._id.length === 24) {
+        try {
+          const timestamp = parseInt(stu._id.substring(0, 8), 16) * 1000;
+          joinDate = new Date(timestamp);
+        } catch {}
+      } else if (stu._id && typeof stu._id === 'object' && 'getTimestamp' in (stu._id as Record<string, unknown>)) {
+        joinDate = (stu._id as { getTimestamp: () => Date }).getTimestamp();
+      }
+
+      if (joinDate && !isNaN(joinDate.getTime())) {
+        const short = joinDate.toLocaleString('en-US', { month: 'short' });
+        const year = joinDate.getFullYear().toString();
+        const key = `${short}-${year}`;
+        if (studentJoinBuckets[key] !== undefined) {
+          studentJoinBuckets[key]++;
+        }
+      }
+    });
+
+    const monthlyStudentJoins = rollingMonths.map((m) => {
+      const count = studentJoinBuckets[`${m.short}-${m.year}`] || 0;
+      return {
+        month: m.short,
+        fullMonth: m.full,
+        year: m.year,
+        count,
+        percentage: calculatedStudents > 0 ? Math.round((count / calculatedStudents) * 100) : 0,
+      };
+    });
 
     // 2. Calculate Real Mentor Count
     const mentorUsers = (dbUsers as DbUserDoc[]).filter((u) => {
@@ -247,34 +292,92 @@ export async function GET(req: Request) {
     });
 
     const totalEnrolledAcrossAll = Object.values(courseDistributionMap).reduce((acc, cur) => acc + cur.enrolled, 0);
+    const totalCatalogCourses = Object.values(courseDistributionMap).reduce((acc, cur) => acc + cur.count, 0) || distinctCourseList.length;
+    const courseKeys = Object.keys(courseDistributionMap).slice(0, 6);
 
-    const enrollmentData = Object.keys(courseDistributionMap)
-      .slice(0, 6)
-      .map((name, idx) => {
-        const item = courseDistributionMap[name];
-        const percent = totalEnrolledAcrossAll > 0 ? Math.round((item.enrolled / totalEnrolledAcrossAll) * 100) : 0;
-        return {
-          name,
-          coursesCount: item.count,
-          enrolledCount: item.enrolled,
-          percent,
-          color: courseColorPalette[idx % courseColorPalette.length],
-        };
-      });
+    const enrollmentData = courseKeys.map((name, idx) => {
+      const item = courseDistributionMap[name];
+      let percent = 0;
+      if (totalEnrolledAcrossAll > 0) {
+        percent = Math.round((item.enrolled / totalEnrolledAcrossAll) * 100);
+      } else if (totalCatalogCourses > 0) {
+        percent = Math.round((item.count / totalCatalogCourses) * 100);
+      } else {
+        percent = Math.round(100 / Math.max(courseKeys.length, 1));
+      }
+      return {
+        name,
+        coursesCount: item.count,
+        enrolledCount: item.enrolled,
+        percent,
+        color: courseColorPalette[idx % courseColorPalette.length],
+      };
+    });
+
+    // Ensure sum of percent is exactly 100 for clean pie chart rendering
+    if (enrollmentData.length > 0) {
+      const sum = enrollmentData.reduce((acc, cur) => acc + cur.percent, 0);
+      if (sum !== 100 && sum > 0) {
+        enrollmentData[0].percent += (100 - sum);
+      }
+    }
+
+    // 4b. Member & Role Distribution for Second Pie Chart
+    const totalPlatformMembers = calculatedStudents + calculatedMentors + totalAdmins;
+    const memberDistribution = [
+      {
+        role: 'Students',
+        count: calculatedStudents,
+        percent: totalPlatformMembers > 0 ? Math.round((calculatedStudents / totalPlatformMembers) * 100) : 0,
+        color: '#FF5500',
+      },
+      {
+        role: 'Certified Mentors',
+        count: calculatedMentors,
+        percent: totalPlatformMembers > 0 ? Math.round((calculatedMentors / totalPlatformMembers) * 100) : 0,
+        color: '#2563EB',
+      },
+      {
+        role: 'Administrators',
+        count: totalAdmins,
+        percent: totalPlatformMembers > 0 ? Math.round((totalAdmins / totalPlatformMembers) * 100) : 0,
+        color: '#10B981',
+      },
+    ];
+
+    if (totalPlatformMembers > 0) {
+      const activeRoles = memberDistribution.filter((r) => r.count > 0);
+      const sumRoles = activeRoles.reduce((s, r) => s + r.percent, 0);
+      if (sumRoles !== 100 && activeRoles.length > 0) {
+        activeRoles[0].percent += (100 - sumRoles);
+      }
+    }
 
     // 5. Real Learners from Registered MongoDB Users
     const liveLearners = studentUsers.map((stu: DbUserDoc, idx: number) => {
       const coursesEnrolled = Array.isArray(stu.enrolledCourses) && stu.enrolledCourses.length > 0
         ? stu.enrolledCourses.join(', ')
-        : 'Pending Course Assignment';
+        : 'General Learning Track';
+      let joinedDateStr = 'Recent';
+      if (stu.createdAt) {
+        joinedDateStr = new Date(stu.createdAt).toISOString().split('T')[0];
+      } else if (typeof stu._id === 'string' && stu._id.length === 24) {
+        try {
+          joinedDateStr = new Date(parseInt(stu._id.substring(0, 8), 16) * 1000).toISOString().split('T')[0];
+        } catch {}
+      } else if (stu._id && typeof stu._id === 'object' && 'getTimestamp' in (stu._id as Record<string, unknown>)) {
+        joinedDateStr = (stu._id as { getTimestamp: () => Date }).getTimestamp().toISOString().split('T')[0];
+      }
       return {
         id: String(stu._id || 'stu-' + idx),
-        name: stu.name || stu.email || 'Student',
+        name: stu.name || (stu.email ? stu.email.split('@')[0] : 'Student'),
+        email: stu.email || '',
+        joinedDate: joinedDateStr,
         course: coursesEnrolled,
         progress: stu.progress ? `${stu.progress}%` : '0%',
         score: stu.score ? `${stu.score} / 100` : '—',
         status: stu.status || 'Active',
-        avatarText: (stu.name || 'S').split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase(),
+        avatarText: (stu.name || stu.email || 'S').split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase(),
       };
     });
 
@@ -312,8 +415,10 @@ export async function GET(req: Request) {
         openIssues: totalIssues,
         storageUsedMb: (totalVideos * 48) + 120,
       },
+      monthlyStudentJoins,
       monthlyRevenueTrend,
       courseEnrollmentDistribution: enrollmentData,
+      memberDistribution,
       learners: liveLearners,
       supportTickets,
       pendingMentors: (pendingMentorsList as MentorProfileDoc[])
@@ -322,29 +427,41 @@ export async function GET(req: Request) {
           const name = (m.displayName || m.accountHolderName || '').toLowerCase();
           return email && !email.includes('example.com') && !email.includes('test') && !name.includes('test mentor') && !name.includes('toapprove');
         })
-        .map((m) => ({
-        id: String(m._id || m.id || ''),
-        userId: m.userId || String(m._id || ''),
-        name: m.displayName || m.accountHolderName || 'Mentor Applicant',
-        title: m.professionalTitle || 'Senior Mentor',
-        email: m.contactEmail || '',
-        expertise: m.expertise || 'Software Engineering, Web Architecture',
-        bio: m.bio || 'Experienced educator and mentor helping students master industry-ready skills.',
-        website: m.website || '',
-        idType: m.idType || 'Passport / National ID',
-        idNumberMasked: m.idNumberMasked || '•••••••••9421',
-        kycStatus: m.kycStatus || 'PENDING',
-        kycReviewNotes: m.kycReviewNotes || 'Submitted for administrator verification.',
-        accountHolderName: m.accountHolderName || m.displayName || 'Authorized Account Holder',
-        bankName: m.bankName || 'Verified Bank Account',
-        accountNumberMasked: m.accountNumberMasked || '•••• •••• 4382',
-        ifscRouting: m.ifscRouting || 'HDFC0001234',
-        bankVerified: m.bankVerified !== false,
-        meetingDurationMinutes: m.meetingDurationMinutes || 30,
-        timeZone: m.timeZone || 'Eastern Time (EST)',
-        defaultLanguage: m.defaultLanguage || 'English',
-        createdAt: m.createdAt || Date.now()
-      })),
+        .map((m) => {
+          const completion = calculateMentorProfileCompletion(m as unknown as Record<string, unknown>);
+          const rawId = (m as Record<string, unknown>).mentorIdNumber;
+          const mentorIdNumber = typeof rawId === 'string' && /^GNX-MN-\d{3,}$/.test(rawId) ? rawId : 'GNX-MN-001';
+          const profileCompletion = typeof (m as Record<string, unknown>).profileCompletion === 'number'
+            ? Number((m as Record<string, unknown>).profileCompletion)
+            : completion.percentage;
+
+          return {
+            id: String(m._id || m.id || ''),
+            userId: m.userId || String(m._id || ''),
+            name: m.displayName || m.accountHolderName || 'Mentor Applicant',
+            title: m.professionalTitle || 'Senior Mentor',
+            email: m.contactEmail || '',
+            mentorIdNumber,
+            profileCompletion,
+            missingSections: completion.missingSections,
+            expertise: m.expertise || 'Software Engineering, Web Architecture',
+            bio: m.bio || 'Experienced educator and mentor helping students master industry-ready skills.',
+            website: m.website || '',
+            idType: m.idType || 'Passport / National ID',
+            idNumberMasked: m.idNumberMasked || '•••••••••9421',
+            kycStatus: m.kycStatus || (profileCompletion >= 100 ? 'APPROVED' : 'PENDING'),
+            kycReviewNotes: m.kycReviewNotes || 'Submitted for administrator verification.',
+            accountHolderName: m.accountHolderName || m.displayName || 'Authorized Account Holder',
+            bankName: m.bankName || 'Verified Bank Account',
+            accountNumberMasked: m.accountNumberMasked || '•••• •••• 4382',
+            ifscRouting: m.ifscRouting || 'HDFC0001234',
+            bankVerified: m.bankVerified !== false,
+            meetingDurationMinutes: m.meetingDurationMinutes || 30,
+            timeZone: m.timeZone || 'Eastern Time (EST)',
+            defaultLanguage: m.defaultLanguage || 'English',
+            createdAt: m.createdAt || Date.now(),
+          };
+        }),
       recentCourses: (recentCoursesList as CourseDoc[]).map((c) => ({
         id: String(c._id || c.id || ''),
         name: c.name || 'Untitled Course',

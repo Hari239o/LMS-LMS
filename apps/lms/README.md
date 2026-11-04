@@ -3,11 +3,12 @@
 The comprehensive Learning Management System in the Geonixa Monorepo, encompassing Student, Mentor, and Administrator portals along with the Profile ID Credential Studio.
 
 ## 1. Scope & Features
+
 - **Student Academy Portal (`/student`):**
   - Course Explorer & Learning Player (`/student/courses`, `/student/courses/[id]/learn`, `/student/courses/[id]/play`)
   - Submissions & Project Tracking (`/student/assignments`, `/student/projects`)
   - Examination Center (`/student/exams`)
-  - Attendance, Certificates & Reports (`/student/attendance`, `/student/certificates`, `/student/monthly-reports`)
+  - Attendance & Certificates (`/student/attendance`, `/student/certificates`)
   - Live Classroom Sessions (`/student/live-classes`)
   - Messaging & Support Desk (`/student/messages`, `/student/help`)
 - **Mentor Instruction Portal (`/mentor`):**
@@ -16,7 +17,7 @@ The comprehensive Learning Management System in the Geonixa Monorepo, encompassi
   - Assignment Grading & Evaluations (`/mentor/assignments`)
   - Student Issue Resolution (`/mentor/student-issues`, `/mentor/students`)
   - Financial Ledger & Payouts (`/mentor/earnings`)
-  - Cohort Progress Reports (`/mentor/monthly-reports`, `/mentor/analytics`)
+  - Cohort Analytics (`/mentor/analytics`)
 - **Administrator Command Center (`/admin`):**
   - User Directory & Role Management (`/admin/users`)
   - Curriculum & Course Assignments (`/admin/courses`, `/admin/course-assignments`)
@@ -50,6 +51,7 @@ Navigate to [http://localhost:3002](http://localhost:3002).
 
 ## 3. Environment Configuration (`.env.local`)
 
+```env
 # Next.js Serverless API Route Handlers (internal /api route handlers)
 NEXT_PUBLIC_API_URL=/api
 
@@ -60,6 +62,7 @@ NEXT_PUBLIC_LOOM_URL=http://localhost:3001
 ## 4. Vercel Deployment Configuration
 
 When deploying this project independently to **Vercel**:
+
 1. **Framework Preset:** `Next.js`
 2. **Root Directory:** `apps/lms-app`
 3. **Build Command:** `next build`

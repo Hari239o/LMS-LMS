@@ -38,7 +38,7 @@ export default function StudentCertificates() {
     <div className="min-h-screen bg-[#F9FAFB] font-outfit flex">
       <Sidebar role="student" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col h-screen overflow-y-auto w-full">
+      <main className="flex-1 lg:ml-[260px] flex flex-col h-screen overflow-y-auto w-full min-w-0">
         {/* Top Header */}
         <header className="px-4 lg:px-8 py-4 lg:py-6 flex justify-between items-center bg-[#F9FAFB] sticky top-0 z-10 border-b lg:border-none border-gray-200">
           <div className="flex items-center gap-3">
@@ -52,9 +52,6 @@ export default function StudentCertificates() {
               <h1 className="text-xl lg:text-3xl font-extrabold text-gray-900 tracking-tight">
                 Certificates
               </h1>
-              <p className="text-xs lg:text-sm text-gray-500 mt-1">
-                5 earned certificates. Celebrate your milestones and share your skills.
-              </p>
             </div>
           </div>
           <div className="flex gap-4 items-center">

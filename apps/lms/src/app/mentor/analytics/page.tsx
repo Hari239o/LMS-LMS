@@ -1,414 +1,705 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Sidebar from "@/components/dashboard/Sidebar";
 import { getMentorAnalytics } from "@/lib/api";
 import {
-  Bell,
   Menu,
   ChevronDown,
   Search,
-  SlidersHorizontal,
   Download,
-  CheckCircle,
+  Star,
+  GraduationCap,
+  FolderDown,
+  FileText,
+  Sparkles,
+  MessageSquareQuote,
+  Lightbulb,
+  CheckCircle2,
+  RefreshCw,
 } from "lucide-react";
+import Link from "next/link";
 
-interface CourseInsightItem {
+interface StudentReviewItem {
   id: string;
-  courseName: string;
-  enrolled: string;
-  completion: string;
-  rating: string;
-  weeklyActive: string;
+  studentName: string;
+  studentEmail: string;
+  courseTitle: string;
+  courseId: string;
+  folderId?: string | null;
+  rating: number;
+  teachingRating: number;
+  resourcesRating: number;
+  notesRating: number;
+  review: string;
+  createdAt: number | string;
 }
 
-const COURSE_INSIGHTS: CourseInsightItem[] = [
-  {
-    id: "1",
-    courseName: "Ultimate TypeScript 5 Bootcamp",
-    enrolled: "1,142",
-    completion: "79%",
-    rating: "4.9",
-    weeklyActive: "812",
-  },
-  {
-    id: "2",
-    courseName: "Responsive UI Architectures with CSS",
-    enrolled: "984",
-    completion: "74%",
-    rating: "4.8",
-    weeklyActive: "643",
-  },
-  {
-    id: "3",
-    courseName: "Rust Programming for Web Devs",
-    enrolled: "721",
-    completion: "73%",
-    rating: "4.9",
-    weeklyActive: "451",
-  },
-];
+interface RatingDistributionItem {
+  stars: number;
+  count: number;
+  percentage: number;
+}
+
+interface CourseBreakdownItem {
+  title: string;
+  reviewsCount: number;
+  avgRating: number;
+}
+
+interface TeachingRecommendation {
+  category: string;
+  score: number;
+  status: "excellent" | "good" | "needs_improvement";
+  title: string;
+  actionTip: string;
+}
+
+interface AnalyticsData {
+  avgOverallRating: number;
+  avgTeachingRating: number;
+  avgResourcesRating: number;
+  avgNotesRating: number;
+  totalReviews: number;
+  ratingDistribution: RatingDistributionItem[];
+  courseBreakdown: CourseBreakdownItem[];
+  recommendations: TeachingRecommendation[];
+  reviews: StudentReviewItem[];
+}
 
 export default function MentorAnalyticsPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<AnalyticsData | null>(null);
+
+  // Filters
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCourseFilter] = useState("All 8 courses");
-  const [selectedPeriod] = useState("Last 30 days");
-  const [comparePeriod] = useState("Compare period");
+  const [selectedCourse, setSelectedCourse] = useState("ALL");
+  const [selectedStarFilter, setSelectedStarFilter] = useState("ALL");
   const [exportNotice, setExportNotice] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadAnalytics = () => {
+    setLoading(true);
     getMentorAnalytics()
-      .then((data) => {
-        if (data) {
-          // analytics data verified from backend
+      .then((res) => {
+        if (res) {
+          setData({
+            avgOverallRating: Number(res.avgOverallRating ?? res.avgSessionRating ?? 0),
+            avgTeachingRating: Number(res.avgTeachingRating ?? res.avgOverallRating ?? 0),
+            avgResourcesRating: Number(res.avgResourcesRating ?? res.avgOverallRating ?? 0),
+            avgNotesRating: Number(res.avgNotesRating ?? res.avgOverallRating ?? 0),
+            totalReviews: Number(res.totalReviews ?? res.reviewsCount ?? 0),
+            ratingDistribution: Array.isArray(res.ratingDistribution) ? res.ratingDistribution : [],
+            courseBreakdown: Array.isArray(res.courseBreakdown) ? res.courseBreakdown : [],
+            recommendations: Array.isArray(res.recommendations) ? res.recommendations : [],
+            reviews: Array.isArray(res.reviews) ? res.reviews : [],
+          });
         }
       })
-      .catch((err) => console.warn("Analytics fetch error:", err));
+      .catch((err) => {
+        console.warn("Analytics fetch error:", err);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    let mounted = true;
+    queueMicrotask(() => {
+      if (mounted) {
+        loadAnalytics();
+      }
+    });
+    return () => {
+      mounted = false;
+    };
   }, []);
 
+  const allReviews = useMemo(() => data?.reviews || [], [data?.reviews]);
+
+  // Filtered reviews
+  const filteredReviews = useMemo(() => {
+    return allReviews.filter((rev) => {
+      // Course filter
+      if (selectedCourse !== "ALL" && rev.courseTitle !== selectedCourse) {
+        return false;
+      }
+      // Star filter
+      if (selectedStarFilter !== "ALL") {
+        const starNum = parseInt(selectedStarFilter, 10);
+        if (Math.round(rev.rating) !== starNum) return false;
+      }
+      // Search query
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchName = rev.studentName.toLowerCase().includes(q);
+        const matchComment = rev.review.toLowerCase().includes(q);
+        const matchCourse = rev.courseTitle.toLowerCase().includes(q);
+        if (!matchName && !matchComment && !matchCourse) return false;
+      }
+      return true;
+    });
+  }, [allReviews, selectedCourse, selectedStarFilter, searchQuery]);
+
   const handleExport = () => {
-    setExportNotice("Exporting learning analytics CSV summary...");
-    setTimeout(() => setExportNotice(null), 2500);
+    if (!data?.reviews || data.reviews.length === 0) {
+      setExportNotice("No reviews to export yet.");
+      setTimeout(() => setExportNotice(null), 2500);
+      return;
+    }
+
+    const headers = [
+      "Student Name",
+      "Course",
+      "Overall Rating",
+      "Teaching Quality",
+      "Resources Provided",
+      "Notes & Code",
+      "Review Comment",
+      "Date",
+    ];
+
+    const rows = data.reviews.map((r) => [
+      `"${r.studentName.replace(/"/g, '""')}"`,
+      `"${r.courseTitle.replace(/"/g, '""')}"`,
+      r.rating,
+      r.teachingRating,
+      r.resourcesRating,
+      r.notesRating,
+      `"${r.review.replace(/"/g, '""')}"`,
+      `"${new Date(r.createdAt).toLocaleDateString()}"`,
+    ]);
+
+    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `teaching_reviews_report_${new Date().toISOString().split("T")[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    setExportNotice("Exported student reviews report successfully!");
+    setTimeout(() => setExportNotice(null), 3000);
   };
+
+  const overallRating = data?.avgOverallRating || 0;
+  const teachingRating = data?.avgTeachingRating || 0;
+  const resourcesRating = data?.avgResourcesRating || 0;
+  const notesRating = data?.avgNotesRating || 0;
+  const totalReviews = data?.totalReviews || 0;
+
+  const coursesList = useMemo(() => {
+    const titles = Array.from(new Set(allReviews.map((r) => r.courseTitle).filter(Boolean)));
+    return titles;
+  }, [allReviews]);
 
   return (
     <div className="min-h-screen bg-[#f8fafc] font-outfit flex">
       <Sidebar role="mentor" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col min-h-screen overflow-y-auto w-full">
+      <main className="flex-1 lg:ml-[260px] flex flex-col min-h-screen overflow-y-auto w-full min-w-0">
         {/* Header */}
-        <header className="px-5 sm:px-8 lg:px-10 py-6 sm:py-8 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white/80 backdrop-blur-md sticky top-0 z-20 border-b border-[#e9e9e9]">
-          <div className="flex items-center gap-3">
-            <button
-              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-              onClick={() => setIsSidebarOpen(true)}
-              aria-label="Toggle navigation menu"
-            >
-              <Menu size={24} />
-            </button>
-            <div>
-              <h1 className="text-2xl sm:text-3xl lg:text-[32px] font-bold text-[#0f172a] tracking-tight leading-tight">
-                Learning Analytics
-              </h1>
-              <p className="text-xs sm:text-sm text-[#475569] mt-1">
-                Explore course engagement and find opportunities to improve learner outcomes.
-              </p>
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-[#E2E8F0] px-4 sm:px-8 lg:px-10 h-16 sm:h-20 shrink-0 flex items-center transition-all">
+          <div className="flex items-center justify-between gap-3 w-full min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+              <button
+                className="lg:hidden p-2 -ml-1 text-gray-600 hover:bg-gray-100 rounded-xl transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer shrink-0"
+                onClick={() => setIsSidebarOpen(true)}
+                aria-label="Toggle navigation menu"
+              >
+                <Menu size={22} />
+              </button>
+              <div className="min-w-0 flex-1">
+                <h1 className="text-lg sm:text-2xl font-extrabold text-[#0F172A] tracking-tight truncate">
+                  Teaching Quality & Reviews Analytics
+                </h1>
+              </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-3 self-end md:self-auto">
-            <button
-              onClick={handleExport}
-              className="bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-[8px] transition-colors shadow-sm flex items-center gap-1.5"
-            >
-              <Download size={14} />
-              <span>Export report</span>
-            </button>
-            <button
-              className="size-10 bg-white border border-[#e9e9e9] rounded-[8px] flex items-center justify-center text-[#575757] hover:text-[#1b1b1b] hover:bg-gray-50 transition-colors shadow-sm shrink-0"
-              aria-label="Notifications"
-            >
-              <Bell size={18} />
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={handleExport}
+                className="bg-[#FF5500] hover:bg-[#e04818] text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-[8px] transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download size={14} />
+                <span>Export Report</span>
+              </button>
+              <button
+                onClick={loadAnalytics}
+                className="size-10 bg-white border border-[#E2E8F0] rounded-[8px] flex items-center justify-center text-[#575757] hover:text-[#1b1b1b] hover:bg-gray-50 transition-colors shadow-xs shrink-0 cursor-pointer"
+                aria-label="Refresh Data"
+                title="Refresh Analytics"
+              >
+                <RefreshCw size={16} className={loading ? "animate-spin text-[#FF5500]" : ""} />
+              </button>
+            </div>
           </div>
         </header>
 
         <div className="p-4 sm:p-6 lg:p-10 flex flex-col gap-6 max-w-[1400px]">
           {exportNotice && (
-            <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold p-3 rounded-[8px] flex items-center gap-2">
-              <CheckCircle size={16} />
+            <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold p-3.5 rounded-xl flex items-center gap-2 shadow-xs animate-fadeIn">
+              <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
               <span>{exportNotice}</span>
             </div>
           )}
 
-          {/* Search & Filter Toolbar */}
-          <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
-            <div className="flex-1 bg-white border border-[#e9e9e9] rounded-[8px] px-3.5 py-2.5 flex items-center gap-2 shadow-sm">
-              <Search size={16} className="text-[#888] shrink-0" />
-              <input
-                type="text"
-                placeholder="Search insights or course..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full text-xs sm:text-sm text-[#1b1b1b] placeholder:text-[#888] outline-none"
-              />
-            </div>
-
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
-              <div className="bg-white border border-[#e9e9e9] rounded-[8px] px-3 py-2.5 flex items-center gap-2 text-xs font-semibold text-[#1b1b1b] shadow-sm shrink-0 cursor-pointer">
-                <span>{selectedCourseFilter}</span>
-                <ChevronDown size={14} className="text-[#888]" />
-              </div>
-
-              <div className="bg-white border border-[#e9e9e9] rounded-[8px] px-3 py-2.5 flex items-center gap-2 text-xs font-semibold text-[#1b1b1b] shadow-sm shrink-0 cursor-pointer">
-                <span>{selectedPeriod}</span>
-                <ChevronDown size={14} className="text-[#888]" />
-              </div>
-
-              <div className="bg-white border border-[#e9e9e9] rounded-[8px] px-3 py-2.5 flex items-center gap-2 text-xs font-semibold text-[#1b1b1b] shadow-sm shrink-0 cursor-pointer">
-                <span>{comparePeriod}</span>
-                <ChevronDown size={14} className="text-[#888]" />
-              </div>
-
-              <button
-                className="size-10 bg-white border border-[#e9e9e9] rounded-[8px] flex items-center justify-center text-[#575757] hover:text-[#1b1b1b] shadow-sm shrink-0"
-                aria-label="Filter"
-              >
-                <SlidersHorizontal size={16} />
-              </button>
-            </div>
-          </div>
-
-          {/* Top 4 KPI Cards */}
+          {/* Top 4 KPI Metrics - 100% Grounded in Student Review Ratings */}
           <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 flex flex-col justify-between shadow-sm">
-              <p className="text-xs text-[#575757]">Total Students</p>
-              <p className="text-3xl font-extrabold text-[#1b1b1b] my-1 leading-tight">2,847</p>
-              <p className="text-[11px] text-[#0f766e] font-semibold">Across your course library</p>
-            </div>
-
-            <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 flex flex-col justify-between shadow-sm">
-              <p className="text-xs text-[#575757]">Course library</p>
-              <p className="text-3xl font-extrabold text-[#1b1b1b] my-1 leading-tight">8 Courses</p>
-              <p className="text-[11px] text-[#0f766e] font-semibold">1 pending review</p>
-            </div>
-
-            <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 flex flex-col justify-between shadow-sm">
-              <p className="text-xs text-[#575757]">Average Rating</p>
-              <p className="text-3xl font-extrabold text-[#1b1b1b] my-1 leading-tight">4.9</p>
-              <p className="text-[11px] text-[#0f766e] font-semibold">From 1.2k reviews</p>
-            </div>
-
-            <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 flex flex-col justify-between shadow-sm">
-              <p className="text-xs text-[#575757]">Completion rate</p>
-              <p className="text-3xl font-extrabold text-[#1b1b1b] my-1 leading-tight">76%</p>
-              <p className="text-[11px] text-[#0f766e] font-semibold">Sample course analytics</p>
-            </div>
-          </section>
-
-          {/* Middle Row: Engagement Chart & Funnel */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-            {/* Left 8 Cols: Learner engagement chart */}
-            <div className="lg:col-span-8 bg-white border border-[#e9e9e9] rounded-[12px] p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+            {/* Overall Rating Card */}
+            <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 flex flex-col justify-between shadow-xs hover:border-slate-300 transition-all">
               <div>
-                <h3 className="font-bold text-base text-[#0f172a]">Learner engagement</h3>
-                <p className="text-xs text-[#888] mt-0.5">Sample analytics · Weekly active learners</p>
-
-                <div className="flex items-center gap-5 mt-3 text-xs">
-                  <div className="flex items-center gap-1.5">
-                    <span className="size-2 rounded-full bg-[#ff4d00]"></span>
-                    <span className="font-semibold text-[#1b1b1b]">Current period</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-3 border-b-2 border-dashed border-[#888]"></span>
-                    <span className="text-[#888]">Previous period</span>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    Overall Teaching Rating
+                  </span>
+                  <div className="p-1.5 rounded-lg bg-amber-50 text-amber-500">
+                    <Sparkles size={16} />
                   </div>
                 </div>
-              </div>
-
-              {/* Chart SVG */}
-              <div className="py-6 relative">
-                <div className="h-56 w-full flex flex-col justify-between absolute inset-y-6 left-0 right-0 pointer-events-none">
-                  <div className="flex items-center justify-between text-[10px] text-[#aaa]">
-                    <span>3,000</span>
-                    <div className="w-full mx-2 border-b border-gray-100"></div>
-                  </div>
-                  <div className="flex items-center justify-between text-[10px] text-[#aaa]">
-                    <span>2,000</span>
-                    <div className="w-full mx-2 border-b border-gray-100"></div>
-                  </div>
-                  <div className="flex items-center justify-between text-[10px] text-[#aaa]">
-                    <span>1,000</span>
-                    <div className="w-full mx-2 border-b border-gray-100"></div>
-                  </div>
-                  <div className="flex items-center justify-between text-[10px] text-[#aaa]">
-                    <span>0</span>
-                    <div className="w-full mx-2 border-b border-gray-100"></div>
-                  </div>
+                <div className="flex items-baseline gap-2 mt-2">
+                  <p className="text-3xl sm:text-4xl font-extrabold text-[#0F172A] leading-tight">
+                    {overallRating > 0 ? overallRating.toFixed(1) : "0.0"}
+                  </p>
+                  <span className="text-xs font-semibold text-slate-400">/ 5.0</span>
                 </div>
-
-                <div className="h-56 pl-8 pr-2 relative flex items-end">
-                  <svg
-                    viewBox="0 0 600 200"
-                    preserveAspectRatio="none"
-                    className="w-full h-full overflow-visible"
-                  >
-                    {/* Previous period dashed line */}
-                    <path
-                      d="M 10,190 C 80,150 150,140 220,165 C 290,190 350,130 420,120 C 490,110 540,140 590,90"
-                      fill="none"
-                      stroke="#94a3b8"
-                      strokeWidth="2"
-                      strokeDasharray="4 4"
+                {/* Gold Stars */}
+                <div className="flex items-center gap-1 mt-1.5">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <Star
+                      key={star}
+                      size={14}
+                      className={
+                        star <= Math.round(overallRating)
+                          ? "fill-amber-400 text-amber-400"
+                          : "text-slate-200 fill-slate-100"
+                      }
                     />
-
-                    {/* Current period solid orange line */}
-                    <path
-                      d="M 10,195 C 60,170 120,130 180,135 C 240,140 300,90 360,85 C 420,80 480,95 540,75 C 570,60 585,40 590,30"
-                      fill="none"
-                      stroke="#ff4d00"
-                      strokeWidth="3.5"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </div>
-
-                {/* X Axis labels */}
-                <div className="flex justify-between pl-8 pr-2 pt-2 text-[11px] text-[#888]">
-                  <span>Week 1</span>
-                  <span>Week 2</span>
-                  <span>Week 3</span>
-                  <span>Week 4</span>
-                  <span>Week 5</span>
-                  <span>Week 6</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Right 4 Cols: Learning funnel */}
-            <div className="lg:col-span-4 bg-white border border-[#e9e9e9] rounded-[12px] p-5 sm:p-6 shadow-sm flex flex-col justify-between">
-              <div>
-                <h3 className="font-bold text-base text-[#0f172a]">Learning funnel</h3>
-                <p className="text-xs text-[#888] mt-0.5">
-                  Sample analytics · Percentage of enrolled learners
-                </p>
-              </div>
-
-              <div className="space-y-4 my-auto py-2">
-                <div>
-                  <div className="flex justify-between text-xs font-semibold text-[#1b1b1b] mb-1.5">
-                    <span>Opened course</span>
-                    <span>94%</span>
-                  </div>
-                  <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-                    <div className="bg-[#ff4d00] h-full w-[94%] rounded-full"></div>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between text-xs font-semibold text-[#1b1b1b] mb-1.5">
-                    <span>Completed first module</span>
-                    <span>86%</span>
-                  </div>
-                  <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-                    <div className="bg-[#ff4d00] h-full w-[86%] rounded-full"></div>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between text-xs font-semibold text-[#1b1b1b] mb-1.5">
-                    <span>Submitted an assignment</span>
-                    <span>81%</span>
-                  </div>
-                  <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-                    <div className="bg-[#ff4d00] h-full w-[81%] rounded-full"></div>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between text-xs font-semibold text-[#1b1b1b] mb-1.5">
-                    <span>Completed course</span>
-                    <span>76%</span>
-                  </div>
-                  <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-                    <div className="bg-[#ff4d00] h-full w-[76%] rounded-full"></div>
-                  </div>
-                </div>
-              </div>
-
-              <p className="text-[11px] text-[#888]">
-                Continuous progress tracked across active cohorts
-              </p>
-            </div>
-          </div>
-
-          {/* Course-level insights Table Section */}
-          <section className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 sm:p-6 shadow-sm flex flex-col gap-4">
-            <div>
-              <h3 className="text-lg font-bold text-[#0f172a]">Course-level insights</h3>
-              <p className="text-xs text-[#888] mt-0.5">
-                Known enrollments and ratings retained; completion and activity figures are sample analytics.
-              </p>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-[#e9e9e9] text-[#888] font-semibold uppercase tracking-wider text-[10px]">
-                    <th className="py-2.5 px-3">COURSE</th>
-                    <th className="py-2.5 px-3">ENROLLED / COMPLETION / AVG RATING</th>
-                    <th className="py-2.5 px-3 text-right">WEEKLY ACTIVE</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#f0f0f0]">
-                  {COURSE_INSIGHTS.map((item) => (
-                    <tr key={item.id} className="hover:bg-gray-50 transition-colors">
-                      <td className="py-3.5 px-3 font-bold text-[#1b1b1b]">{item.courseName}</td>
-                      <td className="py-3.5 px-3 text-[#575757]">
-                        Enrolled: {item.enrolled} · Completion: {item.completion} · Avg rating: {item.rating}
-                      </td>
-                      <td className="py-3.5 px-3 text-right font-bold text-[#1b1b1b]">{item.weeklyActive}</td>
-                    </tr>
                   ))}
-                </tbody>
-              </table>
+                </div>
+              </div>
+              <p className="text-[11px] text-slate-500 font-semibold mt-3 pt-3 border-t border-slate-100">
+                {totalReviews > 0
+                  ? `From ${totalReviews} verified student review${totalReviews === 1 ? "" : "s"}`
+                  : "No student reviews yet"}
+              </p>
             </div>
 
-            <div className="pt-2 border-t border-[#e9e9e9] text-[11px] text-[#888] flex items-center justify-between">
-              <span>Showing 3 sample records</span>
-              <div className="flex items-center gap-2 font-medium text-[#1b1b1b]">
-                <span>← Previous</span>
-                <span>Page 1</span>
-                <span>Next →</span>
+            {/* Class Teaching Quality */}
+            <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 flex flex-col justify-between shadow-xs hover:border-slate-300 transition-all">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    Class Teaching
+                  </span>
+                  <div className="p-1.5 rounded-lg bg-orange-50 text-[#FF5500]">
+                    <GraduationCap size={16} />
+                  </div>
+                </div>
+                <div className="flex items-baseline gap-2 mt-2">
+                  <p className="text-3xl sm:text-4xl font-extrabold text-[#0F172A] leading-tight">
+                    {teachingRating > 0 ? teachingRating.toFixed(1) : "0.0"}
+                  </p>
+                  <span className="text-xs font-semibold text-slate-400">/ 5.0</span>
+                </div>
+                <p className="text-xs text-slate-600 font-medium mt-1">
+                  Delivery, pacing & clarity
+                </p>
+              </div>
+              <div className="mt-3 pt-3 border-t border-slate-100">
+                <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                  <div
+                    className="bg-[#FF5500] h-full rounded-full transition-all duration-500"
+                    style={{ width: `${(teachingRating / 5) * 100}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Resources Provided Quality */}
+            <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 flex flex-col justify-between shadow-xs hover:border-slate-300 transition-all">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    Resources Provided
+                  </span>
+                  <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600">
+                    <FolderDown size={16} />
+                  </div>
+                </div>
+                <div className="flex items-baseline gap-2 mt-2">
+                  <p className="text-3xl sm:text-4xl font-extrabold text-[#0F172A] leading-tight">
+                    {resourcesRating > 0 ? resourcesRating.toFixed(1) : "0.0"}
+                  </p>
+                  <span className="text-xs font-semibold text-slate-400">/ 5.0</span>
+                </div>
+                <p className="text-xs text-slate-600 font-medium mt-1">
+                  PDFs, PPTs, videos & links
+                </p>
+              </div>
+              <div className="mt-3 pt-3 border-t border-slate-100">
+                <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                  <div
+                    className="bg-blue-600 h-full rounded-full transition-all duration-500"
+                    style={{ width: `${(resourcesRating / 5) * 100}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Notes & Study Material */}
+            <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 flex flex-col justify-between shadow-xs hover:border-slate-300 transition-all">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    Notes & Materials
+                  </span>
+                  <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600">
+                    <FileText size={16} />
+                  </div>
+                </div>
+                <div className="flex items-baseline gap-2 mt-2">
+                  <p className="text-3xl sm:text-4xl font-extrabold text-[#0F172A] leading-tight">
+                    {notesRating > 0 ? notesRating.toFixed(1) : "0.0"}
+                  </p>
+                  <span className="text-xs font-semibold text-slate-400">/ 5.0</span>
+                </div>
+                <p className="text-xs text-slate-600 font-medium mt-1">
+                  Code notes & cheat-sheets
+                </p>
+              </div>
+              <div className="mt-3 pt-3 border-t border-slate-100">
+                <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                  <div
+                    className="bg-emerald-600 h-full rounded-full transition-all duration-500"
+                    style={{ width: `${(notesRating / 5) * 100}%` }}
+                  />
+                </div>
               </div>
             </div>
           </section>
 
-          {/* Bottom 2 Cards Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Sample Teaching Insight Card */}
-            <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-4">
+          {/* Middle Section: Rating Breakdown & Mentor Teaching Skill Recommendations */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            {/* Left 5 Cols: Rating Distribution & Dimension Bars */}
+            <div className="lg:col-span-5 bg-white border border-[#E2E8F0] rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between">
               <div>
-                <h3 className="font-bold text-base text-[#0f172a]">Sample teaching insight</h3>
-                <p className="text-xs text-[#475569] mt-2 leading-relaxed">
-                  Learners revisit &quot;Generic Constraints&quot; more than any other TypeScript lesson. Add a short worked example and a practice quiz to clarify the concept.
-                </p>
-              </div>
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h3 className="font-extrabold text-base text-[#0F172A]">Rating Distribution</h3>
+                    <p className="text-xs text-slate-500">Student score breakdown across all batches</p>
+                  </div>
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
+                    {totalReviews} Total
+                  </span>
+                </div>
 
-              <div>
-                <button className="bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs font-bold px-4 py-2.5 rounded-[8px] transition-colors shadow-sm">
-                  Open lesson insights
-                </button>
-              </div>
-            </div>
+                <div className="space-y-3">
+                  {[5, 4, 3, 2, 1].map((stars) => {
+                    const distItem = data?.ratingDistribution?.find((d) => d.stars === stars);
+                    const count = distItem?.count || 0;
+                    const pct = distItem?.percentage || 0;
 
-            {/* Feedback Themes Card */}
-            <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-4">
-              <div>
-                <h3 className="font-bold text-base text-[#0f172a]">Feedback themes</h3>
-                <div className="space-y-2 mt-3 text-xs text-[#1b1b1b]">
-                  <p>
-                    <span className="font-semibold">Clear explanations</span> · <span className="font-bold">62%</span>
-                  </p>
-                  <p>
-                    <span className="font-semibold">Practical exercises</span> · <span className="font-bold">24%</span>
-                  </p>
-                  <p>
-                    <span className="font-semibold">More worked examples</span> · <span className="font-bold">14%</span>
-                  </p>
+                    return (
+                      <div key={stars} className="flex items-center gap-3 text-xs">
+                        <div className="flex items-center gap-1 w-12 font-bold text-slate-700 shrink-0">
+                          <span>{stars}</span>
+                          <Star size={12} className="fill-amber-400 text-amber-400" />
+                        </div>
+                        <div className="flex-1 bg-slate-100 h-2 rounded-full overflow-hidden">
+                          <div
+                            className="bg-amber-400 h-full rounded-full transition-all duration-500"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span className="w-16 text-right text-slate-500 font-semibold shrink-0">
+                          {count} ({pct}%)
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
-              <p className="text-[11px] text-[#888]">
-                Sample themes from a modeled review dataset.
-              </p>
+              {/* Dimensional Comparison */}
+              <div className="mt-6 pt-5 border-t border-slate-100">
+                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3">
+                  Core Evaluation Dimensions
+                </h4>
+                <div className="space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-600 flex items-center gap-1.5">
+                      <GraduationCap size={14} className="text-[#FF5500]" /> Teaching Quality
+                    </span>
+                    <span className="font-extrabold text-slate-900">{teachingRating.toFixed(1)} / 5.0</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-600 flex items-center gap-1.5">
+                      <FolderDown size={14} className="text-blue-600" /> Resources Provided
+                    </span>
+                    <span className="font-extrabold text-slate-900">{resourcesRating.toFixed(1)} / 5.0</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-600 flex items-center gap-1.5">
+                      <FileText size={14} className="text-emerald-600" /> Notes & Code Quality
+                    </span>
+                    <span className="font-extrabold text-slate-900">{notesRating.toFixed(1)} / 5.0</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right 7 Cols: Mentor Teaching Skill Improvement Recommendations */}
+            <div className="lg:col-span-7 bg-white border border-[#E2E8F0] rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <div className="p-2 rounded-xl bg-orange-50 text-[#FF5500]">
+                      <Lightbulb size={18} />
+                    </div>
+                    <div>
+                      <h3 className="font-extrabold text-base text-[#0F172A]">
+                        Teaching Skill Updates & Recommendations
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Actionable pedagogical guidance dynamically computed from student feedback
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-3 mt-4">
+                  {data?.recommendations && data.recommendations.length > 0 ? (
+                    data.recommendations.map((rec, idx) => (
+                      <div
+                        key={idx}
+                        className={`p-4 rounded-xl border transition-all ${
+                          rec.status === "excellent"
+                            ? "bg-emerald-50/60 border-emerald-200/80"
+                            : rec.status === "needs_improvement"
+                            ? "bg-amber-50/60 border-amber-200/80"
+                            : "bg-blue-50/60 border-blue-200/80"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wider ${
+                              rec.status === "excellent"
+                                ? "bg-emerald-100 text-emerald-800"
+                                : rec.status === "needs_improvement"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-blue-100 text-blue-800"
+                            }`}
+                          >
+                            {rec.category} • {rec.score > 0 ? `${rec.score.toFixed(1)}/5.0` : "Evaluation"}
+                          </span>
+                          <span className="text-xs font-bold text-slate-700">{rec.title}</span>
+                        </div>
+                        <p className="text-xs text-slate-700 mt-2 leading-relaxed font-medium">
+                          {rec.actionTip}
+                        </p>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="py-10 text-center text-slate-500 text-xs space-y-1">
+                      <p className="font-bold text-slate-700">No Teaching Feedback Yet</p>
+                      <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
+                        As enrolled students submit ratings for your class teaching, resources, and study notes, dynamic teaching skill recommendations will appear here.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Quick Actions for Mentor */}
+              <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-slate-500 font-medium">
+                  Update curriculum files to continuously improve student satisfaction.
+                </p>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/mentor/resources"
+                    className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition-colors shadow-xs flex items-center gap-1.5"
+                  >
+                    <FolderDown size={14} />
+                    <span>Upload Resources</span>
+                  </Link>
+                  <Link
+                    href="/mentor/courses"
+                    className="px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold rounded-xl transition-colors shadow-xs flex items-center gap-1.5"
+                  >
+                    <span>View Assigned Courses</span>
+                  </Link>
+                </div>
+              </div>
             </div>
           </div>
 
-          <p className="text-xs text-[#888] text-center sm:text-left mt-2">
-            Illustrative workspace · New records and analytics are sample data; existing summary totals are retained.
-          </p>
+          {/* Search, Filter Toolbar & Reviews List */}
+          <section className="bg-white border border-[#E2E8F0] rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col gap-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-lg font-extrabold text-[#0F172A]">Student Reviews Feed</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Verified student reviews evaluating teaching delivery, study resources, and notes
+                </p>
+              </div>
+              <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#FFF4ED] text-[#FF5500] self-start md:self-center">
+                {filteredReviews.length} Filtered Review{filteredReviews.length === 1 ? "" : "s"}
+              </span>
+            </div>
+
+            {/* Filter Bar */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
+              <div className="flex-1 bg-white border border-[#CBD5E1] rounded-xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-xs">
+                <Search size={16} className="text-slate-400 shrink-0" />
+                <input
+                  type="text"
+                  placeholder="Search reviews by student name, comment, or course..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full text-xs text-slate-900 placeholder-slate-400 outline-none"
+                />
+              </div>
+
+              {/* Course Dropdown */}
+              {coursesList.length > 0 && (
+                <div className="relative shrink-0">
+                  <select
+                    value={selectedCourse}
+                    onChange={(e) => setSelectedCourse(e.target.value)}
+                    className="px-3 py-2.5 bg-white border border-[#CBD5E1] rounded-xl text-xs font-bold text-slate-700 outline-none appearance-none pr-8 cursor-pointer shadow-xs"
+                  >
+                    <option value="ALL">All Courses ({coursesList.length})</option>
+                    {coursesList.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={14}
+                    className="text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  />
+                </div>
+              )}
+
+              {/* Star Rating Dropdown */}
+              <div className="relative shrink-0">
+                <select
+                  value={selectedStarFilter}
+                  onChange={(e) => setSelectedStarFilter(e.target.value)}
+                  className="px-3 py-2.5 bg-white border border-[#CBD5E1] rounded-xl text-xs font-bold text-slate-700 outline-none appearance-none pr-8 cursor-pointer shadow-xs"
+                >
+                  <option value="ALL">All Star Ratings</option>
+                  <option value="5">★ 5 Stars Only</option>
+                  <option value="4">★ 4 Stars Only</option>
+                  <option value="3">★ 3 Stars Only</option>
+                  <option value="2">★ 2 Stars Only</option>
+                  <option value="1">★ 1 Star Only</option>
+                </select>
+                <ChevronDown
+                  size={14}
+                  className="text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                />
+              </div>
+            </div>
+
+            {/* Reviews List */}
+            {loading ? (
+              <div className="py-20 text-center space-y-3">
+                <RefreshCw size={24} className="animate-spin text-[#FF5500] mx-auto" />
+                <p className="text-xs font-bold text-slate-500">Loading student reviews from MongoDB Atlas...</p>
+              </div>
+            ) : filteredReviews.length === 0 ? (
+              <div className="py-16 text-center space-y-3 bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
+                <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                  <MessageSquareQuote size={24} />
+                </div>
+                <h4 className="text-sm font-bold text-slate-800">No Student Reviews Found</h4>
+                <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  {searchQuery || selectedCourse !== "ALL" || selectedStarFilter !== "ALL"
+                    ? "No student reviews match your active search and filter settings. Try resetting filters."
+                    : "When enrolled students rate your live teaching, uploaded resources, and study notes, their feedback and ratings will appear dynamically here."}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3.5 pt-2">
+                {filteredReviews.map((rev) => (
+                  <div
+                    key={rev.id}
+                    className="p-5 bg-white border border-[#E2E8F0] hover:border-slate-300 rounded-xl shadow-xs transition-all space-y-3"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-linear-to-tr from-orange-500 to-amber-500 text-white font-extrabold flex items-center justify-center text-xs shrink-0 shadow-xs">
+                          {rev.studentName
+                            .split(" ")
+                            .map((n) => n[0])
+                            .slice(0, 2)
+                            .join("")
+                            .toUpperCase()}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <p className="font-extrabold text-sm text-[#0F172A]">{rev.studentName}</p>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                              {rev.courseTitle}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-400 mt-0.5">
+                            Submitted on {new Date(rev.createdAt).toLocaleDateString(undefined, {
+                              year: "numeric",
+                              month: "short",
+                              day: "numeric",
+                            })}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Overall Rating Badge */}
+                      <div className="flex items-center gap-1.5 self-start sm:self-auto px-3 py-1 bg-amber-50 border border-amber-200 rounded-lg">
+                        <Star size={14} className="fill-amber-400 text-amber-400" />
+                        <span className="text-xs font-black text-slate-900">
+                          {rev.rating.toFixed(1)}
+                        </span>
+                        <span className="text-[10px] text-slate-400 font-bold">/ 5.0</span>
+                      </div>
+                    </div>
+
+                    {/* 3 Dimensional Rating Chips */}
+                    <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-orange-50 text-orange-800 font-bold border border-orange-200/60">
+                        <GraduationCap size={13} className="text-[#FF5500]" />
+                        <span>Teaching: {rev.teachingRating.toFixed(1)} ★</span>
+                      </span>
+
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50 text-blue-800 font-bold border border-blue-200/60">
+                        <FolderDown size={13} className="text-blue-600" />
+                        <span>Resources: {rev.resourcesRating.toFixed(1)} ★</span>
+                      </span>
+
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 font-bold border border-emerald-200/60">
+                        <FileText size={13} className="text-emerald-600" />
+                        <span>Notes: {rev.notesRating.toFixed(1)} ★</span>
+                      </span>
+                    </div>
+
+                    {/* Review Text */}
+                    {rev.review && rev.review.trim() && rev.review !== "No written comment left." ? (
+                      <div className="p-3.5 bg-slate-50/80 rounded-xl border border-slate-200/60 text-xs text-slate-800 leading-relaxed font-medium italic">
+                        &quot;{rev.review}&quot;
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-400 italic">No additional written feedback provided.</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       </main>
     </div>

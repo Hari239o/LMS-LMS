@@ -1,254 +1,475 @@
 "use client";
-import React, { useState } from "react";
+
+import React, { useState, useEffect } from "react";
 import Sidebar from "@/components/dashboard/Sidebar";
-import { Search, ChevronDown, Filter, Settings2, Menu } from "lucide-react";
+import {
+  Award,
+  Calendar as CalendarIcon,
+  Clock,
+  Lock,
+  ExternalLink,
+  CheckCircle2,
+  RefreshCw,
+  Search,
+  BookOpen,
+  Menu,
+  FileCheck,
+} from "lucide-react";
+
+interface StudentExamItem {
+  batchId: string;
+  courseId: string;
+  courseTitle: string;
+  folderId?: string;
+  batchName: string;
+  batchMonth?: string;
+  mentorName?: string;
+  examTitle: string;
+  examLink?: string;
+  instructions?: string;
+  dueDate?: string;
+  scheduledDate?: string;
+  scheduledTime?: string;
+  durationMinutes?: number;
+  sentAt?: number;
+  isCompletedByStudent: boolean;
+  studentCompletedAt?: number;
+  examStatus: string;
+}
+
+export function parseExamTiming(
+  scheduledDate?: string,
+  scheduledTime?: string,
+  durationMinutes: number = 90
+): {
+  startTime: Date | null;
+  endTime: Date | null;
+  isUpcoming: boolean;
+  isActive: boolean;
+  isEnded: boolean;
+  formattedRange: string;
+} {
+  if (!scheduledDate) {
+    return { startTime: null, endTime: null, isUpcoming: false, isActive: true, isEnded: false, formattedRange: "" };
+  }
+
+  const now = new Date();
+  let baseDate = new Date(scheduledDate);
+  if (isNaN(baseDate.getTime())) {
+    const [y, m, d] = (scheduledDate || "").split("-").map(Number);
+    if (y && m && d) {
+      baseDate = new Date(y, m - 1, d, 0, 0, 0);
+    } else {
+      baseDate = new Date();
+    }
+  }
+
+  let hours = 10;
+  let minutes = 0;
+  if (scheduledTime) {
+    const raw = scheduledTime.trim().toUpperCase();
+    const isPM = raw.includes("PM");
+    const isAM = raw.includes("AM");
+    const clean = raw.replace(/[^\d:]/g, "");
+    const parts = clean.split(":");
+    let h = parseInt(parts[0], 10);
+    const m = parts.length > 1 ? parseInt(parts[1], 10) : 0;
+    if (isPM && h < 12) h += 12;
+    if (isAM && h === 12) h = 0;
+    hours = isNaN(h) ? 10 : h;
+    minutes = isNaN(m) ? 0 : m;
+  }
+
+  const startTime = new Date(
+    baseDate.getFullYear(),
+    baseDate.getMonth(),
+    baseDate.getDate(),
+    hours,
+    minutes,
+    0
+  );
+  const endTime = new Date(startTime.getTime() + durationMinutes * 60 * 1000);
+
+  const startFormatted = startTime.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+  const endFormatted = endTime.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+
+  const nowMs = now.getTime();
+  const startMs = startTime.getTime();
+  const endMs = endTime.getTime();
+
+  return {
+    startTime,
+    endTime,
+    formattedRange: `${startFormatted} - ${endFormatted} (${durationMinutes} mins)`,
+    isUpcoming: nowMs < startMs,
+    isActive: nowMs >= startMs && nowMs <= endMs,
+    isEnded: nowMs > endMs,
+  };
+}
+
+export function formatReadableDate(dateStr?: string): string {
+  if (!dateStr) return "Scheduled Window";
+  try {
+    const [year, month, day] = dateStr.split("-").map(Number);
+    if (!year || !month || !day) return dateStr;
+    const date = new Date(year, month - 1, day, 12, 0, 0);
+    return date.toLocaleDateString("en-US", {
+      weekday: "short",
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  } catch {
+    return dateStr;
+  }
+}
 
 export default function StudentExams() {
-  const [activeTab, setActiveTab] = useState("All exams");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [exams, setExams] = useState<StudentExamItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [submittingBatchId, setSubmittingBatchId] = useState<string | null>(null);
+  const [submissionSuccess, setSubmissionSuccess] = useState<string | null>(null);
 
-  const exams = [
-    { title: "LLM Evaluation Essentials", dateScore: "Oct 18", status: "Active", action: "Start exam" },
-    { title: "Typography & Hierarchy", dateScore: "Oct 21", status: "Scheduled", action: "Prepare" },
-    { title: "Model Strategy Final", dateScore: "Oct 25", status: "Scheduled", action: "Prepare" },
-    { title: "Neural Networks Quiz", dateScore: "92 / 100", status: "Passed", action: "Results" },
-    { title: "Design Foundations", dateScore: "84 / 100", status: "Passed", action: "Results" },
-    { title: "Data Preparation", dateScore: "82 / 100", status: "Passed", action: "Results" },
-  ];
+  const [studentEmail] = useState<string>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const stored = localStorage.getItem("user");
+        if (stored) {
+          const u = JSON.parse(stored);
+          if (u.email) return u.email;
+        }
+      } catch {}
+    }
+    return "";
+  });
+
+  const fetchExams = async () => {
+    setLoading(true);
+    try {
+      const url = studentEmail
+        ? `/api/student/exams/batch-exams?email=${encodeURIComponent(studentEmail)}`
+        : `/api/student/exams/batch-exams`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          setExams(data);
+        }
+      }
+    } catch (err) {
+      console.error("Error fetching student exams:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchExams();
+  }, [studentEmail]);
+
+  const handleMarkCompleted = async (batchId: string) => {
+    if (submittingBatchId) return;
+    setSubmittingBatchId(batchId);
+    try {
+      const res = await fetch("/api/student/exams/batch-exams", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          batchId,
+          studentEmail,
+          notes: "Assessment completed by student via student portal",
+        }),
+      });
+
+      if (res.ok) {
+        setSubmissionSuccess(batchId);
+        setExams((prev) =>
+          prev.map((e) => (e.batchId === batchId ? { ...e, isCompletedByStudent: true } : e))
+        );
+        setTimeout(() => setSubmissionSuccess(null), 5000);
+      }
+    } catch (err) {
+      console.error("Error submitting exam completion:", err);
+    } finally {
+      setSubmittingBatchId(null);
+    }
+  };
+
+  const filteredExams = exams.filter((e) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      (e.examTitle || "").toLowerCase().includes(q) ||
+      (e.courseTitle || "").toLowerCase().includes(q) ||
+      (e.batchName || "").toLowerCase().includes(q) ||
+      (e.mentorName || "").toLowerCase().includes(q)
+    );
+  });
 
   return (
-    <div className="flex h-screen bg-[#fafafa] font-outfit overflow-hidden">
+    <div className="flex h-screen bg-[#FAFAFA] font-outfit overflow-hidden text-[#0F172A]">
       <Sidebar role="student" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
-      
-      <main className="flex-1 overflow-y-auto min-w-0 lg:ml-[260px]">
-        <div className="max-w-[1200px] mx-auto p-8 lg:p-10 flex flex-col gap-8 h-full">
-          
+
+      <main className="flex-1 overflow-y-auto min-w-0 lg:ml-[260px] flex flex-col">
+        <div className="w-full max-w-[1400px] mx-auto p-4 sm:p-6 lg:p-8 flex flex-col gap-6">
           {/* Header */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 shrink-0">
-            <div className="flex items-start gap-4">
+          <div className="flex items-center justify-between gap-4 shrink-0">
+            <div className="flex items-center gap-3">
               <button
-                className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg mt-1"
+                className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg cursor-pointer"
                 onClick={() => setIsSidebarOpen(true)}
+                aria-label="Toggle navigation menu"
               >
                 <Menu size={24} />
               </button>
               <div>
-                <h1 className="text-[32px] font-bold text-[#0f172a] leading-[1.35] mb-1">Exams</h1>
-                <p className="text-[14px] text-[#475569] leading-[1.45]">
-                  Prepare, take assessments and review your results.
+                <h1 className="text-2xl sm:text-3xl font-black text-[#0F172A] tracking-tight">
+                  Examinations &amp; Assessments
+                </h1>
+                <p className="text-xs text-[#64748B] mt-0.5">
+                  Timed practical evaluations and certification assessments with strict schedule enforcement
                 </p>
               </div>
             </div>
-            <button className="bg-white border border-[#e9e9e9] text-[#575757] hover:text-[#0f172a] p-2.5 rounded-lg transition-colors hidden md:block">
-              <Settings2 size={18} />
+
+            <button
+              onClick={fetchExams}
+              disabled={loading}
+              className="bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-gray-50 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer"
+            >
+              <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+              <span>Refresh Exams</span>
             </button>
           </div>
 
-          {/* Stats Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 shrink-0">
-            <div className="bg-white border border-[#e9e9e9] rounded-xl p-5 shadow-sm">
-              <p className="text-[14px] text-[#475569] leading-[1.7] mb-0">Upcoming</p>
-              <h2 className="text-[30px] font-bold text-[#0f172a] leading-[1.5] mb-0">3 Exams</h2>
-              <p className="text-[12px] text-[#4f46e5] leading-[1.7]">Sample assessment schedule</p>
-            </div>
-            <div className="bg-white border border-[#e9e9e9] rounded-xl p-5 shadow-sm">
-              <p className="text-[14px] text-[#475569] leading-[1.7] mb-0">Completed</p>
-              <h2 className="text-[30px] font-bold text-[#0f172a] leading-[1.5] mb-0">8 Exams</h2>
-              <p className="text-[12px] text-[#4f46e5] leading-[1.7]">Sample assessment history</p>
-            </div>
-            <div className="bg-white border border-[#e9e9e9] rounded-xl p-5 shadow-sm">
-              <p className="text-[14px] text-[#475569] leading-[1.7] mb-0">Average score</p>
-              <h2 className="text-[30px] font-bold text-[#0f172a] leading-[1.5] mb-0">86%</h2>
-              <p className="text-[12px] text-[#4f46e5] leading-[1.7]">Sample assessment results</p>
-            </div>
-          </div>
-
-          {/* Tabs */}
-          <div className="flex items-center gap-7 border-b border-[#e9e9e9] shrink-0">
-            {["All exams", "Upcoming", "Completed"].map((tab) => (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                className={`pb-3 text-[14px] font-semibold border-b-2 transition-colors leading-[1.45] ${
-                  activeTab === tab
-                    ? "border-[#ff4d00] text-[#1f1f1f]"
-                    : "border-transparent text-[#575757] hover:text-[#1f1f1f]"
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
-          </div>
-
-          {/* Filters */}
-          <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3 shrink-0">
+          {/* Search bar */}
+          <div className="bg-white border border-[#E2E8F0] rounded-xl p-3 sm:p-4 shadow-xs flex items-center gap-3">
             <div className="flex-1 relative">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
               <input
                 type="text"
-                placeholder="Search exams..."
-                className="w-full bg-white border border-[#e9e9e9] rounded-lg pl-10 pr-4 py-2.5 text-[14px] leading-[1.45] text-[#575757] outline-none focus:border-[#ff4d00] transition-colors"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search exams, courses, or mentors..."
+                className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg pl-10 pr-4 py-2 text-xs sm:text-sm text-[#0F172A] outline-none focus:border-[#FF5500] font-medium transition-colors"
               />
             </div>
-            <div className="flex items-center gap-3">
-              <button className="bg-white border border-[#e9e9e9] px-3.5 py-2.5 rounded-lg text-[14px] font-normal text-[#575757] leading-[1.45] flex items-center justify-between min-w-[130px] hover:border-[#cfcfcf] transition-colors">
-                All courses
-                <ChevronDown size={16} className="ml-2" />
-              </button>
-              <button className="bg-white border border-[#e9e9e9] px-3.5 py-2.5 rounded-lg text-[14px] font-normal text-[#575757] leading-[1.45] flex items-center justify-between min-w-[130px] hover:border-[#cfcfcf] transition-colors">
-                All statuses
-                <ChevronDown size={16} className="ml-2" />
-              </button>
-              <button className="bg-white border border-[#e9e9e9] p-2.5 rounded-lg text-[#ff4d00] hover:bg-gray-50 transition-colors">
-                <Filter size={18} />
-              </button>
-            </div>
+            <span className="text-xs font-bold text-[#FF5500] bg-[#FFF0EA] px-3 py-1.5 rounded-lg shrink-0">
+              {filteredExams.length} Available
+            </span>
           </div>
 
-          <div className="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-6">
-            
-            {/* Main Content - Table */}
-            <div className="lg:col-span-2 flex flex-col gap-6">
-              <div className="bg-white border border-[#e9e9e9] rounded-xl overflow-hidden flex flex-col shadow-sm">
-                <div className="p-6 border-b border-[#e9e9e9]">
-                  <h2 className="text-[20px] font-bold text-[#0f172a] leading-[1.45] mb-1">Assessment schedule</h2>
-                  <p className="text-[13px] text-[#475569] leading-[1.45]">Sample exams and results</p>
-                </div>
-                
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-[#f8fafc] border-b border-[#e9e9e9] text-[11px] font-semibold text-[#575757] uppercase tracking-wider leading-[1.45]">
-                        <th className="px-6 py-3.5">EXAM</th>
-                        <th className="px-6 py-3.5">DUE / SCORE / STATUS</th>
-                        <th className="px-6 py-3.5">ACTION</th>
-                      </tr>
-                    </thead>
-                    <tbody className="text-[13px]">
-                      {exams.map((exam, i) => (
-                        <tr key={i} className="border-b border-[#e9e9e9] last:border-0 hover:bg-[#fafafa] transition-colors">
-                          <td className="px-6 py-4 font-semibold text-[#1b1b1b]">{exam.title}</td>
-                          <td className="px-6 py-4">
-                            <div className="flex flex-col text-[12px] leading-[1.45]">
-                              <span className="text-[#575757]">Due / score: {exam.dateScore}</span>
-                              <span className="text-[#575757]">Status: {exam.status}</span>
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 font-semibold text-[#1b1b1b]">
-                            {exam.action}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                
-                <div className="p-4 border-t border-[#e9e9e9] text-[12px] text-[#575757] flex items-center justify-between">
-                  <span>Showing 6 sample records</span>
-                  <div className="flex items-center gap-2">
-                    <button className="hover:text-[#0f172a]">← Previous</button>
-                    <span>Page 1</span>
-                    <button className="hover:text-[#0f172a]">Next →</button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Info Banner */}
-              <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-xl p-5">
-                <h3 className="text-[13px] font-semibold text-[#1b1b1b] leading-[1.5] mb-0.5">Your results stay with you</h3>
-                <p className="text-[12px] text-[#575757] leading-[1.5]">Review your answers, see explanations and revisit linked lessons after each graded exam.</p>
-              </div>
+          {/* Submission Notice Banner */}
+          {submissionSuccess && (
+            <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl p-4 flex items-center gap-3 text-xs font-bold shadow-xs">
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+              <span>Your assessment submission has been recorded and submitted for mentor evaluation!</span>
             </div>
+          )}
 
-            {/* Right Column */}
-            <div className="flex flex-col gap-6">
-              
-              {/* Before you start */}
-              <div className="bg-white border border-[#e9e9e9] rounded-xl p-6 flex flex-col shadow-sm">
-                <h2 className="text-[18px] font-bold text-[#0f172a] mb-4">Before you start</h2>
-                
-                <div className="flex items-center gap-1.5 text-[#1f1f1f] text-[12px] font-semibold mb-3 leading-[1.6]">
-                  ● Ready to take
-                </div>
-                
-                <h3 className="text-[18px] font-semibold text-[#1b1b1b] mb-1 leading-snug">LLM Evaluation Essentials</h3>
-                <p className="text-[13px] text-[#575757] mb-5 leading-normal">Machine Learning Foundation Model Strategy</p>
-                
-                <div className="flex flex-col gap-2.5 text-[13px] text-[#575757] mb-5">
-                  <div className="flex justify-between">
-                    <span>Duration</span>
-                    <span className="font-semibold text-[#1b1b1b]">45 minutes</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Questions</span>
-                    <span className="font-semibold text-[#1b1b1b]">30</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Pass mark</span>
-                    <span className="font-semibold text-[#1b1b1b]">70%</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Attempts</span>
-                    <span className="font-semibold text-[#1b1b1b]">1 of 2 available</span>
-                  </div>
-                </div>
-                
-                <ul className="flex flex-col gap-2.5 text-[12px] text-[#575757] mb-5">
-                  <li className="flex items-start gap-2">
-                    <span className="text-[#575757] mt-0.5">✓</span> Use a stable internet connection.
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-[#575757] mt-0.5">✓</span> The timer continues after you begin.
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-[#575757] mt-0.5">✓</span> Submit all answers before time runs out.
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-[#575757] mt-0.5">✓</span> No external AI tools permitted.
-                  </li>
-                </ul>
-                
-                <label className="flex items-center gap-2 text-[13px] text-[#1b1b1b] mb-5 cursor-pointer font-medium">
-                  <input type="checkbox" className="w-4 h-4 rounded border-gray-300 text-[#ff4d00] focus:ring-[#ff4d00]" defaultChecked />
-                  I have read the assessment instructions.
-                </label>
-                
-                <div className="flex flex-col gap-3">
-                  <button className="w-full bg-[#ff4d00] hover:bg-[#e64600] text-white py-3 rounded-lg text-[14px] font-bold transition-colors shadow-sm">
-                    Start exam
-                  </button>
-                  <button className="w-full bg-white border border-[#e9e9e9] text-[#575757] py-3 rounded-lg text-[14px] font-semibold hover:bg-gray-50 transition-colors">
-                    View preparation guide
-                  </button>
-                </div>
-              </div>
-
-              {/* Latest result */}
-              <div className="bg-white border border-[#e9e9e9] rounded-xl p-6 shadow-sm">
-                <h2 className="text-[18px] font-bold text-[#0f172a] mb-4">Latest result</h2>
-                
-                <p className="text-[14px] font-semibold text-[#1b1b1b] mb-3">Neural Networks Quiz · 92%</p>
-                
-                <div className="flex items-center gap-1.5 text-[#1f1f1f] text-[12px] font-semibold mb-3 leading-[1.6]">
-                  ● Passed
-                </div>
-                
-                <p className="text-[13px] text-[#575757] mb-5 leading-relaxed">
-                  Strong work on activation functions. Revisit regularization before your final exam.
-                </p>
-                
-                <button className="w-full bg-white border border-[#e9e9e9] text-[#575757] py-2.5 rounded-lg text-[14px] font-semibold hover:bg-gray-50 transition-colors">
-                  View answers &amp; results
-                </button>
-              </div>
-
+          {/* Exams List */}
+          {loading ? (
+            <div className="py-20 flex flex-col items-center justify-center gap-3 text-slate-400">
+              <RefreshCw size={28} className="animate-spin text-[#FF5500]" />
+              <p className="text-xs font-medium">Loading your scheduled assessments...</p>
             </div>
-          </div>
-          
-          <div className="text-[12px] text-[#8f8f8f] mt-4 pb-8">
-            Illustrative workspace • New records and analytics are sample data; existing summary totals are retained.
-          </div>
-          
+          ) : filteredExams.length === 0 ? (
+            <div className="bg-white border border-[#E2E8F0] rounded-2xl p-10 sm:p-14 text-center flex flex-col items-center justify-center gap-3 shadow-xs">
+              <div className="size-14 rounded-full bg-[#FFF0EA] text-[#FF5500] flex items-center justify-center">
+                <Award size={28} />
+              </div>
+              <h3 className="text-base sm:text-lg font-bold text-[#0F172A]">No Exams Scheduled Currently</h3>
+              <p className="text-xs text-[#64748B] max-w-md">
+                When your mentor or administrator dispatches an exam or certification test for your enrolled courses, it will appear here with its scheduled date and time window.
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {filteredExams.map((exam) => {
+                const timing = parseExamTiming(
+                  exam.scheduledDate,
+                  exam.scheduledTime,
+                  exam.durationMinutes || 90
+                );
+                const isCompleted = exam.isCompletedByStudent;
+
+                return (
+                  <div
+                    key={exam.batchId}
+                    className="bg-white border border-[#E2E8F0] rounded-2xl p-5 sm:p-6 shadow-xs hover:border-[#FFB799] transition-all flex flex-col gap-4"
+                  >
+                    {/* Top Row: Track & Status */}
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 flex-wrap mb-1.5">
+                          <span className="text-[11px] font-bold text-[#FF5500] bg-[#FFF0EA] px-2.5 py-0.5 rounded-full">
+                            {exam.courseTitle}
+                          </span>
+                          {exam.batchName && (
+                            <span className="text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
+                              Batch: {exam.batchName}
+                            </span>
+                          )}
+                        </div>
+                        <h2 className="text-base sm:text-lg font-extrabold text-[#0F172A]">
+                          {exam.examTitle}
+                        </h2>
+                        <p className="text-xs text-[#475569] mt-1.5 flex items-center gap-2 flex-wrap font-medium">
+                          {exam.scheduledDate ? (
+                            <span className="flex items-center gap-1 text-[#0F172A] font-bold">
+                              <CalendarIcon size={13} className="text-[#FF5500]" />
+                              <span>{formatReadableDate(exam.scheduledDate)}</span>
+                            </span>
+                          ) : null}
+                          {exam.scheduledTime ? (
+                            <>
+                              <span>•</span>
+                              <span className="flex items-center gap-1 font-bold text-[#0F172A]">
+                                <Clock size={13} className="text-[#FF5500]" />
+                                <span>{exam.scheduledTime}</span>
+                              </span>
+                            </>
+                          ) : null}
+                          <span>•</span>
+                          <span>{exam.durationMinutes || 90} mins</span>
+                          {exam.mentorName && (
+                            <>
+                              <span>•</span>
+                              <span>Mentor: {exam.mentorName}</span>
+                            </>
+                          )}
+                        </p>
+                      </div>
+
+                      {/* Status Tag */}
+                      {isCompleted ? (
+                        <span className="inline-flex items-center gap-1.5 text-emerald-700 bg-emerald-50 border border-emerald-300 px-3 py-1 rounded-full text-xs font-bold shrink-0">
+                          <CheckCircle2 size={13} className="text-emerald-600" />
+                          <span>Assessment Completed</span>
+                        </span>
+                      ) : timing.isActive ? (
+                        <span className="inline-flex items-center gap-1.5 text-emerald-700 bg-emerald-50 border border-emerald-300 px-3 py-1 rounded-full text-xs font-bold shrink-0 animate-pulse">
+                          <span className="size-2 rounded-full bg-emerald-500 animate-ping" />
+                          <span>Assessment Open Now</span>
+                        </span>
+                      ) : timing.isEnded ? (
+                        <span className="inline-flex items-center gap-1.5 text-slate-600 bg-slate-100 border border-slate-200 px-3 py-1 rounded-full text-xs font-bold shrink-0">
+                          <Clock size={13} className="text-slate-500" />
+                          <span>Assessment Window Closed</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 text-amber-800 bg-amber-50 border border-amber-300 px-3 py-1 rounded-full text-xs font-bold shrink-0">
+                          <Lock size={13} className="text-amber-600" />
+                          <span>Opens {formatReadableDate(exam.scheduledDate)} at {exam.scheduledTime || "10:00 AM"}</span>
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Instructions Box */}
+                    {exam.instructions && (
+                      <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5 text-xs text-[#475569] leading-relaxed">
+                        <span className="font-bold text-[#0F172A] block mb-1">Instructions:</span>
+                        {exam.instructions}
+                      </div>
+                    )}
+
+                    {/* Timing details */}
+                    <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="flex items-center gap-2">
+                        {timing.isActive ? (
+                          <div className="flex items-center gap-2 text-emerald-700 font-bold">
+                            <Clock size={14} />
+                            <span>Exam window active: {timing.formattedRange}</span>
+                          </div>
+                        ) : timing.isEnded ? (
+                          <div className="flex items-center gap-2 text-slate-500 font-medium">
+                            <Clock size={14} />
+                            <span>Exam ended: {timing.formattedRange}</span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2 text-amber-800 font-medium">
+                            <Lock size={14} className="text-amber-600" />
+                            <span>
+                              Exam link will unlock exactly at <strong>{exam.scheduledTime || "10:00 AM"}</strong> on <strong>{formatReadableDate(exam.scheduledDate)}</strong>.
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      {exam.dueDate && (
+                        <span className="text-[11px] font-semibold text-slate-500 bg-white border border-[#E2E8F0] px-2.5 py-1 rounded-md">
+                          Due: {exam.dueDate}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                      {isCompleted ? (
+                        <div className="flex items-center gap-2 text-emerald-700 text-xs font-bold bg-emerald-50 border border-emerald-200 px-4 py-2.5 rounded-xl">
+                          <CheckCircle2 size={16} />
+                          <span>Completed and submitted for grading</span>
+                        </div>
+                      ) : timing.isActive ? (
+                        <>
+                          {exam.examLink && (
+                            <a
+                              href={exam.examLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="bg-[#FF5500] hover:bg-[#E04818] text-white px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-md flex items-center gap-2 cursor-pointer animate-pulse"
+                            >
+                              <Award size={16} />
+                              <span>Start Assessment Now</span>
+                              <ExternalLink size={14} />
+                            </a>
+                          )}
+                          <button
+                            onClick={() => handleMarkCompleted(exam.batchId)}
+                            disabled={submittingBatchId === exam.batchId}
+                            className="bg-white hover:bg-gray-50 border border-[#E2E8F0] text-[#0F172A] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer"
+                          >
+                            <FileCheck size={16} className="text-emerald-600" />
+                            <span>
+                              {submittingBatchId === exam.batchId ? "Recording..." : "Mark as Completed"}
+                            </span>
+                          </button>
+                        </>
+                      ) : timing.isEnded ? (
+                        <button
+                          disabled
+                          className="bg-slate-100 border border-slate-200 text-slate-400 px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 cursor-not-allowed"
+                        >
+                          <Clock size={15} />
+                          <span>Assessment Window Closed</span>
+                        </button>
+                      ) : (
+                        <button
+                          disabled
+                          className="bg-slate-100 border border-slate-200 text-slate-400 px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 cursor-not-allowed"
+                        >
+                          <Lock size={15} />
+                          <span>
+                            Locked: Opens on {formatReadableDate(exam.scheduledDate)} at {exam.scheduledTime || "10:00 AM"}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </main>
     </div>

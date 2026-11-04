@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Input } from "@/components/ui";
-import { Shield, GraduationCap, UserCheck, Loader2 } from "lucide-react";
+import { Loader2, Eye, EyeOff, AlertCircle } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -15,12 +15,6 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleQuickFill = (roleEmail: string, rolePass: string) => {
-    setEmail(roleEmail);
-    setPassword(rolePass);
-    setErrorMsg(null);
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -29,236 +23,145 @@ export default function LoginPage() {
     const emailLower = email.toLowerCase().trim();
     const passTrim = password.trim();
 
+    if (!emailLower) {
+      setErrorMsg("Please enter your email address.");
+      setIsSubmitting(false);
+      return;
+    }
+    if (!passTrim) {
+      setErrorMsg("Please enter your password.");
+      setIsSubmitting(false);
+      return;
+    }
+
     try {
-      // 1. Attempt server-side login route to set cookies & fetch database profile
+      // Authenticate dynamically with live MongoDB database
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: emailLower, password: passTrim }),
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        if (typeof window !== "undefined") {
-          if (data.token) localStorage.setItem("token", data.token);
-          localStorage.setItem(
-            "user",
-            JSON.stringify({
-              id: data.id || "GX-USER-001",
-              name: data.name || "User",
-              email: data.email || emailLower,
-              role: (data.role || "STUDENT").toUpperCase(),
-            })
-          );
-        }
+      const data = await res.json();
 
-        const role = (data.role || "STUDENT").toUpperCase();
-        if (emailLower === "geonixa@rcrd.com") {
-          const loomUrl = process.env.NEXT_PUBLIC_LOOM_URL || "http://localhost:3001";
-          window.location.assign(`${loomUrl}/record`);
-          return;
-        }
+      if (!res.ok) {
+        setErrorMsg(data.error || "Invalid email or password. Please verify your credentials.");
+        setIsSubmitting(false);
+        return;
+      }
 
-        if (role === "ADMIN" || role === "SUPER_ADMIN") {
-          window.location.assign("/admin");
-        } else if (role === "MENTOR") {
-          window.location.assign("/mentor");
+      // Store authentic credentials
+      if (typeof window !== "undefined") {
+        if (data.token) {
+          localStorage.setItem("token", data.token);
+          document.cookie = `token=${encodeURIComponent(data.token)}; path=/; max-age=86400; SameSite=Lax`;
+        }
+        localStorage.setItem(
+          "user",
+          JSON.stringify({
+            id: data.id || data.studentIdNumber || "GX-USER",
+            name: data.name || "User",
+            email: data.email || emailLower,
+            role: (data.role || "STUDENT").toUpperCase(),
+            studentIdNumber: data.studentIdNumber || data.studentId,
+          })
+        );
+      }
+
+      const role = (data.role || "STUDENT").toUpperCase();
+
+      let redirectTarget: string | null = null;
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        const r = params.get("redirect");
+        if (r && r.startsWith("/") && !r.startsWith("//")) {
+          redirectTarget = r;
+        }
+      }
+
+      const isAdminRole = role === "ADMIN" || role === "SUPER_ADMIN" || role === "ROLE_ADMIN";
+      const isMentorRole = role === "MENTOR" || role === "ROLE_MENTOR";
+
+      let destination = "";
+      if (redirectTarget) {
+        if (redirectTarget.startsWith("/admin") && !isAdminRole) {
+          destination = isMentorRole ? "/mentor" : "/student";
+        } else if (redirectTarget.startsWith("/mentor") && !isMentorRole && !isAdminRole) {
+          destination = "/student";
         } else {
-          window.location.assign("/student");
+          destination = redirectTarget;
         }
-        return;
-      }
-
-      // 2. Client-side fallback authentication (if offline or database cold-start)
-      if (emailLower === "geonixa@rcrd.com" && (passTrim === "9908" || passTrim === "2026" || !passTrim)) {
-        if (typeof window !== "undefined") {
-          localStorage.setItem("token", "mock-geonixa-record-token");
-          localStorage.setItem("user", JSON.stringify({
-            id: "GX-RCRD-001",
-            name: "Geonixa Studio",
-            email: "geonixa@rcrd.com",
-            role: "ADMIN"
-          }));
-        }
-        const loomUrl = process.env.NEXT_PUBLIC_LOOM_URL || "http://localhost:3001";
-        window.location.assign(`${loomUrl}/record`);
-        return;
-      }
-
-      if (
-        emailLower.includes("admin") ||
-        emailLower === "admin@loom.com" ||
-        emailLower === "admin@geonixa.com" ||
-        emailLower === "admin@meet.com"
-      ) {
-        if (typeof window !== "undefined") {
-          localStorage.setItem("token", "mock-admin-token");
-          localStorage.setItem("user", JSON.stringify({
-            id: "GX-ADM-001",
-            name: "Marcus Vance",
-            email: emailLower,
-            role: "ADMIN"
-          }));
-        }
-        window.location.assign("/admin");
-        return;
-      }
-
-      if (emailLower.includes("mentor") || emailLower === "mentor@geonixa.com") {
-        if (typeof window !== "undefined") {
-          localStorage.setItem("token", "mock-mentor-token");
-          localStorage.setItem("user", JSON.stringify({
-            id: "GX-MNT-001",
-            name: "Dr. Sarah Chen",
-            email: emailLower,
-            role: "MENTOR"
-          }));
-        }
-        window.location.assign("/mentor");
-        return;
-      }
-
-      if (emailLower.includes("student") || emailLower === "student@geonixa.com") {
-        if (typeof window !== "undefined") {
-          localStorage.setItem("token", "mock-student-token");
-          localStorage.setItem("user", JSON.stringify({
-            id: "GX-STU-001",
-            name: "Alex Morgan",
-            email: emailLower,
-            role: "STUDENT"
-          }));
-        }
-        window.location.assign("/student");
-        return;
-      }
-
-      setErrorMsg("Invalid credentials. Please click one of the quick test buttons below or enter valid credentials.");
-    } catch (err: unknown) {
-      console.warn("API login failed, executing fallback:", err);
-      // Resilience fallback
-      if (emailLower.includes("admin")) {
-        window.location.assign("/admin");
-      } else if (emailLower.includes("mentor")) {
-        window.location.assign("/mentor");
+      } else if (isAdminRole) {
+        destination = "/admin";
+      } else if (isMentorRole) {
+        destination = "/mentor";
       } else {
-        window.location.assign("/student");
+        destination = "/student";
       }
+
+      window.location.href = destination;
+    } catch (err: unknown) {
+      console.error("API login error:", err);
+      setErrorMsg("Network error occurred during sign in. Please verify your connection.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row bg-[#F8FAFC] font-['Outfit',sans-serif]">
-      {/* Left Brand Panel */}
-      <div className="w-full lg:w-[480px] bg-gradient-to-br from-[#FF5A1F] to-[#E04810] p-10 lg:p-12 flex flex-col justify-between text-white flex-shrink-0 min-h-[400px]">
-        <div>
-          {/* Logo */}
-          <div className="flex items-center gap-2 mb-10">
-            <Link href="/" className="inline-block bg-white px-5 py-2.5 rounded-2xl shadow-md hover:bg-white/95 transition-all">
-              <Image 
-                src="/WhatsApp_Image_2026-10-21_at_1.17.39_PM-removebg-preview.png" 
-                alt="GEONIXA" 
-                width={160}
-                height={34}
-                className="h-10 w-auto object-contain" 
-                priority
-              />
-            </Link>
-          </div>
+    <div className="min-h-screen min-h-[100dvh] w-full flex flex-col items-center justify-center p-4 sm:p-6 md:p-10 bg-[#FAFBFC] bg-dot-grid-subtle font-['Outfit',sans-serif] relative overflow-x-hidden">
+      {/* Ambient background glows */}
+      <div 
+        className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-4xl h-80 rounded-full blur-3xl opacity-20"
+        style={{
+          background: "radial-gradient(circle, rgba(255, 90, 31, 0.35) 0%, rgba(255, 140, 80, 0.1) 60%, transparent 80%)"
+        }}
+      />
 
-          <h1 className="text-4xl md:text-[40px] font-extrabold leading-[1.1] mb-4 text-white">
-            Welcome back, Builder.
-          </h1>
-          <p className="text-white/90 text-[15px] leading-relaxed mb-8 pr-4">
-            Your personalized learning dashboard, live mentor workshops, and course roadmap are waiting.
-          </p>
-
-          <div className="relative w-full aspect-[4/3] rounded-2xl overflow-hidden shadow-2xl mb-8 border border-white/20">
-            <Image
-              src="/images/glowing_digital_helix.jpg"
-              alt="Digital Helix"
-              fill
-              className="object-cover"
+      <div className="w-full max-w-[440px] sm:max-w-[460px] relative z-10 my-auto">
+        {/* Brand Logo Header */}
+        <div className="text-center mb-6 sm:mb-8">
+          <Link href="/" className="inline-flex items-center gap-2 transition-transform hover:scale-105 duration-200">
+            <Image 
+              src="/WhatsApp_Image_2026-10-21_at_1.17.39_PM-removebg-preview.png" 
+              alt="GEONIXA" 
+              width={190}
+              height={42}
+              style={{ width: "auto", height: "auto" }}
+              className="h-9 sm:h-11 w-auto object-contain mx-auto" 
               priority
             />
-          </div>
+          </Link>
         </div>
 
-        <div className="text-xs text-white/70">
-          © {new Date().getFullYear()} Geonixa Academy. Role-enforced workspace gateway.
-        </div>
-      </div>
-
-      {/* Right Form Panel */}
-      <div className="flex-1 flex items-center justify-center p-6 lg:p-12">
-        <div className="w-full max-w-[460px]">
-          <div className="mb-8">
-            <h2 className="text-2xl font-extrabold text-[#0F172A] tracking-tight mb-2">Sign in to your account</h2>
-            <p className="text-[#64748B] text-[15px]">Select your role or enter credentials to access your dashboard</p>
-          </div>
-
-          {/* Quick Role Fillers */}
-          <div className="mb-6 bg-white border border-[#E2E8F0] rounded-2xl p-4 shadow-sm">
-            <p className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider mb-2.5">
-              Quick Test Credentials
-            </p>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => handleQuickFill("admin@geonixa.com", "9908")}
-                className="flex flex-col items-center justify-center p-2.5 rounded-xl border border-red-100 bg-red-50/50 hover:bg-red-50 text-left transition-all group"
-              >
-                <div className="flex items-center gap-1.5 text-xs font-bold text-red-700 mb-0.5">
-                  <Shield className="w-3.5 h-3.5" />
-                  <span>Admin</span>
-                </div>
-                <span className="text-[10px] text-red-600/80">admin@geonixa.com</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleQuickFill("mentor@geonixa.com", "9908")}
-                className="flex flex-col items-center justify-center p-2.5 rounded-xl border border-purple-100 bg-purple-50/50 hover:bg-purple-50 text-left transition-all group"
-              >
-                <div className="flex items-center gap-1.5 text-xs font-bold text-purple-700 mb-0.5">
-                  <GraduationCap className="w-3.5 h-3.5" />
-                  <span>Mentor</span>
-                </div>
-                <span className="text-[10px] text-purple-600/80">mentor@geonixa.com</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleQuickFill("student@geonixa.com", "9908")}
-                className="flex flex-col items-center justify-center p-2.5 rounded-xl border border-blue-100 bg-blue-50/50 hover:bg-blue-50 text-left transition-all group"
-              >
-                <div className="flex items-center gap-1.5 text-xs font-bold text-blue-700 mb-0.5">
-                  <UserCheck className="w-3.5 h-3.5" />
-                  <span>Student</span>
-                </div>
-                <span className="text-[10px] text-blue-600/80">student@geonixa.com</span>
-              </button>
-            </div>
-            <p className="text-[10px] text-[#94A3B8] text-center mt-2 font-medium">
-              Password for all test roles: <span className="font-bold text-[#0F172A]">9908</span> or <span className="font-bold text-[#0F172A]">2026</span>
+        {/* Clean, Centered Sign-In Card */}
+        <div className="w-full bg-white border border-slate-200/90 rounded-[24px] sm:rounded-[28px] p-6 sm:p-9 shadow-[0_20px_60px_rgba(15,23,42,0.06)]">
+          <div className="mb-6">
+            <h1 className="text-2xl sm:text-[26px] font-black text-[#0F172A] tracking-tight">
+              Sign In to Your Account
+            </h1>
+            <p className="text-[#64748B] text-xs sm:text-[14px] mt-1.5 leading-relaxed">
+              Enter your credentials to access your academy dashboard
             </p>
           </div>
 
+          {/* Dynamic Error Banner */}
           {errorMsg && (
-            <div className="mb-5 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-600 font-medium">
-              {errorMsg}
+            <div className="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-600 font-semibold flex items-center gap-2.5 animate-in fade-in duration-150">
+              <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
+              <span>{errorMsg}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-4.5">
             <Input 
               label="Email Address" 
-              placeholder="e.g. admin@geonixa.com" 
+              placeholder="e.g. yourname@domain.com" 
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              autoComplete="email"
             />
             
             <div className="relative">
@@ -269,34 +172,31 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
+                autoComplete="current-password"
               />
               <button 
                 type="button" 
-                className="absolute right-3 top-[38px] text-gray-400 hover:text-gray-600"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-2 top-[30px] text-gray-400 hover:text-gray-700 transition-colors cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
                 onClick={() => setShowPassword(!showPassword)}
               >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  {showPassword ? (
-                    <>
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                      <circle cx="12" cy="12" r="3" />
-                    </>
-                  ) : (
-                    <>
-                      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                      <line x1="1" y1="1" x2="23" y2="23" />
-                    </>
-                  )}
-                </svg>
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
 
-            <div className="flex items-center justify-between pt-1 pb-1">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" defaultChecked className="rounded border-gray-300 text-[#FF5A1F] focus:ring-[#FF5A1F]" />
-                <span className="text-[13px] font-medium text-[#64748B]">Remember me</span>
+            <div className="flex items-center justify-between pt-1 pb-1 text-xs sm:text-[13px]">
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input 
+                  type="checkbox" 
+                  defaultChecked 
+                  className="rounded border-gray-300 text-[#FF5A1F] focus:ring-[#FF5A1F] w-4 h-4" 
+                />
+                <span className="font-medium text-[#64748B]">Remember me</span>
               </label>
-              <Link href="/forgot-password" className="text-[13px] font-bold text-[#0F172A] hover:text-[#FF5A1F] transition-colors">
+              <Link 
+                href="/forgot-password" 
+                className="font-bold text-[#0F172A] hover:text-[#FF5A1F] transition-colors"
+              >
                 Forgot password?
               </Link>
             </div>
@@ -305,26 +205,39 @@ export default function LoginPage() {
               type="submit" 
               variant="primary" 
               disabled={isSubmitting}
-              className="w-full h-12 text-base font-bold mt-2 bg-[#FF5A1F] hover:bg-[#E04810] text-white flex items-center justify-center gap-2 rounded-xl"
+              className="w-full h-12 text-sm sm:text-base font-bold bg-[#FF5A1F] hover:bg-[#E04810] text-white flex items-center justify-center gap-2 rounded-xl shadow-xs transition-all cursor-pointer disabled:opacity-60"
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  <span>Verifying & Entering...</span>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Verifying Credentials...</span>
                 </>
               ) : (
                 <span>Sign In to Academy</span>
               )}
             </Button>
 
-            <div className="text-center pt-3">
-              <span className="text-[14px] text-[#64748B]">New here? </span>
-              <Link href="/signup" className="text-[14px] font-bold text-[#0F172A] hover:text-[#FF5A1F] transition-colors">
-                Create an account
-              </Link>
+            <div className="text-center pt-3 border-t border-slate-100 space-y-1.5">
+              <div>
+                <span className="text-[13px] sm:text-[14px] text-[#64748B]">New student? </span>
+                <Link 
+                  href="/signup" 
+                  className="text-[13px] sm:text-[14px] font-bold text-[#FF5A1F] hover:underline transition-colors"
+                >
+                  Create student account
+                </Link>
+              </div>
+              <p className="text-[11px] text-[#94A3B8]">
+                Mentors & Admins sign in directly with administrator-granted credentials.
+              </p>
             </div>
           </form>
         </div>
+
+        {/* Global Footer */}
+        <p className="text-center text-[11px] sm:text-xs text-[#94A3B8] mt-6">
+          © {new Date().getFullYear()} Geonixa Academy · All rights reserved.
+        </p>
       </div>
     </div>
   );

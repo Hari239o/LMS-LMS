@@ -120,47 +120,44 @@ export default function MentorEarningsPage() {
     <div className="min-h-screen bg-[#f8fafc] font-outfit flex">
       <Sidebar role="mentor" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col min-h-screen overflow-y-auto w-full">
+      <main className="flex-1 lg:ml-[260px] flex flex-col min-h-screen overflow-y-auto w-full min-w-0">
         {/* Header */}
-        <header className="px-5 sm:px-8 lg:px-10 py-6 sm:py-8 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white/80 backdrop-blur-md sticky top-0 z-20 border-b border-[#e9e9e9]">
-          <div className="flex items-center gap-3">
-            <button
-              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-              onClick={() => setIsSidebarOpen(true)}
-              aria-label="Toggle navigation menu"
-            >
-              <Menu size={24} />
-            </button>
-            <div>
-              <h1 className="text-2xl sm:text-3xl lg:text-[32px] font-bold text-[#0f172a] tracking-tight leading-tight">
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-[#E2E8F0] px-4 sm:px-8 lg:px-10 h-16 sm:h-20 shrink-0 flex items-center transition-all">
+          <div className="flex items-center justify-between gap-3 w-full min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+              <button
+                className="lg:hidden p-2 -ml-1 text-gray-600 hover:bg-gray-100 rounded-xl transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer shrink-0"
+                onClick={() => setIsSidebarOpen(true)}
+                aria-label="Toggle navigation menu"
+              >
+                <Menu size={22} />
+              </button>
+              <h1 className="text-lg sm:text-2xl font-extrabold text-[#0F172A] tracking-tight truncate">
                 Earnings
               </h1>
-              <p className="text-xs sm:text-sm text-[#475569] mt-1">
-                Track course revenue, transaction history and payout preferences.
-              </p>
             </div>
-          </div>
 
-          <div className="flex items-center gap-3 self-end md:self-auto">
-            <button
-              onClick={handleRequestPayout}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold px-3.5 py-2.5 rounded-[8px] transition-colors shadow-sm flex items-center gap-1.5"
-            >
-              <span>Request payout</span>
-            </button>
-            <button
-              onClick={handleDownloadStatement}
-              className="bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-[8px] transition-colors shadow-sm flex items-center gap-1.5"
-            >
-              <Download size={14} />
-              <span>Download statement</span>
-            </button>
-            <button
-              className="size-10 bg-white border border-[#e9e9e9] rounded-[8px] flex items-center justify-center text-[#575757] hover:text-[#1b1b1b] hover:bg-gray-50 transition-colors shadow-sm shrink-0"
-              aria-label="Notifications"
-            >
-              <Bell size={18} />
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={handleRequestPayout}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-[8px] transition-colors shadow-xs flex items-center gap-1.5"
+              >
+                <span>Request payout</span>
+              </button>
+              <button
+                onClick={handleDownloadStatement}
+                className="bg-[#FF5500] hover:bg-[#e04818] text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-[8px] transition-colors shadow-xs flex items-center gap-1.5"
+              >
+                <Download size={14} />
+                <span>Download statement</span>
+              </button>
+              <button
+                className="size-10 bg-white border border-[#E2E8F0] rounded-[8px] flex items-center justify-center text-[#575757] hover:text-[#1b1b1b] hover:bg-gray-50 transition-colors shadow-xs shrink-0"
+                aria-label="Notifications"
+              >
+                <Bell size={18} />
+              </button>
+            </div>
           </div>
         </header>
 
@@ -416,8 +413,8 @@ export default function MentorEarningsPage() {
               </p>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+            <div className="overflow-x-auto w-full">
+              <table className="w-full text-left text-xs min-w-[500px]">
                 <thead>
                   <tr className="border-b border-[#e9e9e9] text-[#888] font-semibold uppercase tracking-wider text-[10px]">
                     <th className="py-2.5 px-3">TRANSACTION</th>

@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
-import { ObjectId } from 'mongodb';
+import { User } from '@/lib/server/types';
+import { ObjectId, WithId, Document } from 'mongodb';
 
 export async function GET(req: Request) {
   try {
-    const authResult = await authenticateRequest(req, ['ROLE_STUDENT', 'STUDENT', 'ROLE_ADMIN', 'ADMIN']).catch(() => ({
+    const authResult = await authenticateRequest(req, ['ROLE_STUDENT', 'STUDENT', 'ROLE_ADMIN', 'ADMIN', 'ROLE_MENTOR', 'MENTOR']).catch(() => ({
       authenticated: false,
       user: null
     }));
@@ -13,37 +14,67 @@ export async function GET(req: Request) {
     const db = await getDb();
     const user = authResult.authenticated && authResult.user ? authResult.user : null;
 
-    let userEnrolledIds: string[] = [];
+    const userEnrolledIds: string[] = [];
     let studentName = 'Student';
+    let userDoc: WithId<User> | (User & { [key: string]: unknown }) | null = null;
 
     if (user) {
-      studentName = user.name || 'Student';
-      const userDoc = await db.collection('users').findOne({
+      userDoc = await db.collection<User>('users').findOne({
         $or: [
           ...(user._id ? [{ _id: new ObjectId(user._id.toString()) }] : []),
           ...(user.id ? [{ id: user.id }] : []),
           { email: user.email?.toLowerCase() }
         ]
-      });
-      if (userDoc && Array.isArray(userDoc.enrolledCourses)) {
-        userEnrolledIds = userDoc.enrolledCourses;
+      } as any) as WithId<User> | (User & { [key: string]: unknown }) | null;
+
+      if (userDoc) {
+        // Use the exact name filled by the student during profile creation/registration
+        studentName = userDoc.name || (userDoc as Record<string, unknown>).fullName as string || user.name || 'Student';
+        
+        if (Array.isArray(userDoc.enrolledCourses)) {
+          userEnrolledIds.push(...userDoc.enrolledCourses);
+        }
+        if (Array.isArray((userDoc as Record<string, unknown>).assignedCourses)) {
+          userEnrolledIds.push(...((userDoc as Record<string, unknown>).assignedCourses as string[]));
+        }
+        if ((userDoc as Record<string, unknown>).courseId) {
+          userEnrolledIds.push((userDoc as Record<string, unknown>).courseId as string);
+        }
+      } else {
+        studentName = user.name || 'Student';
       }
     }
 
+    const userEmail = (userDoc?.email || user?.email || '').toLowerCase().trim();
+    const userId = (userDoc?.id || userDoc?._id?.toString() || user?.id || user?._id?.toString() || '').trim();
+
     const [
       allCourses,
-      liveClassesList,
-      videosCount,
-      reportDoc
+      liveList,
+      mentorLiveList,
+      progressList,
     ] = await Promise.all([
       db.collection('courses').find({}).toArray().catch(() => []),
-      db.collection('mentor_live_classes').find({}).limit(4).toArray().catch(() => []),
-      db.collection('videos').countDocuments().catch(() => 0),
-      db.collection('mentor_monthly_reports').findOne({}, { sort: { createdAt: -1 } }).catch(() => null)
+      db.collection('live_classes').find({}).sort({ createdAt: -1 }).toArray().catch(() => []),
+      db.collection('mentor_live_classes').find({}).sort({ createdAt: -1 }).toArray().catch(() => []),
+      db.collection('course_progress').find({
+        $or: [
+          ...(userId ? [{ userId }] : []),
+          ...(userEmail ? [{ userEmail }] : [])
+        ],
+        completed: true
+      }).toArray().catch(() => []),
     ]);
 
-    // Build enrolled list based on subfolders that user has access to
-    const normalizedEnrolled = userEnrolledIds.map((s) => s.trim().toLowerCase());
+    const completedClassSet = new Set<string>([
+      ...progressList.map((p) => String(p.classId || '')),
+      ...(Array.isArray(userDoc?.completedClasses) ? userDoc.completedClasses.map(String) : [])
+    ]);
+
+    const userCourseProgressMap = (userDoc?.courseProgress || {}) as Record<string, number>;
+
+    // Build enrolled list based on courses and subfolders that user has access to
+    const normalizedEnrolled = Array.from(new Set(userEnrolledIds.map((s) => String(s).trim().toLowerCase())));
     const enrolledCourses: Array<{
       id: string;
       title: string;
@@ -52,73 +83,209 @@ export async function GET(req: Request) {
       image: string;
     }> = [];
 
-    allCourses.forEach((c: any) => {
-      const cId = c._id?.toString() || c.id;
-      const cTitle = c.title || c.name || 'Masterclass';
-      const cImage = c.thumbnail || '/images/course_machine_learning.png';
+    allCourses.forEach((c: Document) => {
+      const cId = (c._id?.toString() || (c.id as string) || '').toLowerCase();
+      const cTitle = (c.title as string) || (c.name as string) || 'Masterclass';
+      const cTitleLower = cTitle.toLowerCase();
+      const cImage = (c.thumbnail as string) || '/images/course_machine_learning.png';
+
+      // Check if student email/ID is in course enrolledStudents
+      const enrolledStudentList: string[] = (
+        Array.isArray(c.enrolledStudents) ? c.enrolledStudents : []
+      ).map((e: unknown) => String(e).toLowerCase().trim());
+
+      const isEnrolledAtCourseLevel = 
+        (userEmail && enrolledStudentList.includes(userEmail)) ||
+        (userId && enrolledStudentList.includes(userId)) ||
+        normalizedEnrolled.includes(cId) ||
+        normalizedEnrolled.includes(cTitleLower);
 
       if (Array.isArray(c.mentorFolders) && c.mentorFolders.length > 0) {
-        c.mentorFolders.forEach((f: any) => {
-          const fId = f.id;
-          const fName = f.name;
-          const hasAccess = normalizedEnrolled.some((sub) => {
-            return (
-              sub === fId?.toLowerCase() ||
-              sub === fName?.toLowerCase() ||
-              sub === `${cTitle.toLowerCase()} - ${fName?.toLowerCase()}` ||
-              sub === `${cId.toLowerCase()}:${fId?.toLowerCase()}` ||
-              sub === cId.toLowerCase() ||
-              sub === cTitle.toLowerCase()
-            );
-          });
+        c.mentorFolders.forEach((f: Document) => {
+          const fId = ((f.id as string) || '').toLowerCase();
+          const fName = ((f.name as string) || '').toLowerCase();
 
-          if (hasAccess) {
+          const folderStudents: string[] = [
+            ...(Array.isArray(f.enrolledStudents) ? f.enrolledStudents : []),
+            ...(Array.isArray(f.assignedStudentEmails) ? f.assignedStudentEmails : []),
+            ...(Array.isArray(f.assignedStudentIds) ? f.assignedStudentIds : []),
+          ].map((e: unknown) => String(e).toLowerCase().trim());
+
+          const hasFolderAccess =
+            isEnrolledAtCourseLevel ||
+            (userEmail && folderStudents.includes(userEmail)) ||
+            (userId && folderStudents.includes(userId)) ||
+            normalizedEnrolled.some((sub) => {
+              return (
+                sub === fId ||
+                sub === fName ||
+                sub === `${cTitleLower} - ${fName}` ||
+                sub === `${cId}:${fId}` ||
+                sub === cId ||
+                sub === cTitleLower
+              );
+            });
+
+          if (hasFolderAccess) {
+            const folderClasses: any[] = Array.isArray(f.classes) ? f.classes : [];
+            const totalClassesCount = folderClasses.length;
+            const completedCount = folderClasses.filter((cls: any) => {
+              const clsId = String(cls.id || cls._id?.toString() || '');
+              return (
+                completedClassSet.has(clsId) ||
+                completedClassSet.has(`${f.id}:${clsId}`) ||
+                completedClassSet.has(`${cId}:${f.id}:${clsId}`)
+              );
+            }).length;
+
+            const calculatedProgress = totalClassesCount > 0
+              ? Math.min(100, Math.round((completedCount / totalClassesCount) * 100))
+              : 0;
+
+            const savedProgress = userCourseProgressMap[f.id] ?? userCourseProgressMap[cId];
+            const finalProgress = typeof savedProgress === 'number'
+              ? Math.max(calculatedProgress, savedProgress)
+              : calculatedProgress;
+
             enrolledCourses.push({
-              id: `${cId}?folderId=${fId}`,
-              title: `${cTitle}: ${fName}`,
-              lesson: `Mentor: ${f.mentorName || 'Assigned Mentor'} · ${f.classes?.length || 0} classes`,
-              progress: 0,
+              id: `${c._id?.toString() || c.id}?folderId=${f.id}`,
+              title: `${cTitle}: ${f.name}`,
+              lesson: `Mentor: ${f.mentorName || 'Assigned Mentor'} · ${totalClassesCount} classes`,
+              progress: finalProgress,
               image: cImage
             });
           }
         });
-      } else {
-        const hasAccess = normalizedEnrolled.some((sub) => sub === cId.toLowerCase() || sub === cTitle.toLowerCase());
-        if (hasAccess) {
-          enrolledCourses.push({
-            id: cId,
-            title: cTitle,
-            lesson: `${c.category || 'Specialized Track'}`,
-            progress: 0,
-            image: cImage
-          });
-        }
+      } else if (isEnrolledAtCourseLevel) {
+        const courseClasses: any[] = Array.isArray(c.classes) ? c.classes : [];
+        const totalClassesCount = courseClasses.length;
+        const completedCount = courseClasses.filter((cls: any) => {
+          const clsId = String(cls.id || cls._id?.toString() || '');
+          return completedClassSet.has(clsId) || completedClassSet.has(`${cId}:${clsId}`);
+        }).length;
+
+        const calculatedProgress = totalClassesCount > 0
+          ? Math.min(100, Math.round((completedCount / totalClassesCount) * 100))
+          : 0;
+
+        const savedProgress = userCourseProgressMap[cId];
+        const finalProgress = typeof savedProgress === 'number'
+          ? Math.max(calculatedProgress, savedProgress)
+          : calculatedProgress;
+
+        enrolledCourses.push({
+          id: c._id?.toString() || c.id,
+          title: cTitle,
+          lesson: `${(c.category as string) || 'Specialized Track'}`,
+          progress: finalProgress,
+          image: cImage
+        });
       }
     });
 
-    const upcomingSessions = liveClassesList.map((cl: any) => ({
-      id: cl._id?.toString() || cl.id,
-      title: cl.title || cl.courseName || 'Live Mentorship Lab',
-      instructor: cl.instructorName || 'Dr. Sarah Jenkins',
-      time: cl.time || 'Today · 14:00 ET',
-      status: cl.status || 'Scheduled'
-    }));
+    // Merge and deduplicate live classes from both mentor and admin (strictly unique)
+    const liveClassesMap = new Map<string, Record<string, unknown>>();
+    [...liveList, ...mentorLiveList].forEach((cl: Document) => {
+      const docId = cl._id?.toString() || (cl.id as string) || '';
+      const normTitle = ((cl.title as string) || (cl.courseName as string) || '').toLowerCase().trim();
+      const normDate = ((cl.scheduledDate as string) || '').toLowerCase().trim();
+      const normTime = ((cl.time as string) || (cl.scheduledTime as string) || '').toLowerCase().trim();
+      const normCourse = ((cl.courseId as string) || (cl.courseName as string) || '').toLowerCase().trim();
+
+      // Deduplicate key across identical live class sessions
+      const key = `${normTitle}_${normDate}_${normTime}_${normCourse}` || docId;
+      if (key && !liveClassesMap.has(key)) {
+        liveClassesMap.set(key, {
+          id: docId || key,
+          title: cl.title || cl.courseName || 'Live Mentorship Lab',
+          courseName: cl.courseName || cl.courseTitle || 'Live Class',
+          courseId: cl.courseId || '',
+          instructor: cl.mentorName || cl.instructorName || cl.instructor || 'Lead Mentor',
+          scheduledDate: cl.scheduledDate || 'Today',
+          time: cl.time || cl.scheduledTime || '14:00 ET',
+          durationMinutes: cl.durationMinutes || 60,
+          status: cl.status || 'Upcoming',
+          meetingLink: cl.meetingLink || '',
+          meetingId: cl.meetingId || '',
+          passcode: cl.passcode || '',
+          batch: cl.batch || 'All Batches',
+          createdAt: cl.createdAt || Date.now(),
+        });
+      }
+    });
+
+    const allClasses = Array.from(liveClassesMap.values());
+
+    // Students strictly only have access to live classes for courses they are actively enrolled in
+    const enrolledCourseIds = new Set(enrolledCourses.map((ec) => ec.id.split('?')[0].toLowerCase()));
+    const enrolledCourseTitles = new Set(enrolledCourses.map((ec) => ec.title.toLowerCase()));
+
+    const upcomingSessions = (enrolledCourses.length === 0 && normalizedEnrolled.length === 0)
+      ? []
+      : allClasses.filter((cl: Record<string, unknown>) => {
+          const cId = ((cl.courseId as string) || '').toLowerCase().trim();
+          const cName = ((cl.courseName as string) || '').toLowerCase().trim();
+          return (
+            (cId && (enrolledCourseIds.has(cId) || normalizedEnrolled.includes(cId))) ||
+            (cName && Array.from(enrolledCourseTitles).some((t) => t.includes(cName) || cName.includes(t))) ||
+            normalizedEnrolled.some((sub) => sub === cId || (cName && (cName.includes(sub) || sub.includes(cName))))
+          );
+        });
+
+    // 1. Total courses they enrolled
+    const enrolledCount = enrolledCourses.length;
+    const enrolledCoursesDisplay = `${enrolledCount} ${enrolledCount === 1 ? 'Course' : 'Courses'}`;
+
+    // 2. How many hours they watched (dynamic from user's actual watched learning hours)
+    const watchedHoursRaw = typeof userDoc?.learningHours === 'number'
+      ? userDoc.learningHours
+      : typeof userDoc?.watchedHours === 'number'
+      ? userDoc.watchedHours
+      : typeof userDoc?.watchTimeHours === 'number'
+      ? userDoc.watchTimeHours
+      : 0;
+
+    const formattedLearningHours = (watchedHoursRaw % 1 === 0)
+      ? `${watchedHoursRaw} Hours`
+      : `${watchedHoursRaw.toFixed(1)} Hours`;
+
+    // 3. How many days they are using the LMS (dynamic from account createdAt)
+    const userCreatedAt = userDoc?.createdAt ? new Date(userDoc.createdAt).getTime() : Date.now();
+    const diffMs = Math.max(0, Date.now() - userCreatedAt);
+    const calculatedDays = Math.max(1, Math.floor(diffMs / (1000 * 60 * 60 * 24)) + 1);
+    const daysUsingLms = typeof userDoc?.studyStreak === 'number' && userDoc.studyStreak > 0
+      ? userDoc.studyStreak
+      : typeof userDoc?.daysUsingLms === 'number' && userDoc.daysUsingLms > 0
+      ? userDoc.daysUsingLms
+      : calculatedDays;
+
+    const studyStreakDisplay = `${daysUsingLms} ${daysUsingLms === 1 ? 'Day' : 'Days'}`;
+
+    const isProfileCompleted = Boolean(
+      userDoc?.isProfileCompleted || (
+        userDoc?.name &&
+        userDoc?.phone &&
+        userDoc?.location &&
+        userDoc?.learningGoal &&
+        (userDoc?.about || userDoc?.bio)
+      )
+    );
 
     return NextResponse.json({
       status: 'OPERATIONAL',
       studentName,
+      isProfileCompleted,
       stats: {
-        enrolledCourses: `${enrolledCourses.length} Courses`,
-        learningHours: `${enrolledCourses.length * 24} Hours`,
-        verifiedCertificates: enrolledCourses.length > 0 ? '1 In Progress' : '0 Earned',
-        studyStreak: enrolledCourses.length > 0 ? '5 Days' : '0 Days',
+        enrolledCourses: enrolledCoursesDisplay,
+        learningHours: formattedLearningHours,
+        studyStreak: studyStreakDisplay,
       },
       enrolledCourses,
       upcomingSessions,
-      recommendation: reportDoc?.courseNote || (enrolledCourses.length > 0 ? 'Focus on your assigned mentor batch classes this week.' : 'Explore available courses or contact admin for batch assignment.'),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const errorMsg = error instanceof Error ? error.message : 'Internal Server Error';
     console.error('Error fetching student dashboard:', error);
-    return NextResponse.json({ error: error?.message || 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json({ error: errorMsg }, { status: 500 });
   }
 }

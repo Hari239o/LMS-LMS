@@ -8,7 +8,6 @@ import AdminHeader from "@/components/admin/AdminHeader";
 import { createAdminCourse, getAdminMentorOnboarding } from "@/lib/api";
 import { 
   ArrowLeft, 
-  Sparkles, 
   Image as ImageIcon, 
   BookOpen, 
   Folder, 
@@ -181,10 +180,10 @@ export default function AdminCourseCreatePage() {
   };
 
   return (
-    <div className="flex h-screen bg-[#F8FAFC] font-['Outfit',sans-serif] overflow-hidden">
+    <div className="flex h-screen h-[100dvh] bg-[#F8FAFC] bg-dot-grid font-['Outfit',sans-serif] overflow-hidden">
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-[#F8FAFC] bg-dot-grid custom-scrollbar">
         <AdminHeader
           title="Create New Course"
           subtitle="Add a main course track with cover image, pricing, and description. Subfolders for monthly mentor batches and Google Drive classes can be added inside."
@@ -200,7 +199,7 @@ export default function AdminCourseCreatePage() {
           }
         />
 
-        <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1400px] w-full mx-auto">
+        <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1400px] w-full mx-auto min-w-0">
           {/* Breadcrumb Navigation */}
           <div className="flex items-center gap-2 text-xs text-[#64748B]">
             <Link href="/admin/courses" className="hover:text-[#FF5500] transition-colors">Courses</Link>
@@ -211,8 +210,8 @@ export default function AdminCourseCreatePage() {
           {/* Quick Presets Bar */}
           <div className="p-4 bg-white border border-[#E2E8F0] rounded-2xl shadow-xs space-y-2">
             <div className="flex items-center gap-2 text-xs font-bold text-[#0F172A]">
-              <Sparkles className="w-4 h-4 text-[#FF5500]" />
-              <span>Quick Main Course Presets (Click to autofill all details &amp; image):</span>
+              <BookOpen className="w-4 h-4 text-[#FF5500]" />
+              <span>Course Presets (Autofill details &amp; image):</span>
             </div>
             <div className="flex flex-wrap gap-2 pt-1">
               {COVER_PRESETS.map((p) => (

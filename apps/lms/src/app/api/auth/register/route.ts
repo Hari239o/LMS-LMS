@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
-import { getCollection } from '@/lib/server/db';
+import { getCollection, getDb } from '@/lib/server/db';
 import { hashPassword, verifyPassword } from '@/lib/server/password';
 import { generateToken, authenticateRequest } from '@/lib/server/auth';
+import { generateUniqueStudentId } from '@/lib/server/id-generator';
 import { User } from '@/lib/server/types';
 
 export async function POST(req: Request) {
@@ -53,6 +54,9 @@ export async function POST(req: Request) {
     const hashedPassword = await hashPassword(password);
     const now = Date.now();
 
+    const db = await getDb();
+    const studentIdNumber = await generateUniqueStudentId(db);
+
     const newUser: User = {
       name: name.trim(),
       email: cleanEmail,
@@ -60,6 +64,8 @@ export async function POST(req: Request) {
       role: 'STUDENT',
       status: 'Active',
       cohort: '2026-A',
+      studentIdNumber,
+      studentId: studentIdNumber,
       learningHours: 0,
       enrolledCourses: [],
       createdAt: now,
@@ -76,15 +82,28 @@ export async function POST(req: Request) {
       name: newUser.name,
     });
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       token,
       id,
       name: newUser.name,
       email: cleanEmail,
       role: 'STUDENT',
+      studentIdNumber,
+      studentId: studentIdNumber,
     });
-  } catch (error: any) {
+
+    response.cookies.set('token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 24 * 60 * 60,
+    });
+
+    return response;
+  } catch (error: unknown) {
+    const errorMsg = error instanceof Error ? error.message : 'Internal Server Error';
     console.error('Registration error:', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json({ error: errorMsg }, { status: 500 });
   }
 }

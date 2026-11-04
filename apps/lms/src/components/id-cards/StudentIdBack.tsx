@@ -14,14 +14,16 @@ interface StudentIdBackProps {
 
 export default function StudentIdBack({
   name = "Alex Carter",
-  idNumber = "GNX-STU-S012",
-  issueDate = "12 Apr 2026",
-  validThrough = "31 Dec 2026",
+  idNumber = "GNX-ST-0001",
+  issueDate,
+  validThrough,
   enrolledCourses = 12,
   learningHours = 148,
   certificates = 5,
   streakDays = 23,
 }: StudentIdBackProps) {
+  const displayIssueDate = issueDate || new Date().toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  const displayValidThrough = validThrough || "Until Leaving GEONIXA";
   return (
     <div
       className="bg-[#f8f5ff] border border-[#dcd2ef] border-solid overflow-clip relative rounded-[18px] w-[360px] h-[650px] font-outfit select-none shadow-xl"
@@ -61,13 +63,13 @@ export default function StudentIdBack({
       <div className="absolute bg-[#dcd2ef] h-px left-[27px] top-[182px] w-[304px]" />
 
       {/* Issue Dates */}
-      <div className="absolute left-[27px] top-[198px] w-[140px]">
-        <p className="text-[10px] font-semibold text-[#736294] uppercase tracking-wider">Issued · Sample Date</p>
-        <p className="text-[15px] font-bold text-[#544480] mt-1">{issueDate}</p>
+      <div className="absolute left-[27px] top-[198px] w-[130px]">
+        <p className="text-[10px] font-semibold text-[#736294] uppercase tracking-wider">Issued Date</p>
+        <p className="text-[14px] font-bold text-[#544480] mt-1">{displayIssueDate}</p>
       </div>
-      <div className="absolute left-[180px] top-[198px] w-[150px]">
-        <p className="text-[10px] font-semibold text-[#736294] uppercase tracking-wider">Valid Through · Sample</p>
-        <p className="text-[15px] font-bold text-[#544480] mt-1">{validThrough}</p>
+      <div className="absolute left-[165px] top-[198px] w-[165px]">
+        <p className="text-[10px] font-semibold text-[#736294] uppercase tracking-wider">Valid Through</p>
+        <p className="text-[12px] font-bold text-[#544480] mt-1 leading-snug">{displayValidThrough}</p>
       </div>
 
       {/* Assigned Learning Box */}

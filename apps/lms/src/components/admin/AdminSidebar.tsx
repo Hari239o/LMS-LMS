@@ -8,16 +8,12 @@ import {
   Users, 
   UserCheck, 
   BookOpen, 
-  Award, 
-  PlusCircle, 
-  Folder, 
-  HardDrive, 
-  UserPlus, 
   BarChart3, 
   MessageSquare, 
   Settings,
   X,
-  LogOut
+  LogOut,
+  RotateCw
 } from "lucide-react";
 
 interface AdminSidebarProps {
@@ -33,35 +29,27 @@ export default function AdminSidebar({ mobileOpen = false, onCloseMobile }: Admi
     { name: "Overview", href: "/admin", icon: LayoutDashboard },
     { name: "Users", href: "/admin/users", icon: Users },
     { name: "Mentor Access", href: "/admin/mentors", icon: UserCheck },
-    { name: "Courses", href: "/admin/courses", icon: BookOpen },
-    { name: "Exams", href: "/admin/exams", icon: Award },
   ];
 
   const courseOpsNav = [
-    { name: "Create Course", href: "/admin/courses/create", icon: PlusCircle },
-    { name: "Course Folders", href: "/admin/courses/folders", icon: Folder },
-    { name: "Drive Library", href: "/admin/drive-library", icon: HardDrive },
-    { name: "Course Assignments", href: "/admin/course-assignments", icon: UserPlus },
+    { name: "All Courses", href: "/admin/courses", icon: BookOpen },
   ];
 
   const opsNav = [
     { name: "Analytics", href: "/admin/analytics", icon: BarChart3 },
     { name: "Support", href: "/admin/support", icon: MessageSquare },
     { name: "Settings", href: "/admin/settings", icon: Settings },
+    { name: "Spin Results", href: "/admin/spin-results", icon: RotateCw, badge: "Leads" },
   ];
 
   const allNavHrefs = [
-    "/admin/courses/create",
-    "/admin/courses/folders",
-    "/admin/drive-library",
-    "/admin/course-assignments",
     "/admin/analytics",
     "/admin/support",
     "/admin/settings",
+    "/admin/spin-results",
     "/admin/users",
     "/admin/mentors",
     "/admin/courses",
-    "/admin/exams",
     "/admin",
   ];
 
@@ -101,21 +89,22 @@ export default function AdminSidebar({ mobileOpen = false, onCloseMobile }: Admi
         />
       )}
 
-      {/* Sidebar Container */}
+      {/* Sidebar Container with Image 2 Dot-Grid Matrix */}
       <aside className={`
-        fixed top-0 bottom-0 left-0 z-50 w-[260px] bg-white border-r border-[#E2E8F0] flex flex-col font-['Outfit',sans-serif]
+        fixed top-0 bottom-0 left-0 z-50 w-[260px] h-screen h-[100dvh] bg-[#F8FAFC] bg-dot-grid border-r border-[#E2E8F0] flex flex-col font-['n8n_Baumer_Uniwidth','Geist','Outfit',sans-serif] shrink-0 select-none
         transition-transform duration-200 ease-in-out
         ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
-        lg:translate-x-0 lg:static
+        lg:translate-x-0 lg:sticky lg:top-0
       `}>
         {/* Brand Header */}
-        <div className="h-20 px-4 sm:px-5 flex items-center justify-between border-b border-[#F1F5F9] bg-white">
+        <div className="h-20 shrink-0 px-4 sm:px-5 flex items-center justify-between border-b border-[#E2E8F0] bg-white/90 backdrop-blur-md">
           <Link href="/admin" className="flex items-center group py-1">
             <Image 
               src="/WhatsApp_Image_2026-10-21_at_1.17.39_PM-removebg-preview.png" 
               alt="GEONIXA LMS" 
               width={220}
               height={48}
+              style={{ width: "auto", height: "auto" }}
               className="h-12 w-auto max-w-[215px] object-contain group-hover:scale-[1.02] transition-transform duration-200" 
               priority
             />
@@ -132,7 +121,7 @@ export default function AdminSidebar({ mobileOpen = false, onCloseMobile }: Admi
         </div>
 
         {/* Scrollable Navigation */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-6">
+        <div className="flex-1 overflow-y-auto custom-scrollbar px-4 py-4 space-y-6">
           {/* PLATFORM */}
           <div>
             <div className="px-3 mb-2 text-[11px] font-bold tracking-wider text-[#94A3B8] uppercase">
@@ -210,7 +199,14 @@ export default function AdminSidebar({ mobileOpen = false, onCloseMobile }: Admi
                     }`}
                   >
                     <Icon className={`w-4 h-4 ${active ? "text-[#FF5500]" : "text-[#64748B]"}`} />
-                    <span>{item.name}</span>
+                    <span className="flex-1">{item.name}</span>
+                    {item.badge && (
+                      <span className={`px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider rounded-md ${
+                        active ? "bg-[#FF5500] text-white" : "bg-[#FF5500]/10 text-[#FF5500]"
+                      }`}>
+                        {item.badge}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
@@ -218,14 +214,17 @@ export default function AdminSidebar({ mobileOpen = false, onCloseMobile }: Admi
           </div>
         </div>
 
-        {/* Footer Admin Profile */}
-        <div className="p-4 border-t border-[#F1F5F9] bg-[#FAFAFA]">
+        {/* Footer Admin Profile - Pinned at the very bottom */}
+        <div className="p-4 pb-safe border-t border-[#E2E8F0] bg-white/90 backdrop-blur-md mt-auto shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3 min-w-0">
               <div className="relative">
-                <img
+                <Image
                   src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=face"
                   alt="Alexander Mercer"
+                  width={36}
+                  height={36}
+                  unoptimized
                   className="w-9 h-9 rounded-full object-cover ring-2 ring-white"
                 />
                 <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 rounded-full ring-2 ring-white" />
@@ -239,7 +238,8 @@ export default function AdminSidebar({ mobileOpen = false, onCloseMobile }: Admi
             <button
               onClick={handleLogout}
               title="Logout"
-              className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg hover:bg-white transition-colors"
+              aria-label="Logout"
+              className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-red-500 rounded-lg hover:bg-white transition-colors cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>

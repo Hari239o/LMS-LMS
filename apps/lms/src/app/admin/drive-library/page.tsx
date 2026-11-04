@@ -51,17 +51,17 @@ export default function AdminDriveLibraryPage() {
   };
 
   return (
-    <div className="flex h-screen bg-[#F8FAFC] font-['Outfit',sans-serif] overflow-hidden">
+    <div className="flex h-screen h-[100dvh] bg-[#F8FAFC] bg-dot-grid font-['Outfit',sans-serif] overflow-hidden">
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-[#F8FAFC] bg-dot-grid custom-scrollbar">
         <AdminHeader
           title="Google Drive video library"
           subtitle="Authorize a limited folder scope, select source videos and import to monthly course folders."
           onOpenMobile={() => setMobileOpen(true)}
         />
 
-        <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
+        <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto min-w-0">
           {/* Breadcrumb */}
           <div className="text-xs text-[#64748B] flex items-center gap-2">
             <Link href="/admin" className="hover:underline">ADMIN WORKSPACE</Link>
@@ -147,8 +147,8 @@ export default function AdminDriveLibraryPage() {
                   />
                 </div>
 
-                <div className="overflow-x-auto text-xs">
-                  <table className="w-full text-left">
+                <div className="overflow-x-auto w-full text-xs">
+                  <table className="w-full text-left min-w-[550px]">
                     <thead>
                       <tr className="border-b border-[#F1F5F9] text-[#64748B] font-bold text-[11px] uppercase">
                         <th className="pb-3">Select / Video</th>

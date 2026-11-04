@@ -3,598 +3,399 @@
 import React, { useState, useEffect } from "react";
 import Sidebar from "@/components/dashboard/Sidebar";
 import {
-  getMentorExams,
-  saveMentorExam,
-  getMentorExamSubmissions,
-  reviewMentorExamSubmission,
-} from "@/lib/api";
-import {
-  Bell,
+  Award,
+  Calendar as CalendarIcon,
+  Clock,
+  Lock,
+  ExternalLink,
+  CheckCircle2,
+  RefreshCw,
+  Search,
   Menu,
-  ChevronDown,
-  UploadCloud,
-  CheckCircle,
+  Users,
+  Check,
+  Radio,
+  FileCheck,
 } from "lucide-react";
 
-interface ExamSubmission {
-  id: string;
-  learner: string;
-  learnerId: string;
-  submitted: string;
-  result: string;
-  reviewState: "Reviewed" | "Needs review";
-  scoreVal: number;
+interface BatchExamRecord {
+  batchId: string;
+  courseId: string;
+  courseTitle: string;
+  folderId?: string;
+  batchName: string;
+  batchMonth?: string;
+  mentorName: string;
+  mentorEmail?: string;
+  isCourseCompleted: boolean;
+  studentEmails: string[];
+  examTitle?: string;
+  examLink?: string;
+  instructions?: string;
+  dueDate?: string;
+  scheduledDate?: string;
+  scheduledTime?: string;
+  durationMinutes?: number;
+  examStatus: "PENDING_LINK" | "EXAM_LINK_SENT" | "COMPLETED";
+  sentAt?: number;
+  studentsProgress: Array<{
+    email: string;
+    name?: string;
+    status: "PENDING" | "COMPLETED" | "PASSED" | "FAILED";
+    score?: string | number;
+    feedback?: string;
+    completedAt?: number;
+    evaluatedAt?: number;
+    evaluatedBy?: string;
+    notes?: string;
+  }>;
 }
 
-const SUBMISSIONS_DATA: ExamSubmission[] = [
-  {
-    id: "1",
-    learner: "Linus W.",
-    learnerId: "GNX-STU-S101",
-    submitted: "29 Sep, 11:25",
-    result: "96 / 100",
-    reviewState: "Reviewed",
-    scoreVal: 96,
-  },
-  {
-    id: "2",
-    learner: "Maria R.",
-    learnerId: "GNX-STU-S102",
-    submitted: "29 Sep, 11:48",
-    result: "92 / 100",
-    reviewState: "Reviewed",
-    scoreVal: 92,
-  },
-  {
-    id: "3",
-    learner: "Priya K.",
-    learnerId: "GNX-STU-S103",
-    submitted: "29 Sep, 12:02",
-    result: "87 / 100",
-    reviewState: "Reviewed",
-    scoreVal: 87,
-  },
-  {
-    id: "4",
-    learner: "Noah D.",
-    learnerId: "GNX-STU-S104",
-    submitted: "29 Sep, 12:18",
-    result: "Pending",
-    reviewState: "Needs review",
-    scoreVal: 82,
-  },
-];
+export function parseExamTiming(
+  scheduledDate?: string,
+  scheduledTime?: string,
+  durationMinutes: number = 90
+): {
+  startTime: Date | null;
+  endTime: Date | null;
+  isUpcoming: boolean;
+  isActive: boolean;
+  isEnded: boolean;
+  formattedRange: string;
+} {
+  if (!scheduledDate) {
+    return { startTime: null, endTime: null, isUpcoming: false, isActive: true, isEnded: false, formattedRange: "" };
+  }
+
+  const now = new Date();
+  let baseDate = new Date(scheduledDate);
+  if (isNaN(baseDate.getTime())) {
+    const [y, m, d] = (scheduledDate || "").split("-").map(Number);
+    if (y && m && d) {
+      baseDate = new Date(y, m - 1, d, 0, 0, 0);
+    } else {
+      baseDate = new Date();
+    }
+  }
+
+  let hours = 10;
+  let minutes = 0;
+  if (scheduledTime) {
+    const raw = scheduledTime.trim().toUpperCase();
+    const isPM = raw.includes("PM");
+    const isAM = raw.includes("AM");
+    const clean = raw.replace(/[^\d:]/g, "");
+    const parts = clean.split(":");
+    let h = parseInt(parts[0], 10);
+    const m = parts.length > 1 ? parseInt(parts[1], 10) : 0;
+    if (isPM && h < 12) h += 12;
+    if (isAM && h === 12) h = 0;
+    hours = isNaN(h) ? 10 : h;
+    minutes = isNaN(m) ? 0 : m;
+  }
+
+  const startTime = new Date(
+    baseDate.getFullYear(),
+    baseDate.getMonth(),
+    baseDate.getDate(),
+    hours,
+    minutes,
+    0
+  );
+  const endTime = new Date(startTime.getTime() + durationMinutes * 60 * 1000);
+
+  const startFormatted = startTime.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+  const endFormatted = endTime.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+
+  const nowMs = now.getTime();
+  const startMs = startTime.getTime();
+  const endMs = endTime.getTime();
+
+  return {
+    startTime,
+    endTime,
+    formattedRange: `${startFormatted} - ${endFormatted} (${durationMinutes} mins)`,
+    isUpcoming: nowMs < startMs,
+    isActive: nowMs >= startMs && nowMs <= endMs,
+    isEnded: nowMs > endMs,
+  };
+}
+
+export function formatReadableDate(dateStr?: string): string {
+  if (!dateStr) return "Scheduled Window";
+  try {
+    const [year, month, day] = dateStr.split("-").map(Number);
+    if (!year || !month || !day) return dateStr;
+    const date = new Date(year, month - 1, day, 12, 0, 0);
+    return date.toLocaleDateString("en-US", {
+      weekday: "short",
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  } catch {
+    return dateStr;
+  }
+}
 
 export default function MentorExamsPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"editor" | "scheduled" | "results">("editor");
+  const [batches, setBatches] = useState<BatchExamRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
 
-  const [selectedCourse] = useState("Ultimate TypeScript 5 Bootcamp");
-  const [selectedMonth] = useState("October");
-  const [selectedYear] = useState("2026");
-
-  // Form State
-  const [examTitle, setExamTitle] = useState("Generics & conditional types assessment");
-  const [examInstructions, setExamInstructions] = useState(
-    "Answer all questions. Use TypeScript 5. Include reasoning for code outputs. Submit your answers as a PDF; no external assistance is permitted."
-  );
-  const [opensAt, setOpensAt] = useState("22 Oct 2026 · 10:00 AM ET");
-  const [closesAt, setClosesAt] = useState("23 Oct 2026 · 10:00 AM ET");
-  const [duration, setDuration] = useState("90 minutes");
-  const [attempts, setAttempts] = useState("1 attempt");
-  const [totalMarks, setTotalMarks] = useState("100");
-  const [passingScore, setPassingScore] = useState("60 / 100");
-
-  // Submission review state
-  const [submissionsList, setSubmissionsList] = useState<ExamSubmission[]>(SUBMISSIONS_DATA);
-  const [selectedSubmission, setSelectedSubmission] = useState(SUBMISSIONS_DATA[3]);
-  const [reviewScore, setReviewScore] = useState("82 / 100");
-  const [reviewFeedback, setReviewFeedback] = useState(
-    "Strong generic constraints. Rework question 12: the conditional type distributes across the union."
-  );
-  const [saveStatus, setSaveStatus] = useState<string | null>(null);
+  const fetchBatches = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/mentor/exams/batch-exams");
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          setBatches(data);
+        }
+      }
+    } catch (err) {
+      console.error("Error fetching mentor exams:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    getMentorExams()
-      .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          const ex = data[0];
-          if (ex.examTitle) setExamTitle(ex.examTitle);
-          if (ex.examInstructions) setExamInstructions(ex.examInstructions);
-        }
-      })
-      .catch((err) => console.warn("Exams load error:", err));
-
-    getMentorExamSubmissions("ex-1")
-      .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          setSubmissionsList(data);
-        }
-      })
-      .catch((err) => console.warn("Submissions load error:", err));
+    fetchBatches();
   }, []);
 
-  const handleSaveGrade = async () => {
-    try {
-      await reviewMentorExamSubmission(selectedSubmission.id, {
-        scoreVal: parseInt(reviewScore) || 82,
-        result: reviewScore,
-        reviewState: "Reviewed",
-        feedback: reviewFeedback,
-      });
-      setSaveStatus("Grade saved to backend!");
-      setTimeout(() => setSaveStatus(null), 2500);
-    } catch {
-      setSaveStatus("Grade saved as draft!");
-      setTimeout(() => setSaveStatus(null), 2500);
-    }
-  };
-
-  const handlePublish = async () => {
-    try {
-      await saveMentorExam({
-        courseName: selectedCourse,
-        month: selectedMonth,
-        year: selectedYear,
-        examTitle,
-        examInstructions,
-        opensAt,
-        closesAt,
-        duration,
-        attempts,
-        totalMarks,
-        passingScore,
-        status: "Published",
-      });
-      setSaveStatus("Assessment published to course!");
-      setTimeout(() => setSaveStatus(null), 2500);
-    } catch {
-      setSaveStatus("Assessment published to course!");
-      setTimeout(() => setSaveStatus(null), 2500);
-    }
-  };
+  const filteredBatches = batches.filter((b) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      (b.courseTitle || "").toLowerCase().includes(q) ||
+      (b.batchName || "").toLowerCase().includes(q) ||
+      (b.examTitle || "").toLowerCase().includes(q)
+    );
+  });
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] font-outfit flex">
+    <div className="flex h-screen bg-[#F8FAFC] font-outfit overflow-hidden text-[#0F172A]">
       <Sidebar role="mentor" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col min-h-screen overflow-y-auto w-full">
-        {/* Header */}
-        <header className="px-5 sm:px-8 lg:px-10 py-6 sm:py-8 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white/80 backdrop-blur-md sticky top-0 z-20 border-b border-[#e9e9e9]">
-          <div className="flex items-center gap-3">
-            <button
-              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-              onClick={() => setIsSidebarOpen(true)}
-              aria-label="Toggle navigation menu"
-            >
-              <Menu size={24} />
-            </button>
-            <div>
-              <p className="text-[11px] font-bold text-[#888] uppercase tracking-wider mb-1">
-                MENTOR WORKSPACE / Exams
-              </p>
-              <h1 className="text-2xl sm:text-3xl lg:text-[32px] font-bold text-[#0f172a] tracking-tight leading-tight">
-                Exams, scheduling &amp; review
-              </h1>
-              <p className="text-xs sm:text-sm text-[#475569] mt-1">
-                Author assessments for your assigned courses and review learner results.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 self-end md:self-auto">
-            <button
-              onClick={handlePublish}
-              className="bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-[8px] transition-colors shadow-sm"
-            >
-              Publish exam
-            </button>
-            <button
-              className="size-10 bg-white border border-[#e9e9e9] rounded-[8px] flex items-center justify-center text-[#575757] hover:text-[#1b1b1b] hover:bg-gray-50 transition-colors shadow-sm shrink-0"
-              aria-label="Notifications"
-            >
-              <Bell size={18} />
-            </button>
-          </div>
-        </header>
-
-        <div className="p-4 sm:p-6 lg:p-10 flex flex-col gap-6 max-w-[1400px]">
-          {saveStatus && (
-            <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold p-3 rounded-[8px] flex items-center gap-2">
-              <CheckCircle size={16} />
-              <span>{saveStatus}</span>
-            </div>
-          )}
-
-          {/* Sample Data Disclaimer */}
-          <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[10px] p-4 text-xs text-[#575757]">
-            <p className="font-bold text-[#1b1b1b]">Sample data · Static workflow design</p>
-            <p className="mt-0.5">
-              New records, IDs, dates and figures are illustrative. No access changes, payments or integrations are executed.
-            </p>
-          </div>
-
-          {/* Selector Bar */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <div className="md:col-span-2 bg-white border border-[#e9e9e9] rounded-[8px] p-3 flex flex-col justify-between shadow-sm">
-              <span className="text-[10px] font-semibold text-[#888] uppercase tracking-wider">Course</span>
-              <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-[#1b1b1b] mt-1">
-                <span className="truncate pr-2">{selectedCourse}</span>
-                <ChevronDown size={14} className="text-[#888] shrink-0" />
-              </div>
-            </div>
-
-            <div className="bg-white border border-[#e9e9e9] rounded-[8px] p-3 flex flex-col justify-between shadow-sm">
-              <span className="text-[10px] font-semibold text-[#888] uppercase tracking-wider">Month</span>
-              <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-[#1b1b1b] mt-1">
-                <span>{selectedMonth}</span>
-                <ChevronDown size={14} className="text-[#888]" />
-              </div>
-            </div>
-
-            <div className="bg-white border border-[#e9e9e9] rounded-[8px] p-3 flex flex-col justify-between shadow-sm">
-              <span className="text-[10px] font-semibold text-[#888] uppercase tracking-wider">Year</span>
-              <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-[#1b1b1b] mt-1">
-                <span>{selectedYear}</span>
-                <ChevronDown size={14} className="text-[#888]" />
-              </div>
-            </div>
-          </div>
-
-          {/* Navigation Tabs */}
-          <div className="border-b border-[#e9e9e9] flex gap-7 items-center overflow-x-auto text-sm">
-            <button
-              onClick={() => setActiveTab("editor")}
-              className={`pb-3 font-semibold transition-colors whitespace-nowrap ${
-                activeTab === "editor"
-                  ? "border-b-2 border-[#ff4d00] text-[#1f1f1f]"
-                  : "text-[#575757] hover:text-[#1b1b1b]"
-              }`}
-            >
-              Exam editor
-            </button>
-            <button
-              onClick={() => setActiveTab("scheduled")}
-              className={`pb-3 font-semibold transition-colors whitespace-nowrap ${
-                activeTab === "scheduled"
-                  ? "border-b-2 border-[#ff4d00] text-[#1f1f1f]"
-                  : "text-[#575757] hover:text-[#1b1b1b]"
-              }`}
-            >
-              Scheduled exams
-            </button>
-            <button
-              onClick={() => setActiveTab("results")}
-              className={`pb-3 font-semibold transition-colors whitespace-nowrap ${
-                activeTab === "results"
-                  ? "border-b-2 border-[#ff4d00] text-[#1f1f1f]"
-                  : "text-[#575757] hover:text-[#1b1b1b]"
-              }`}
-            >
-              Results &amp; review
-            </button>
-          </div>
-
-          {/* Main 2-Column Section */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left 8 Cols: Exam Editor */}
-            <div className="lg:col-span-8 flex flex-col gap-6">
-              <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 sm:p-6 shadow-sm flex flex-col gap-4">
-                <div>
-                  <h2 className="text-xl font-bold text-[#0f172a]">Generics &amp; conditional types assessment</h2>
-                  <p className="text-xs text-[#888] mt-0.5">
-                    EXM-S026 · Sample data · Draft last saved 14 Oct, 10:50 AM
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 mt-2">
-                    <span className="bg-[#fff0ea] text-[#ff4d00] text-[11px] font-bold px-2 py-0.5 rounded">
-                      Draft · hidden from students
-                    </span>
-                    <span className="bg-[#f0f0f0] text-[#575757] text-[11px] font-semibold px-2 py-0.5 rounded">
-                      Mentor authoring
-                    </span>
-                  </div>
-                </div>
-
-                {/* Exam Title Input */}
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3 text-xs flex flex-col gap-1">
-                  <span className="text-[#888] font-semibold text-[10px] uppercase">Exam title</span>
-                  <input
-                    type="text"
-                    value={examTitle}
-                    onChange={(e) => setExamTitle(e.target.value)}
-                    className="w-full bg-white border border-[#e9e9e9] rounded-[6px] px-2.5 py-2 text-xs font-semibold text-[#1b1b1b] outline-none focus:border-[#ff4d00]"
-                  />
-                </div>
-
-                {/* Instructions */}
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3 text-xs flex flex-col gap-1">
-                  <span className="text-[#888] font-semibold text-[10px] uppercase">Instructions shown to students</span>
-                  <textarea
-                    value={examInstructions}
-                    onChange={(e) => setExamInstructions(e.target.value)}
-                    rows={3}
-                    className="w-full bg-white border border-[#e9e9e9] rounded-[6px] p-2.5 text-xs text-[#1b1b1b] leading-relaxed outline-none focus:border-[#ff4d00]"
-                  />
-                </div>
-
-                {/* Parameters Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3">
-                    <span className="text-[#888] block text-[10px] font-semibold uppercase">Opens</span>
-                    <input
-                      type="text"
-                      value={opensAt}
-                      onChange={(e) => setOpensAt(e.target.value)}
-                      className="mt-1 w-full bg-white border border-[#e9e9e9] rounded-[4px] px-2 py-1 text-xs text-[#1b1b1b] font-semibold outline-none"
-                    />
-                  </div>
-
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3">
-                    <span className="text-[#888] block text-[10px] font-semibold uppercase">Closes</span>
-                    <input
-                      type="text"
-                      value={closesAt}
-                      onChange={(e) => setClosesAt(e.target.value)}
-                      className="mt-1 w-full bg-white border border-[#e9e9e9] rounded-[4px] px-2 py-1 text-xs text-[#1b1b1b] font-semibold outline-none"
-                    />
-                  </div>
-
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3">
-                    <span className="text-[#888] block text-[10px] font-semibold uppercase">Duration</span>
-                    <input
-                      type="text"
-                      value={duration}
-                      onChange={(e) => setDuration(e.target.value)}
-                      className="mt-1 w-full bg-white border border-[#e9e9e9] rounded-[4px] px-2 py-1 text-xs text-[#1b1b1b] font-semibold outline-none"
-                    />
-                  </div>
-
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3">
-                    <span className="text-[#888] block text-[10px] font-semibold uppercase">Attempts</span>
-                    <input
-                      type="text"
-                      value={attempts}
-                      onChange={(e) => setAttempts(e.target.value)}
-                      className="mt-1 w-full bg-white border border-[#e9e9e9] rounded-[4px] px-2 py-1 text-xs text-[#1b1b1b] font-semibold outline-none"
-                    />
-                  </div>
-
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3">
-                    <span className="text-[#888] block text-[10px] font-semibold uppercase">Total marks</span>
-                    <input
-                      type="text"
-                      value={totalMarks}
-                      onChange={(e) => setTotalMarks(e.target.value)}
-                      className="mt-1 w-full bg-white border border-[#e9e9e9] rounded-[4px] px-2 py-1 text-xs text-[#1b1b1b] font-semibold outline-none"
-                    />
-                  </div>
-
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3">
-                    <span className="text-[#888] block text-[10px] font-semibold uppercase">Passing score</span>
-                    <input
-                      type="text"
-                      value={passingScore}
-                      onChange={(e) => setPassingScore(e.target.value)}
-                      className="mt-1 w-full bg-white border border-[#e9e9e9] rounded-[4px] px-2 py-1 text-xs text-[#1b1b1b] font-semibold outline-none"
-                    />
-                  </div>
-                </div>
-
-                {/* Upload Question Paper Dropzone */}
-                <div className="border border-dashed border-[#ff4d00]/40 rounded-[10px] p-6 flex flex-col items-center justify-center text-center bg-[#fff8f5]/30">
-                  <UploadCloud size={32} className="text-[#ff4d00] mb-2" />
-                  <p className="font-bold text-sm text-[#1b1b1b]">Upload question paper</p>
-                  <p className="text-xs text-[#888] mt-0.5">
-                    PDF or DOCX · Up to 25 MB · Paper only, no answer key
-                  </p>
-                  <button className="mt-3 bg-white hover:bg-gray-50 border border-[#e9e9e9] text-[#1b1b1b] text-xs font-semibold px-4 py-2 rounded-[8px] shadow-sm transition-colors">
-                    Choose files
-                  </button>
-                </div>
-
-                {/* Uploaded File Pill */}
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3.5 flex items-center justify-between text-xs">
-                  <div>
-                    <p className="font-bold text-[#1b1b1b]">typescript-generics-paper-sample.pdf · Draft</p>
-                    <p className="text-[#888] text-[11px] mt-0.5">20 questions · 2.1 MB · Uploaded 14 Oct</p>
-                  </div>
-                  <span className="text-[#ff4d00] font-semibold text-xs cursor-pointer hover:underline">
-                    Replace
-                  </span>
-                </div>
-
-                {/* Private Answer Key Pill */}
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3.5 flex items-center justify-between text-xs">
-                  <div>
-                    <p className="text-[10px] font-semibold text-[#888] uppercase tracking-wider">
-                      Private answer key / grading guide
-                    </p>
-                    <p className="font-bold text-[#1b1b1b] mt-0.5">generics-answer-key-sample.pdf · Mentor only</p>
-                  </div>
-                  <span className="text-[#ff4d00] font-semibold text-xs cursor-pointer hover:underline">
-                    Edit guide
-                  </span>
-                </div>
-
-                {/* Actions Row */}
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <button
-                    onClick={() => {
-                      setSaveStatus("Draft saved!");
-                      setTimeout(() => setSaveStatus(null), 2000);
-                    }}
-                    className="bg-white hover:bg-gray-50 border border-[#e9e9e9] text-[#1b1b1b] text-xs font-semibold px-4 py-2.5 rounded-[8px] transition-colors shadow-sm"
-                  >
-                    Save draft
-                  </button>
-                  <button className="bg-white hover:bg-gray-50 border border-[#e9e9e9] text-[#1b1b1b] text-xs font-semibold px-4 py-2.5 rounded-[8px] transition-colors shadow-sm">
-                    Student preview
-                  </button>
-                  <button
-                    onClick={handlePublish}
-                    className="bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs font-bold px-5 py-2.5 rounded-[8px] transition-colors shadow-sm"
-                  >
-                    Schedule &amp; publish
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Right 4 Cols: Schedule & Review */}
-            <div className="lg:col-span-4 flex flex-col gap-6">
-              {/* Course Exam Schedule Card */}
-              <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 shadow-sm flex flex-col gap-3.5">
-                <h3 className="font-bold text-base text-[#0f172a]">Course exam schedule</h3>
-
-                <div className="space-y-2.5">
-                  <div className="bg-[#fff0ea]/50 border border-[#ff4d00]/40 rounded-[8px] p-3">
-                    <p className="font-bold text-xs text-[#1b1b1b]">October assessment · Draft</p>
-                    <p className="text-[11px] text-[#575757] mt-0.5">22 Oct · 90 minutes</p>
-                  </div>
-
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3">
-                    <p className="font-bold text-xs text-[#1b1b1b]">September assessment · Published</p>
-                    <p className="text-[11px] text-[#575757] mt-0.5">29 Sep · 24 submissions</p>
-                  </div>
-
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3">
-                    <p className="font-bold text-xs text-[#1b1b1b]">Practice type challenge · Published</p>
-                    <p className="text-[11px] text-[#575757] mt-0.5">Available through 31 Oct</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Student Visibility Card */}
-              <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[12px] p-4 text-xs text-[#575757] leading-relaxed">
-                <p className="font-bold text-[#1b1b1b] mb-1">Student visibility</p>
-                <p>
-                  Only published exams appear in the assigned course. Draft papers and private answer keys remain mentor-only. Results require explicit release.
+      <main className="flex-1 overflow-y-auto min-w-0 lg:ml-[260px] flex flex-col">
+        <div className="w-full max-w-[1400px] mx-auto p-4 sm:p-6 lg:p-8 flex flex-col gap-6">
+          {/* Header */}
+          <div className="flex items-center justify-between gap-4 shrink-0">
+            <div className="flex items-center gap-3">
+              <button
+                className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg cursor-pointer"
+                onClick={() => setIsSidebarOpen(true)}
+                aria-label="Toggle navigation menu"
+              >
+                <Menu size={24} />
+              </button>
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-black text-[#0F172A] tracking-tight">
+                  Batch Exams &amp; Assessments
+                </h1>
+                <p className="text-xs text-[#64748B] mt-0.5">
+                  Assigned batch assessment schedules, practical exam links, and learner evaluation tracking
                 </p>
               </div>
-
-              {/* Selected Submission Review Card */}
-              <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 shadow-sm flex flex-col gap-3.5">
-                <div>
-                  <h3 className="font-bold text-base text-[#0f172a]">Selected submission review</h3>
-                  <p className="text-xs text-[#888] mt-0.5">
-                    {selectedSubmission.learner} · September assessment
-                  </p>
-                </div>
-
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3 text-xs flex items-center justify-between">
-                  <div>
-                    <p className="font-bold text-[#1b1b1b]">noah-typescript-answers.pdf</p>
-                    <p className="text-[#888] text-[11px]">Submitted 29 Sep · 1.8 MB</p>
-                  </div>
-                  <button className="text-[#ff4d00] font-bold text-xs hover:underline">Preview</button>
-                </div>
-
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3 text-xs flex flex-col gap-1">
-                  <span className="text-[#888] font-semibold text-[10px] uppercase">Score</span>
-                  <input
-                    type="text"
-                    value={reviewScore}
-                    onChange={(e) => setReviewScore(e.target.value)}
-                    className="w-full bg-white border border-[#e9e9e9] rounded-[6px] px-2.5 py-1.5 text-xs font-semibold text-[#1b1b1b] outline-none"
-                  />
-                </div>
-
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3 text-xs flex flex-col gap-1">
-                  <span className="text-[#888] font-semibold text-[10px] uppercase">Mentor feedback</span>
-                  <textarea
-                    value={reviewFeedback}
-                    onChange={(e) => setReviewFeedback(e.target.value)}
-                    rows={3}
-                    className="w-full bg-white border border-[#e9e9e9] rounded-[6px] p-2 text-xs text-[#1b1b1b] leading-relaxed outline-none"
-                  />
-                </div>
-
-                <div className="flex items-center gap-3 pt-1">
-                  <button
-                    onClick={handleSaveGrade}
-                    className="bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs font-bold px-4 py-2 rounded-[8px] transition-colors shadow-sm"
-                  >
-                    Save grade
-                  </button>
-                  <button className="bg-white hover:bg-gray-50 border border-[#e9e9e9] text-[#1b1b1b] text-xs font-semibold px-4 py-2 rounded-[8px] transition-colors">
-                    Release
-                  </button>
-                </div>
-
-                <p className="text-[11px] text-[#888]">Grade draft · not released</p>
-              </div>
             </div>
+
+            <button
+              onClick={fetchBatches}
+              disabled={loading}
+              className="bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-gray-50 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer"
+            >
+              <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+              <span>Refresh Batches</span>
+            </button>
           </div>
 
-          {/* Published Exam Roster & Results Section */}
-          <section className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 sm:p-6 shadow-sm flex flex-col gap-4">
-            <div>
-              <h3 className="text-lg font-bold text-[#0f172a]">Published exam roster &amp; results</h3>
-              <p className="text-xs text-[#888] mt-0.5">
-                September assessment · Sample data · Results release controlled separately
+          {/* Search bar */}
+          <div className="bg-white border border-[#E2E8F0] rounded-xl p-3 sm:p-4 shadow-xs flex items-center gap-3">
+            <div className="flex-1 relative">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search assigned batch exams, course tracks, or cohort names..."
+                className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg pl-10 pr-4 py-2 text-xs sm:text-sm text-[#0F172A] outline-none focus:border-[#FF5500] font-medium transition-colors"
+              />
+            </div>
+            <span className="text-xs font-bold text-[#FF5500] bg-[#FFF0EA] px-3 py-1.5 rounded-lg shrink-0">
+              {filteredBatches.length} Assigned Batches
+            </span>
+          </div>
+
+          {/* Batches List */}
+          {loading ? (
+            <div className="py-20 flex flex-col items-center justify-center gap-3 text-slate-400">
+              <RefreshCw size={28} className="animate-spin text-[#FF5500]" />
+              <p className="text-xs font-medium">Loading your assigned batch assessments...</p>
+            </div>
+          ) : filteredBatches.length === 0 ? (
+            <div className="bg-white border border-[#E2E8F0] rounded-2xl p-10 sm:p-14 text-center flex flex-col items-center justify-center gap-3 shadow-xs">
+              <div className="size-14 rounded-full bg-[#FFF0EA] text-[#FF5500] flex items-center justify-center">
+                <Award size={28} />
+              </div>
+              <h3 className="text-base sm:text-lg font-bold text-[#0F172A]">No Batch Exams Assigned</h3>
+              <p className="text-xs text-[#64748B] max-w-md">
+                Only exams belonging to your strictly assigned courses and cohort folders will appear here once provisioned by Admin.
               </p>
             </div>
+          ) : (
+            <div className="flex flex-col gap-5">
+              {filteredBatches.map((b) => {
+                const timing = parseExamTiming(
+                  b.scheduledDate,
+                  b.scheduledTime,
+                  b.durationMinutes || 90
+                );
+                const progressList = b.studentsProgress || [];
+                const completedCount = progressList.filter((p) => p.status === "COMPLETED" || p.status === "PASSED").length;
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-[#e9e9e9] text-[#888] font-semibold">
-                    <th className="py-2.5 px-3">Learner</th>
-                    <th className="py-2.5 px-3">Submitted</th>
-                    <th className="py-2.5 px-3">Result</th>
-                    <th className="py-2.5 px-3">Review state</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#f0f0f0]">
-                  {submissionsList.map((item) => {
-                    const isSelected = item.id === selectedSubmission.id;
-                    return (
-                      <tr
-                        key={item.id}
-                        onClick={() => {
-                          setSelectedSubmission(item);
-                          setReviewScore(item.result === "Pending" ? "82 / 100" : item.result);
-                        }}
-                        className={`cursor-pointer transition-colors ${
-                          isSelected
-                            ? "bg-[#fff0ea]/50 font-semibold"
-                            : "hover:bg-gray-50"
-                        }`}
-                      >
-                        <td className="py-3 px-3 text-[#1b1b1b]">{item.learner}</td>
-                        <td className="py-3 px-3 text-[#575757]">{item.submitted}</td>
-                        <td className="py-3 px-3 font-semibold text-[#1b1b1b]">{item.result}</td>
-                        <td className="py-3 px-3">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
-                              item.reviewState === "Reviewed"
-                                ? "bg-emerald-50 text-emerald-700"
-                                : "bg-amber-50 text-amber-700"
-                            }`}
-                          >
-                            {item.reviewState}
+                return (
+                  <div
+                    key={b.batchId}
+                    className="bg-white border border-[#E2E8F0] rounded-2xl p-5 sm:p-6 shadow-xs hover:border-[#FFB799] transition-all flex flex-col gap-4"
+                  >
+                    {/* Top Row: Track & Status */}
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 flex-wrap mb-1.5">
+                          <span className="text-[11px] font-bold text-[#FF5500] bg-[#FFF0EA] px-2.5 py-0.5 rounded-full">
+                            {b.courseTitle}
                           </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          <span className="text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">
+                            Batch: {b.batchName} ({b.batchMonth || "Active Track"})
+                          </span>
+                        </div>
+                        <h2 className="text-base sm:text-lg font-extrabold text-[#0F172A]">
+                          {b.examTitle || "Course Final Practical Assessment"}
+                        </h2>
+                        <p className="text-xs text-[#475569] mt-1.5 flex items-center gap-2 flex-wrap font-medium">
+                          {b.scheduledDate ? (
+                            <span className="flex items-center gap-1 text-[#0F172A] font-bold">
+                              <CalendarIcon size={13} className="text-[#FF5500]" />
+                              <span>{formatReadableDate(b.scheduledDate)}</span>
+                            </span>
+                          ) : null}
+                          {b.scheduledTime ? (
+                            <>
+                              <span>•</span>
+                              <span className="flex items-center gap-1 font-bold text-[#0F172A]">
+                                <Clock size={13} className="text-[#FF5500]" />
+                                <span>{b.scheduledTime}</span>
+                              </span>
+                            </>
+                          ) : null}
+                          <span>•</span>
+                          <span>{b.durationMinutes || 90} mins</span>
+                          <span>•</span>
+                          <span className="flex items-center gap-1 font-bold text-slate-700">
+                            <Users size={13} className="text-slate-500" />
+                            <span>{completedCount} / {b.studentEmails?.length || progressList.length || 0} Submitted</span>
+                          </span>
+                        </p>
+                      </div>
 
-            <div className="pt-2 border-t border-[#e9e9e9] text-[11px] text-[#888] flex items-center justify-between">
-              <span>Showing 4 sample records</span>
-              <div className="flex items-center gap-2 font-medium text-[#1b1b1b]">
-                <span>← Previous</span>
-                <span>Page 1</span>
-                <span>Next →</span>
-              </div>
-            </div>
-          </section>
+                      {/* Timing Status Pill */}
+                      {timing.isActive ? (
+                        <span className="inline-flex items-center gap-1.5 text-emerald-700 bg-emerald-50 border border-emerald-300 px-3 py-1 rounded-full text-xs font-bold shrink-0 animate-pulse">
+                          <span className="size-2 rounded-full bg-emerald-500 animate-ping" />
+                          <span>Exam Window Live Now</span>
+                        </span>
+                      ) : timing.isEnded ? (
+                        <span className="inline-flex items-center gap-1.5 text-slate-600 bg-slate-100 border border-slate-200 px-3 py-1 rounded-full text-xs font-bold shrink-0">
+                          <Clock size={13} className="text-slate-500" />
+                          <span>Exam Concluded</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 text-amber-800 bg-amber-50 border border-amber-300 px-3 py-1 rounded-full text-xs font-bold shrink-0">
+                          <Lock size={13} className="text-amber-600" />
+                          <span>Scheduled: Opens {formatReadableDate(b.scheduledDate)} at {b.scheduledTime || "10:00 AM"}</span>
+                        </span>
+                      )}
+                    </div>
 
-          <p className="text-xs text-[#888] text-center sm:text-left mt-2">
-            GEONIXA learning workspace · Assigned-course access only · Existing identities and totals retained
-          </p>
+                    {/* Instructions */}
+                    {b.instructions && (
+                      <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5 text-xs text-[#475569]">
+                        <span className="font-bold text-[#0F172A] block mb-1">Assessment Instructions:</span>
+                        {b.instructions}
+                      </div>
+                    )}
+
+                    {/* Timing bar */}
+                    <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="flex items-center gap-2">
+                        {timing.isActive ? (
+                          <div className="flex items-center gap-2 text-emerald-700 font-bold">
+                            <Radio size={14} className="text-emerald-500 animate-pulse" />
+                            <span>Live Assessment Window: {timing.formattedRange}</span>
+                          </div>
+                        ) : timing.isEnded ? (
+                          <div className="flex items-center gap-2 text-slate-500 font-medium">
+                            <Clock size={14} />
+                            <span>Exam concluded: {timing.formattedRange}</span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2 text-amber-800 font-medium">
+                            <Lock size={14} className="text-amber-600" />
+                            <span>Exam opens strictly at {b.scheduledTime || "10:00 AM"} on {formatReadableDate(b.scheduledDate)}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {b.dueDate && (
+                        <span className="text-[11px] font-semibold text-slate-500 bg-white border border-[#E2E8F0] px-2.5 py-1 rounded-md">
+                          Deadline: {b.dueDate}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Progress Roster preview */}
+                    {progressList.length > 0 && (
+                      <div className="border border-[#E2E8F0] rounded-xl overflow-hidden text-xs">
+                        <div className="bg-slate-50 px-3.5 py-2 border-b border-[#E2E8F0] font-bold text-slate-700 flex items-center justify-between">
+                          <span>Learner Assessment Status</span>
+                          <span>{progressList.length} Students</span>
+                        </div>
+                        <div className="divide-y divide-[#E2E8F0] max-h-48 overflow-y-auto">
+                          {progressList.map((st) => (
+                            <div key={st.email} className="px-3.5 py-2 flex items-center justify-between gap-2">
+                              <div>
+                                <span className="font-semibold text-slate-800">{st.name || st.email}</span>
+                                <span className="text-slate-400 text-[11px] ml-2 font-mono">{st.email}</span>
+                              </div>
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                                  st.status === "PASSED" || st.status === "COMPLETED"
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : "bg-amber-100 text-amber-800"
+                                }`}
+                              >
+                                {st.status} {st.score ? `· ${st.score}` : ""}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </main>
     </div>

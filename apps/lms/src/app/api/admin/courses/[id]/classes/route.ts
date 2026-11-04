@@ -4,7 +4,7 @@ import { authenticateRequest } from '@/lib/server/auth';
 import { Course, CourseClass, MentorFolder } from '@/lib/server/types';
 import { ObjectId } from 'mongodb';
 
-export function parseGoogleDriveUrl(urlOrId?: string): { fileId?: string; previewUrl?: string; originalUrl?: string } {
+export function parseGoogleDriveUrl(urlOrId?: string): { fileId?: string; previewUrl?: string; originalUrl?: string; streamUrl?: string } {
   if (!urlOrId || !urlOrId.trim()) return {};
   const trimmed = urlOrId.trim();
   
@@ -29,37 +29,40 @@ export function parseGoogleDriveUrl(urlOrId?: string): { fileId?: string; previe
   }
 
   // Google Drive: https://drive.google.com/file/d/{id}/...
-  const fileDMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]{20,60})/);
+  const fileDMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]{15,100})/);
   if (fileDMatch && fileDMatch[1]) {
     const fileId = fileDMatch[1];
     return {
       fileId,
       previewUrl: `https://drive.google.com/file/d/${fileId}/preview`,
+      streamUrl: `https://drive.google.com/uc?export=download&id=${fileId}`,
       originalUrl: trimmed
     };
   }
 
   // Google Drive: https://drive.google.com/open?id={id} or uc?id={id}
-  const idParamMatch = trimmed.match(/[?&]id=([a-zA-Z0-9_-]{20,60})/);
+  const idParamMatch = trimmed.match(/[?&]id=([a-zA-Z0-9_-]{15,100})/);
   if (idParamMatch && idParamMatch[1]) {
     const fileId = idParamMatch[1];
     return {
       fileId,
       previewUrl: `https://drive.google.com/file/d/${fileId}/preview`,
+      streamUrl: `https://drive.google.com/uc?export=download&id=${fileId}`,
       originalUrl: trimmed
     };
   }
 
   // Raw Google Drive file ID
-  if (/^[a-zA-Z0-9_-]{25,60}$/.test(trimmed)) {
+  if (/^[a-zA-Z0-9_-]{20,80}$/.test(trimmed)) {
     return {
       fileId: trimmed,
       previewUrl: `https://drive.google.com/file/d/${trimmed}/preview`,
+      streamUrl: `https://drive.google.com/uc?export=download&id=${trimmed}`,
       originalUrl: `https://drive.google.com/file/d/${trimmed}/view`
     };
   }
 
-  return { originalUrl: trimmed, previewUrl: trimmed };
+  return { originalUrl: trimmed, previewUrl: trimmed, streamUrl: trimmed };
 }
 
 export async function POST(
@@ -74,14 +77,14 @@ export async function POST(
     }
 
     const body = await req.json();
-    const { folderId, title, duration, description, videoUrl, driveUrl } = body;
+    const { folderId, title, duration, description, videoUrl, driveUrl, notes, resourceUrl, order } = body;
 
     if (!title || !title.trim()) {
       return NextResponse.json({ error: 'Class title is required' }, { status: 400 });
     }
 
     const coursesCol = await getCollection<Course>('courses');
-    let filter: any = {};
+    let filter: Record<string, unknown> = {};
     try {
       filter = { _id: new ObjectId(id) };
     } catch {
@@ -112,9 +115,7 @@ export async function POST(
 
     const existingClasses = targetFolder.classes || [];
     const nextClassNumber = existingClasses.length + 1;
-    const formattedTitle = title.toLowerCase().startsWith('class') 
-      ? title.trim() 
-      : `Class - ${nextClassNumber}: ${title.trim()}`;
+    const formattedTitle = title.trim();
 
     // Parse Google Drive input
     const driveInfo = parseGoogleDriveUrl(driveUrl || videoUrl);
@@ -122,13 +123,16 @@ export async function POST(
 
     const newClass: CourseClass = {
       id: `class-${Date.now()}`,
-      classNumber: nextClassNumber,
+      classNumber: order !== undefined ? parseInt(order) : nextClassNumber,
+      order: order !== undefined ? parseInt(order) : nextClassNumber,
       title: formattedTitle,
-      duration: duration?.trim() || '45 mins',
-      description: description?.trim() || 'Class curriculum lecture and materials from Google Drive.',
+      duration: duration?.trim() || '',
+      description: description?.trim() || 'Class curriculum lecture and materials.',
       videoUrl: finalVideoUrl,
       driveUrl: driveInfo.originalUrl || (driveInfo.fileId ? `https://drive.google.com/file/d/${driveInfo.fileId}/view` : undefined),
       driveFileId: driveInfo.fileId,
+      notes: notes?.trim() || '',
+      resourceUrl: resourceUrl?.trim() || '',
       status: 'Upcoming',
       date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       createdAt: Date.now()
@@ -149,7 +153,7 @@ export async function POST(
       class: newClass,
       course: { ...updated, id: updated?.id || updated?._id?.toString() }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error adding class to course folder:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
@@ -167,14 +171,14 @@ export async function PUT(
     }
 
     const body = await req.json();
-    const { folderId, classId, title, duration, description, driveUrl, videoUrl, status } = body;
+    const { folderId, classId, title, duration, description, driveUrl, videoUrl, status, notes, resourceUrl, order } = body;
 
     if (!classId) {
       return NextResponse.json({ error: 'classId is required' }, { status: 400 });
     }
 
     const coursesCol = await getCollection<Course>('courses');
-    let filter: any = {};
+    let filter: Record<string, unknown> = {};
     try {
       filter = { _id: new ObjectId(id) };
     } catch {
@@ -199,6 +203,9 @@ export async function PUT(
                 ...(title ? { title: title.trim() } : {}),
                 ...(duration ? { duration: duration.trim() } : {}),
                 ...(description ? { description: description.trim() } : {}),
+                ...(notes !== undefined ? { notes: notes.trim() } : {}),
+                ...(resourceUrl !== undefined ? { resourceUrl: resourceUrl.trim() } : {}),
+                ...(order !== undefined ? { order: parseInt(order), classNumber: parseInt(order) } : {}),
                 ...(status ? { status } : {}),
                 ...(driveInfo.previewUrl ? { videoUrl: driveInfo.previewUrl } : {}),
                 ...(driveInfo.originalUrl ? { driveUrl: driveInfo.originalUrl } : {}),
@@ -224,7 +231,7 @@ export async function PUT(
       success: true,
       course: { ...updated, id: updated?.id || updated?._id?.toString() }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error updating class:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
@@ -250,7 +257,7 @@ export async function DELETE(
     }
 
     const coursesCol = await getCollection<Course>('courses');
-    let filter: any = {};
+    let filter: Record<string, unknown> = {};
     try {
       filter = { _id: new ObjectId(id) };
     } catch {
@@ -280,7 +287,7 @@ export async function DELETE(
     });
 
     return NextResponse.json({ success: true, message: 'Class removed successfully' });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error removing class:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

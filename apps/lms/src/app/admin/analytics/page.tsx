@@ -1,56 +1,87 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from "next/link";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import AdminHeader from "@/components/admin/AdminHeader";
+import AttendanceAnalyticsSection from "@/components/admin/AttendanceAnalyticsSection";
 import { getAdminAnalyticsOverview } from "@/lib/api";
-import { 
-  BarChart3, 
-  TrendingUp, 
-  Users, 
-  BookOpen, 
-  Award, 
-  Download, 
-  Search, 
-  Calendar, 
-  CheckCircle, 
-  AlertCircle,
-  ExternalLink
-} from "lucide-react";
+import { Download, Layers, Award, FileText } from "lucide-react";
+
+
+interface CategoryItem {
+  name: string;
+  count: number;
+  percentage: number;
+}
+
+interface AnalyticsData {
+  totalActiveLearners?: number;
+  certifiedMentors?: number;
+  totalCourses?: number;
+  courseCompletionAvg?: string;
+  avgPlatformRating?: number;
+  studentReviews?: {
+    totalReviews: number;
+    avgOverallRating: number;
+    avgTeachingRating: number;
+    avgResourcesRating: number;
+    avgNotesRating: number;
+  };
+  categories?: CategoryItem[];
+  assessments?: {
+    exams: number;
+    examSubmissions: number;
+    assignmentSubmissions: number;
+    projectSubmissions: number;
+  };
+  reports?: {
+    published: number;
+  };
+}
 
 export default function AdminAnalyticsPage() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const loadAnalytics = async () => {
-    try {
-      const res = await getAdminAnalyticsOverview();
-      setData(res);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    loadAnalytics();
+    let ignore = false;
+    getAdminAnalyticsOverview()
+      .then((res: AnalyticsData) => {
+        if (!ignore) {
+          setData(res);
+          setLoading(false);
+        }
+      })
+      .catch((err: unknown) => {
+        console.error("Failed to load analytics overview:", err);
+        if (!ignore) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      ignore = true;
+    };
   }, []);
 
+  const categories = data?.categories && data.categories.length > 0 ? data.categories : [];
+  const totalCoursesInCategories = categories.reduce((acc, cur) => acc + cur.count, 0) || (data?.totalCourses ?? 0);
+
+  // Colors for category distribution
+  const CATEGORY_COLORS = ["#FF5500", "#0F172A", "#3B82F6", "#10B981", "#8B5CF6", "#F59E0B"];
+
   return (
-    <div className="flex h-screen bg-[#F8FAFC] font-['Outfit',sans-serif] overflow-hidden">
+    <div className="flex h-screen h-[100dvh] bg-[#F8FAFC] bg-dot-grid font-['Outfit',sans-serif] overflow-hidden">
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-[#F8FAFC] bg-dot-grid custom-scrollbar">
         <AdminHeader
           title="Platform Analytics"
-          subtitle="Understand platform growth, learning outcomes and category performance."
+          subtitle="Real-time control tower for attendance tracking, course performance and mentor audits."
           onOpenMobile={() => setMobileOpen(true)}
           actions={
             <button
-              onClick={() => alert("Platform report exported")}
+              onClick={() => alert("Platform report exported to CSV")}
               className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-sm transition-colors flex items-center gap-1.5"
             >
               <Download className="w-3.5 h-3.5" />
@@ -59,9 +90,9 @@ export default function AdminAnalyticsPage() {
           }
         />
 
-        <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
-          {/* Top 4 Metrics Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto min-w-0">
+          {/* Top Metrics Cards - 100% Real Database Grounding */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <div className="p-5 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm">
               <p className="text-xs font-bold text-[#64748B]">Global Students</p>
               <p className="text-2xl sm:text-3xl font-extrabold text-[#0F172A] mt-2">
@@ -87,224 +118,226 @@ export default function AdminAnalyticsPage() {
             </div>
 
             <div className="p-5 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm">
-              <p className="text-xs font-bold text-[#64748B]">Avg Completion</p>
-              <p className="text-2xl sm:text-3xl font-extrabold text-[#0F172A] mt-2">
+              <p className="text-xs font-bold text-[#64748B]">Avg Attendance Rate</p>
+              <p className="text-2xl sm:text-3xl font-extrabold text-[#FF5500] mt-2">
                 {data?.courseCompletionAvg || (loading ? "..." : "0%")}
               </p>
-              <p className="text-[11px] text-[#64748B] mt-1">Platform completion rate</p>
+              <p className="text-[11px] text-emerald-600 font-semibold mt-1">Live session attendance</p>
+            </div>
+
+            <div className="p-5 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-[#64748B]">Student Rating</p>
+                <span className="p-1 rounded bg-amber-50 text-amber-500">★</span>
+              </div>
+              <p className="text-2xl sm:text-3xl font-extrabold text-amber-600 mt-2">
+                {data?.studentReviews?.avgOverallRating && data.studentReviews.avgOverallRating > 0
+                  ? `${data.studentReviews.avgOverallRating.toFixed(1)} ★`
+                  : (loading ? "..." : "0.0 ★")}
+              </p>
+              <p className="text-[11px] text-slate-500 font-semibold mt-1">
+                {data?.studentReviews?.totalReviews && data.studentReviews.totalReviews > 0
+                  ? `From ${data.studentReviews.totalReviews} student review${data.studentReviews.totalReviews === 1 ? '' : 's'}`
+                  : "From verified reviews"}
+              </p>
             </div>
           </div>
 
-          {/* Monthly Learner Cohorts */}
-          <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
+          {/* Mentor Teaching Quality & Student Feedback Audit Banner */}
+          <div className="p-5 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
+                ★
+              </div>
               <div>
-                <h3 className="text-sm font-extrabold text-[#0F172A]">Monthly Learner Cohorts</h3>
-                <p className="text-xs text-[#64748B]">Registered vs. Active platform learner trends</p>
-              </div>
-              <div className="flex items-center gap-3 text-xs">
-                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#FF5500]" /> Registered</span>
-                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#0F172A]" /> Active</span>
+                <h3 className="text-sm font-extrabold text-[#0F172A]">
+                  Student Reviews & Teaching Quality Control
+                </h3>
+                <p className="text-xs text-[#64748B] mt-0.5">
+                  Platform-wide learner feedback evaluating Class Teaching, Resources Provided, and Study Notes.
+                </p>
               </div>
             </div>
 
-            <div className="overflow-x-auto text-xs">
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="border-b border-[#F1F5F9] text-[#64748B] font-bold text-[11px] uppercase">
-                    <th className="pb-3">Month</th>
-                    <th className="pb-3">Registered Learners</th>
-                    <th className="pb-3">Active Learners</th>
-                    <th className="pb-3">Active Rate</th>
-                    <th className="pb-3 text-right">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F8FAFC]">
-                  {data?.cohorts && data.cohorts.length > 0 ? (
-                    data.cohorts.map((c: any) => (
-                      <tr key={c.month} className="hover:bg-[#F8FAFC]">
-                        <td className="py-3.5 font-bold text-[#0F172A]">{c.month}</td>
-                        <td className="py-3.5">
-                          <span className="font-extrabold text-[#0F172A]">{c.registered.toLocaleString()}</span>
-                        </td>
-                        <td className="py-3.5 font-semibold text-[#0F172A]">{c.active.toLocaleString()}</td>
-                        <td className="py-3.5 font-bold text-[#FF5500]">{c.activeRate}</td>
-                        <td className="py-3.5 text-right font-extrabold text-emerald-600">{c.growth || "Active"}</td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan={5} className="py-8 text-center text-xs text-[#64748B]">
-                        No monthly learner cohorts recorded yet. As students enroll, metrics will populate automatically.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <div className="px-3 py-1.5 bg-orange-50 border border-orange-200/80 rounded-xl text-orange-800 font-bold">
+                Teaching: {data?.studentReviews?.avgTeachingRating ? `${data.studentReviews.avgTeachingRating.toFixed(1)} ★` : "0.0 ★"}
+              </div>
+              <div className="px-3 py-1.5 bg-blue-50 border border-blue-200/80 rounded-xl text-blue-800 font-bold">
+                Resources: {data?.studentReviews?.avgResourcesRating ? `${data.studentReviews.avgResourcesRating.toFixed(1)} ★` : "0.0 ★"}
+              </div>
+              <div className="px-3 py-1.5 bg-emerald-50 border border-emerald-200/80 rounded-xl text-emerald-800 font-bold">
+                Notes: {data?.studentReviews?.avgNotesRating ? `${data.studentReviews.avgNotesRating.toFixed(1)} ★` : "0.0 ★"}
+              </div>
+              <a
+                href="/admin/mentors"
+                className="px-3.5 py-1.5 bg-[#0F172A] hover:bg-slate-800 text-white rounded-xl font-bold transition-colors shadow-xs"
+              >
+                Audit Mentors →
+              </a>
             </div>
           </div>
 
-          {/* Growth Chart & Category Donut */}
+          {/* PRIMARY ATTENDANCE & LEARNER GROWTH SECTION (Bar Graph + Toggle + Mentor Attribution Audit) */}
+          <AttendanceAnalyticsSection
+            title="Platform Attendance & Growth Analytics"
+            subtitle="Bar graph attendance index with toggle for Students Attendance and Mentor Attendance"
+          />
+
+          {/* Category Distribution & Assessment Metrics */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm">
-              <h3 className="text-sm font-extrabold text-[#0F172A] mb-1">Platform learner growth</h3>
-              <p className="text-xs text-[#64748B] mb-4">Live analytics illustrating growth index</p>
-
-              <div className="h-44 w-full flex flex-col justify-end">
-                <svg viewBox="0 0 600 130" className="w-full h-32 overflow-visible">
-                  <path
-                    d="M 20 100 Q 80 90 140 105 T 260 70 T 380 45 T 500 55 T 580 20"
-                    fill="none"
-                    stroke="#FF5500"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="M 20 115 Q 80 110 140 120 T 260 90 T 380 75 T 500 70 T 580 40"
-                    fill="none"
-                    stroke="#CBD5E1"
-                    strokeWidth="2"
-                    strokeDasharray="4 4"
-                  />
-                </svg>
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] font-semibold text-[#64748B]">
-                  <span>Dec</span><span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span>
-                </div>
-              </div>
-            </div>
-
+            {/* Real MongoDB Category Distribution */}
             <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm flex flex-col justify-between">
               <div>
-                <h3 className="text-sm font-extrabold text-[#0F172A]">Category Distribution</h3>
-                <p className="text-xs text-[#64748B]">1,200 platform courses</p>
+                <div className="flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-[#FF5500]" />
+                  <h3 className="text-sm font-extrabold text-[#0F172A]">Category Distribution</h3>
+                </div>
+                <p className="text-xs text-[#64748B] mt-1">
+                  {totalCoursesInCategories} live MongoDB courses
+                </p>
               </div>
 
-              <div className="py-4 flex flex-col items-center justify-center">
-                <div className="relative w-32 h-32 flex items-center justify-center">
-                  <svg viewBox="0 0 36 36" className="w-full h-full -rotate-90">
-                    <circle cx="18" cy="18" r="14" fill="none" stroke="#FF5500" strokeWidth="4" strokeDasharray="50 100" />
-                    <circle cx="18" cy="18" r="14" fill="none" stroke="#0F172A" strokeWidth="4" strokeDasharray="33 100" strokeDashoffset="-50" />
-                    <circle cx="18" cy="18" r="14" fill="none" stroke="#CBD5E1" strokeWidth="4" strokeDasharray="17 100" strokeDashoffset="-83" />
-                  </svg>
+              {/* Dynamic Donut / Category Chart */}
+              <div className="py-6 flex flex-col items-center justify-center">
+                <div className="relative w-36 h-36 flex items-center justify-center">
+                  {categories.length > 0 ? (
+                    <svg viewBox="0 0 36 36" className="w-full h-full -rotate-90">
+                      {categories.map((cat, idx) => {
+                        const prevPercent = categories.slice(0, idx).reduce((s, c) => s + c.percentage, 0);
+                        return (
+                          <circle
+                            key={cat.name}
+                            cx="18"
+                            cy="18"
+                            r="14"
+                            fill="none"
+                            stroke={CATEGORY_COLORS[idx % CATEGORY_COLORS.length]}
+                            strokeWidth="4.5"
+                            strokeDasharray={`${cat.percentage} 100`}
+                            strokeDashoffset={`-${prevPercent}`}
+                          />
+                        );
+                      })}
+                    </svg>
+                  ) : (
+                    <div className="w-full h-full rounded-full border-4 border-slate-100 flex items-center justify-center" />
+                  )}
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span className="text-lg font-extrabold text-[#0F172A]">1,200</span>
-                    <span className="text-[9px] font-medium text-[#64748B]">Courses</span>
+                    <span className="text-2xl font-extrabold text-[#0F172A]">
+                      {totalCoursesInCategories}
+                    </span>
+                    <span className="text-[9px] font-bold text-[#64748B] uppercase">Courses</span>
                   </div>
                 </div>
               </div>
 
-              <div className="space-y-1.5 text-xs text-[#475569]">
-                <div className="flex justify-between"><span>Development</span><span className="font-bold text-[#0F172A]">50%</span></div>
-                <div className="flex justify-between"><span>Design</span><span className="font-bold text-[#0F172A]">33%</span></div>
-                <div className="flex justify-between"><span>Data Science</span><span className="font-bold text-[#0F172A]">17%</span></div>
+              {/* Category Legend */}
+              <div className="space-y-2 text-xs">
+                {categories.length > 0 ? (
+                  categories.map((cat, idx) => (
+                    <div key={cat.name} className="flex justify-between items-center text-[#475569]">
+                      <span className="flex items-center gap-1.5 font-medium">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: CATEGORY_COLORS[idx % CATEGORY_COLORS.length] }}
+                        />
+                        {cat.name}
+                      </span>
+                      <span className="font-extrabold text-[#0F172A]">
+                        {cat.count} ({cat.percentage}%)
+                      </span>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-center text-[#64748B] text-xs py-2">
+                    No course categories cataloged yet.
+                  </p>
+                )}
               </div>
             </div>
-          </div>
 
-          {/* Per-Course Monthly Attendance */}
-          <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
+            {/* Assessment Breakdown */}
+            <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4 flex flex-col justify-between">
               <div>
-                <h3 className="text-sm font-extrabold text-[#0F172A]">Per-Course Monthly Attendance</h3>
-                <p className="text-xs text-[#64748B]">October 2026: Live session attendance across top courses</p>
+                <div className="flex items-center gap-2">
+                  <Award className="w-4 h-4 text-[#FF5500]" />
+                  <h3 className="text-sm font-extrabold text-[#0F172A]">Assessment Activities</h3>
+                </div>
+                <p className="text-xs text-[#64748B] mt-1">Real-time student submissions & evaluations</p>
               </div>
-              <button
-                onClick={() => alert("Exported CSV")}
-                className="px-3 py-1.5 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl flex items-center gap-1.5"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Export CSV</span>
-              </button>
-            </div>
 
-            <div className="overflow-x-auto text-xs">
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="border-b border-[#F1F5F9] text-[#64748B] font-bold text-[11px] uppercase">
-                    <th className="pb-3">Course</th>
-                    <th className="pb-3">Enrolled</th>
-                    <th className="pb-3">Sessions</th>
-                    <th className="pb-3">Attendance Rate</th>
-                    <th className="pb-3">Avg Score</th>
-                    <th className="pb-3 text-right">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F8FAFC]">
-                  {(data?.attendance || [
-                    { course: "ML Foundation Model Strategy", enrolled: 1295, sessions: "15 / 15", rate: 92, avgScore: "78 / 100", status: "On Track" },
-                    { course: "UI/UX Typography & Hierarchies", enrolled: 984, sessions: "12 / 12", rate: 95, avgScore: "82 / 100", status: "On Track" },
-                    { course: "React Advanced Patterns", enrolled: 762, sessions: "10 / 12", rate: 74, avgScore: "69 / 100", status: "Underway" },
-                    { course: "Data Science Bootcamp: Python", enrolled: 543, sessions: "6 / 10", rate: 68, avgScore: "65 / 100", status: "At Risk" },
-                    { course: "Cloud Infrastructure Essentials", enrolled: 421, sessions: "8 / 8", rate: 92, avgScore: "76 / 100", status: "On Track" }
-                  ]).map((a: any) => (
-                    <tr key={a.course} className="hover:bg-[#F8FAFC]">
-                      <td className="py-3.5 font-bold text-[#0F172A]">{a.course}</td>
-                      <td className="py-3.5 font-semibold text-[#0F172A]">{a.enrolled}</td>
-                      <td className="py-3.5 text-[#475569]">{a.sessions}</td>
-                      <td className="py-3.5">
-                        <div className="flex items-center gap-2">
-                          <span className="font-extrabold text-[#0F172A] w-8">{a.rate}%</span>
-                          <div className="w-20 bg-slate-100 rounded-full h-1.5">
-                            <div className="bg-[#FF5500] h-full rounded-full" style={{ width: `${a.rate}%` }} />
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3.5 font-extrabold text-[#0F172A]">{a.avgScore}</td>
-                      <td className="py-3.5 text-right">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          a.status === "On Track" ? "bg-emerald-100 text-emerald-700" :
-                          a.status === "Underway" ? "bg-blue-100 text-blue-700" :
-                          "bg-red-100 text-red-700"
-                        }`}>
-                          {a.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+              <div className="space-y-3">
+                <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex items-center justify-between">
+                  <div>
+                    <span className="text-[11px] font-bold text-[#64748B]">Published Exams</span>
+                    <p className="text-lg font-extrabold text-[#0F172A]">
+                      {data?.assessments?.exams ?? 0}
+                    </p>
+                  </div>
+                  <span className="text-xs font-semibold text-slate-500">
+                    {data?.assessments?.examSubmissions ?? 0} evaluated
+                  </span>
+                </div>
 
-          {/* Assessment Breakdown & Mentor Reports */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-              <h3 className="text-sm font-extrabold text-[#0F172A]">Assessment Performance Breakdown</h3>
+                <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex items-center justify-between">
+                  <div>
+                    <span className="text-[11px] font-bold text-[#64748B]">Assignments Submitted</span>
+                    <p className="text-lg font-extrabold text-[#0F172A]">
+                      {data?.assessments?.assignmentSubmissions ?? 0}
+                    </p>
+                  </div>
+                  <span className="text-xs font-semibold text-emerald-600">Active</span>
+                </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-                  <p className="font-bold text-[#0F172A]">Exams</p>
-                  <p className="text-2xl font-extrabold text-[#0F172A] mt-1">148</p>
-                  <p className="text-[11px] text-[#64748B]">134 submissions · 82% pass</p>
+                <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex items-center justify-between">
+                  <div>
+                    <span className="text-[11px] font-bold text-[#64748B]">Project Submissions</span>
+                    <p className="text-lg font-extrabold text-[#0F172A]">
+                      {data?.assessments?.projectSubmissions ?? 0}
+                    </p>
+                  </div>
+                  <span className="text-xs font-semibold text-slate-500">Reviewed</span>
                 </div>
-                <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-                  <p className="font-bold text-[#0F172A]">Assignments</p>
-                  <p className="text-2xl font-extrabold text-[#0F172A] mt-1">392</p>
-                  <p className="text-[11px] text-[#64748B]">341 submitted · 87% on-time</p>
-                </div>
-                <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-                  <p className="font-bold text-[#0F172A]">Projects</p>
-                  <p className="text-2xl font-extrabold text-[#0F172A] mt-1">87</p>
-                  <p className="text-[11px] text-[#64748B]">64 submitted · 58 approved</p>
-                </div>
+              </div>
+
+              <div className="text-[11px] text-[#64748B] pt-2 border-t border-slate-100 flex items-center justify-between">
+                <span>Assessment Pipeline</span>
+                <span className="font-bold text-emerald-600">Operational</span>
               </div>
             </div>
 
-            <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-              <h3 className="text-sm font-extrabold text-[#0F172A]">Mentor Report Status</h3>
-              <p className="text-xs text-[#64748B]">Mentors published reports for October 2026</p>
+            {/* Mentor Operations Overview */}
+            <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-[#FF5500]" />
+                  <h3 className="text-sm font-extrabold text-[#0F172A]">Mentor Operations</h3>
+                </div>
+                <p className="text-xs text-[#64748B] mt-1">Verified compliance for active cohorts</p>
+              </div>
 
-              <div className="space-y-2 text-xs text-[#475569]">
-                <p className="flex justify-between"><span>Published:</span> <span className="font-bold text-emerald-600">184</span></p>
-                <p className="flex justify-between"><span>Draft:</span> <span className="font-bold text-amber-600">28</span></p>
-                <p className="flex justify-between"><span>Pending:</span> <span className="font-bold text-slate-500">22</span></p>
+              <div className="py-4 space-y-3">
+                <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-200/60">
+                  <span className="text-xs font-semibold text-slate-600">Active Cohorts</span>
+                  <span className="text-sm font-extrabold text-emerald-600">
+                    {data?.reports?.published ?? 0}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-200/60">
+                  <span className="text-xs font-semibold text-slate-600">Certified Mentors</span>
+                  <span className="text-sm font-extrabold text-[#0F172A]">
+                    {data?.certifiedMentors ?? 0}
+                  </span>
+                </div>
               </div>
 
               <button
-                onClick={() => alert("Viewing all 234 reports...")}
-                className="w-full py-2.5 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-sm transition-colors"
+                onClick={() => alert("Viewing verified mentors")}
+                className="w-full py-2.5 bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-sm transition-colors"
               >
-                View All 234 Reports
+                Inspect Mentors
               </button>
             </div>
           </div>

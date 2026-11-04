@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getCollection } from '@/lib/server/db';
+import { getDb } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
 import { MentorProfile, User } from '@/lib/server/types';
 import { ObjectId } from 'mongodb';
@@ -15,26 +15,96 @@ export async function POST(
       return NextResponse.json({ error: authResult.error || 'Forbidden' }, { status: 403 });
     }
 
-    const profilesCol = await getCollection<MentorProfile>('mentor_profiles');
-    const usersCol = await getCollection<User>('users');
+    const db = await getDb();
+    const profilesCol = db.collection<MentorProfile>('mentor_profiles');
+    const usersCol = db.collection<User>('users');
 
-    await profilesCol.updateOne(
-      { userId },
-      { $set: { kycStatus: 'VERIFIED', updatedAt: Date.now() } },
-      { upsert: true }
-    );
-
-    let userFilter: any = {};
+    let objId: ObjectId | null = null;
     try {
-      userFilter = { _id: new ObjectId(userId) };
+      if (ObjectId.isValid(userId)) {
+        objId = new ObjectId(userId);
+      }
     } catch {
-      userFilter = { id: userId };
+      // not ObjectId
     }
-    await usersCol.updateOne(userFilter, {
-      $set: { status: 'Active', updatedAt: Date.now() },
+
+    const mentorProfile = await profilesCol.findOne({
+      $or: [
+        ...(objId ? [{ _id: objId as any }] : []),
+        { id: userId },
+        { userId: userId },
+        { contactEmail: userId.toLowerCase().trim() },
+        { email: userId.toLowerCase().trim() },
+      ],
     });
 
-    return NextResponse.json({ success: true, message: 'Mentor KYC approved' });
+    const targetEmail = (
+      mentorProfile?.contactEmail ||
+      (mentorProfile as any)?.email ||
+      (userId.includes('@') ? userId : '')
+    )
+      .toLowerCase()
+      .trim();
+    const targetUserId = mentorProfile?.userId || (objId ? objId.toString() : userId);
+
+    const now = Date.now();
+
+    const mentorProfileOrConditions: any[] = [
+      ...(objId ? [{ _id: objId as any }] : []),
+      { id: userId },
+      { userId: userId },
+      ...(targetUserId ? [{ userId: targetUserId }, { id: targetUserId }] : []),
+      ...(targetEmail ? [{ contactEmail: targetEmail }, { email: targetEmail }] : []),
+    ];
+
+    await profilesCol.updateMany(
+      { $or: mentorProfileOrConditions },
+      {
+        $set: {
+          kycStatus: 'VERIFIED',
+          status: 'Active',
+          isRevoked: false,
+          updatedAt: now,
+        },
+        $unset: {
+          revocationReason: '',
+          revokedAt: '',
+        },
+      }
+    );
+
+    const userOrConditions: any[] = [];
+    if (objId) userOrConditions.push({ _id: objId as any });
+    if (targetUserId) {
+      userOrConditions.push({ id: targetUserId });
+      try {
+        if (ObjectId.isValid(targetUserId)) {
+          userOrConditions.push({ _id: new ObjectId(targetUserId) as any });
+        }
+      } catch {}
+    }
+    if (targetEmail) {
+      userOrConditions.push({ email: targetEmail });
+    }
+
+    if (userOrConditions.length > 0) {
+      await usersCol.updateMany(
+        { $or: userOrConditions },
+        {
+          $set: {
+            status: 'Active',
+            isRevoked: false,
+            updatedAt: now,
+          },
+          $unset: {
+            revocationReason: '',
+            revokedAt: '',
+          },
+        }
+      );
+    }
+
+    return NextResponse.json({ success: true, message: 'Mentor KYC approved and access activated' });
   } catch (error: any) {
     console.error('Error approving mentor:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

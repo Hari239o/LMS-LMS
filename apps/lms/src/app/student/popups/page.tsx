@@ -10,17 +10,18 @@ export default function StudentPopups() {
     <div className="min-h-screen bg-[#F9FAFB] font-outfit flex">
       <Sidebar role="student" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col h-screen overflow-y-auto w-full p-4 lg:p-8">
+      <main className="flex-1 lg:ml-[260px] flex flex-col h-screen overflow-y-auto w-full min-w-0 p-4 lg:p-8">
         
-        <header className="mb-8 flex items-center justify-between">
+        <header className="mb-6 lg:mb-8 flex items-center justify-between">
           <div>
             <button
-              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg mb-4"
+              className="lg:hidden p-2.5 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg mb-4 min-w-[44px] min-h-[44px] flex items-center justify-center"
               onClick={() => setIsSidebarOpen(true)}
+              aria-label="Open sidebar"
             >
               <Menu size={24} />
             </button>
-            <h1 className="text-2xl font-extrabold text-gray-900 mb-2">Student pop-ups · Learning operations</h1>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900 mb-2">Student pop-ups · Learning operations</h1>
             <p className="text-xs text-gray-500">Natural-scale dialog collection · Illustrative states · No working transactions or authorization</p>
           </div>
         </header>

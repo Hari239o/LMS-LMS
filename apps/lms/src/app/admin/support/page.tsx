@@ -9,8 +9,20 @@ import {
   Send, 
   CheckCircle, 
   RefreshCw, 
-  X 
+  X,
+  Clock,
+  MessageSquare,
+  ShieldCheck,
+  AlertCircle
 } from "lucide-react";
+
+interface TicketReply {
+  id?: string;
+  sender?: string;
+  senderName?: string;
+  text: string;
+  createdAt?: number;
+}
 
 interface TicketItem {
   id?: string;
@@ -19,12 +31,17 @@ interface TicketItem {
   studentName?: string;
   studentEmail?: string;
   courseName?: string;
+  category?: string;
   priority?: string;
   status: string;
   date?: string;
   message?: string;
   description?: string;
   reply?: string;
+  replies?: TicketReply[];
+  createdAt?: number;
+  updatedAt?: number;
+  resolvedAt?: number;
 }
 
 export default function AdminSupportPage() {
@@ -36,23 +53,33 @@ export default function AdminSupportPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
 
-  // Selected ticket
+  // Selected ticket & reply state
   const [selectedTicket, setSelectedTicket] = useState<TicketItem | null>(null);
   const [replyText, setReplyText] = useState("");
   const [sendingReply, setSendingReply] = useState(false);
   const [resolving, setResolving] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 4000);
+  };
 
   const loadTickets = useCallback(async (isManual = false) => {
     try {
       if (isManual) setRefreshing(true);
-      else setLoading(true);
       const data = await getAdminSupportTickets();
       const valid = Array.isArray(data) ? (data as TicketItem[]) : [];
       setTickets(valid);
-      if (valid.length > 0) {
-        setSelectedTicket((prev) => prev || valid[0]);
-        setReplyText((prev) => prev || valid[0].reply || "");
-      }
+
+      // Keep selected ticket synchronized
+      setSelectedTicket((prev) => {
+        if (!prev) return valid[0] || null;
+        const matching = valid.find(
+          (t) => (t.id && t.id === prev.id) || (t.ticketId && t.ticketId === prev.ticketId)
+        );
+        return matching || valid[0] || null;
+      });
     } catch (err) {
       console.error("Error loading tickets:", err);
     } finally {
@@ -61,46 +88,38 @@ export default function AdminSupportPage() {
     }
   }, []);
 
+  // Initial load
   useEffect(() => {
-    let ignore = false;
-    getAdminSupportTickets()
-      .then((data) => {
-        if (!ignore) {
-          const valid = Array.isArray(data) ? (data as TicketItem[]) : [];
-          setTickets(valid);
-          if (valid.length > 0) {
-            setSelectedTicket((prev) => prev || valid[0]);
-            setReplyText((prev) => prev || valid[0].reply || "");
-          }
-        }
-      })
-      .catch((err) => {
-        console.error("Error loading tickets:", err);
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
-    return () => {
-      ignore = true;
-    };
-  }, []);
+    loadTickets();
+  }, [loadTickets]);
+
+  // Background auto-refresh polling every 10 seconds to catch new student tickets dynamically
+  useEffect(() => {
+    const timer = setInterval(() => {
+      loadTickets(false);
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [loadTickets]);
 
   const filteredTickets = useMemo(() => {
     return tickets.filter((t) => {
-      const q = searchQuery.toLowerCase();
+      const q = searchQuery.toLowerCase().trim();
       const matchesSearch = 
         !q || 
         (t.ticketId && t.ticketId.toLowerCase().includes(q)) ||
         (t.subject && t.subject.toLowerCase().includes(q)) ||
         (t.studentName && t.studentName.toLowerCase().includes(q)) ||
-        (t.description && t.description.toLowerCase().includes(q));
+        (t.studentEmail && t.studentEmail.toLowerCase().includes(q)) ||
+        (t.description && t.description.toLowerCase().includes(q)) ||
+        (t.courseName && t.courseName.toLowerCase().includes(q));
 
       const matchesPriority = priorityFilter === "ALL" || t.priority === priorityFilter;
 
+      const isResolved = t.status === "Resolved" || t.status === "RESOLVED";
       const matchesTab = 
         activeTab === "all" ||
-        (activeTab === "open" && t.status !== "Resolved" && t.status !== "RESOLVED") ||
-        (activeTab === "resolved" && (t.status === "Resolved" || t.status === "RESOLVED"));
+        (activeTab === "open" && !isResolved) ||
+        (activeTab === "resolved" && isResolved);
 
       return matchesSearch && matchesPriority && matchesTab;
     });
@@ -108,14 +127,48 @@ export default function AdminSupportPage() {
 
   const handleSendReply = async () => {
     const ticketId = selectedTicket?.id || selectedTicket?.ticketId;
-    if (!ticketId || !replyText.trim()) return;
+    if (!ticketId || !replyText.trim() || !selectedTicket) return;
+
+    const trimmed = replyText.trim();
     try {
       setSendingReply(true);
-      await replyAdminSupportTicket(ticketId, replyText);
-      alert("Reply sent to learner!");
-      loadTickets(true);
-    } catch {
-      alert("Failed to send reply");
+      await replyAdminSupportTicket(ticketId, trimmed);
+
+      // Create new reply object
+      const newReplyItem: TicketReply = {
+        id: `reply-${Date.now()}`,
+        sender: "admin",
+        senderName: "Alexander Mercer (Super Admin)",
+        text: trimmed,
+        createdAt: Date.now(),
+      };
+
+      // Optimistic update of selectedTicket
+      const updatedSelected: TicketItem = {
+        ...selectedTicket,
+        reply: trimmed,
+        status: "In Progress",
+        replies: [...(selectedTicket.replies || []), newReplyItem],
+        updatedAt: Date.now(),
+      };
+      setSelectedTicket(updatedSelected);
+
+      // Optimistic update of tickets list
+      setTickets((prev) =>
+        prev.map((t) =>
+          (t.id && t.id === selectedTicket.id) || (t.ticketId && t.ticketId === selectedTicket.ticketId)
+            ? updatedSelected
+            : t
+        )
+      );
+
+      setReplyText("");
+      showToast("Official response sent to student!");
+      // Background sync
+      loadTickets(false);
+    } catch (err) {
+      console.error("Failed to send reply:", err);
+      showToast("Failed to send reply. Please try again.");
     } finally {
       setSendingReply(false);
     }
@@ -124,34 +177,67 @@ export default function AdminSupportPage() {
   const handleResolve = async () => {
     const ticketId = selectedTicket?.id || selectedTicket?.ticketId;
     if (!ticketId || !selectedTicket) return;
+
     try {
       setResolving(true);
       await resolveAdminSupportTicket(ticketId);
-      alert("Ticket resolved successfully!");
-      setSelectedTicket({ ...selectedTicket, status: "Resolved" });
-      loadTickets(true);
-    } catch {
-      alert("Failed to resolve ticket");
+
+      const resolveNote: TicketReply = {
+        id: `res-${Date.now()}`,
+        sender: "admin",
+        senderName: "Alexander Mercer (Super Admin)",
+        text: "Ticket has been officially resolved by administrator.",
+        createdAt: Date.now(),
+      };
+
+      const updatedSelected: TicketItem = {
+        ...selectedTicket,
+        status: "Resolved",
+        resolvedAt: Date.now(),
+        replies: [...(selectedTicket.replies || []), resolveNote],
+      };
+      setSelectedTicket(updatedSelected);
+
+      setTickets((prev) =>
+        prev.map((t) =>
+          (t.id && t.id === selectedTicket.id) || (t.ticketId && t.ticketId === selectedTicket.ticketId)
+            ? updatedSelected
+            : t
+        )
+      );
+
+      showToast("Ticket marked as Resolved successfully!");
+      loadTickets(false);
+    } catch (err) {
+      console.error("Failed to resolve ticket:", err);
+      showToast("Failed to mark ticket as resolved.");
     } finally {
       setResolving(false);
     }
   };
 
+  const openTicketsCount = tickets.filter(
+    (t) => t.status !== "Resolved" && t.status !== "RESOLVED"
+  ).length;
+  const resolvedTicketsCount = tickets.filter(
+    (t) => t.status === "Resolved" || t.status === "RESOLVED"
+  ).length;
+
   return (
-    <div className="flex h-screen bg-[#F8FAFC] font-['Outfit',sans-serif] overflow-hidden">
+    <div className="flex h-screen h-[100dvh] bg-[#F8FAFC] bg-dot-grid font-['Outfit',sans-serif] overflow-hidden">
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-[#F8FAFC] bg-dot-grid custom-scrollbar">
         <AdminHeader
           title="Support & Escalations Center"
-          subtitle="Real-time learner inquiries, technical issues and mentor escalation tickets from MongoDB."
+          subtitle="Real-time learner inquiries, technical issues and mentor escalation tickets from MongoDB Atlas."
           onOpenMobile={() => setMobileOpen(true)}
           actions={
             <div className="flex items-center gap-2">
               <button
                 onClick={() => loadTickets(true)}
-                title="Refresh support tickets"
-                className="p-2 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-slate-700 rounded-xl transition-colors"
+                title="Refresh support tickets from MongoDB"
+                className="p-2 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-slate-700 rounded-xl transition-colors cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-[#FF5500]" : ""}`} />
               </button>
@@ -159,18 +245,26 @@ export default function AdminSupportPage() {
           }
         />
 
-        <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
+        {/* Floating Toast Alert */}
+        {toastMessage && (
+          <div className="fixed top-5 right-5 z-50 flex items-center gap-2 bg-[#0F172A] text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 animate-in fade-in slide-in-from-top-2 duration-200">
+            <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span className="text-xs font-semibold">{toastMessage}</span>
+          </div>
+        )}
+
+        <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto min-w-0">
           {/* Navigation Tabs */}
           <div className="flex items-center gap-2 border-b border-[#E2E8F0] overflow-x-auto pb-1">
             {[
               { id: "all", label: `All Tickets (${tickets.length})` },
-              { id: "open", label: `Open Tickets (${tickets.filter(t => t.status !== "Resolved" && t.status !== "RESOLVED").length})` },
-              { id: "resolved", label: `Resolved (${tickets.filter(t => t.status === "Resolved" || t.status === "RESOLVED").length})` },
+              { id: "open", label: `Open Tickets (${openTicketsCount})` },
+              { id: "resolved", label: `Resolved (${resolvedTicketsCount})` },
             ].map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as "all" | "open" | "resolved")}
-                className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                   activeTab === tab.id
                     ? "bg-[#FFF4ED] text-[#FF5500] border-b-2 border-[#FF5500]"
                     : "text-[#64748B] hover:text-[#0F172A] hover:bg-slate-100"
@@ -190,7 +284,7 @@ export default function AdminSupportPage() {
                 placeholder="Search ticket ID, student name or issue..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-8 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-[#0F172A] outline-none focus:border-[#FF5500]"
+                className="w-full pl-9 pr-8 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-[#0F172A] outline-none focus:border-[#FF5500] transition-colors"
               />
               {searchQuery && (
                 <button
@@ -206,7 +300,7 @@ export default function AdminSupportPage() {
               <select
                 value={priorityFilter}
                 onChange={(e) => setPriorityFilter(e.target.value)}
-                className="px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-semibold text-[#475569] outline-none"
+                className="px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-semibold text-[#475569] outline-none cursor-pointer"
               >
                 <option value="ALL">All Priorities</option>
                 <option value="HIGH">High Priority</option>
@@ -218,82 +312,109 @@ export default function AdminSupportPage() {
 
           {/* Content Layout */}
           {loading ? (
-            <div className="py-20 text-center text-xs text-slate-400">Loading live support tickets from MongoDB Atlas...</div>
+            <div className="py-24 text-center space-y-2">
+              <RefreshCw className="w-6 h-6 animate-spin text-[#FF5500] mx-auto" />
+              <p className="text-xs text-slate-500 font-medium">Connecting to MongoDB Atlas...</p>
+            </div>
           ) : tickets.length === 0 ? (
             <div className="p-16 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm text-center space-y-3">
-              <CheckCircle className="w-10 h-10 text-emerald-500 mx-auto" />
-              <h4 className="text-base font-extrabold text-[#0F172A]">No Support Tickets</h4>
+              <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+                <CheckCircle className="w-6 h-6" />
+              </div>
+              <h4 className="text-base font-extrabold text-[#0F172A]">All Clear! No Support Tickets</h4>
               <p className="text-xs text-[#64748B] max-w-sm mx-auto">
-                Student and mentor inquiries submitted from the learning platform will appear in this queue in real-time.
+                No active or pending tickets in the queue. When students raise tickets on the LMS Help Center, they will arrive here automatically in real-time.
               </p>
+            </div>
+          ) : filteredTickets.length === 0 ? (
+            <div className="p-12 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm text-center space-y-3">
+              <MessageSquare className="w-8 h-8 text-slate-300 mx-auto" />
+              <h4 className="text-sm font-bold text-[#0F172A]">No Matching Tickets</h4>
+              <p className="text-xs text-[#64748B]">
+                No tickets found for your current search query or filter selection.
+              </p>
+              <button
+                onClick={() => { setSearchQuery(""); setPriorityFilter("ALL"); setActiveTab("all"); }}
+                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 rounded-lg transition-colors cursor-pointer"
+              >
+                Reset Filters
+              </button>
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Left Col: Ticket Queue */}
+              {/* Left Column: Ticket Queue */}
               <div className="space-y-4">
                 <div className="p-5 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-extrabold text-[#0F172A]">Ticket Queue</h3>
                     <span className="text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-lg">
-                      {filteredTickets.length} tickets
+                      {filteredTickets.length} {filteredTickets.length === 1 ? "ticket" : "tickets"}
                     </span>
                   </div>
 
-                  <div className="space-y-2 text-xs pt-1">
-                    {filteredTickets.map((t) => (
-                      <div
-                        key={t.id}
-                        onClick={() => {
-                          setSelectedTicket(t);
-                          setReplyText(t.reply || "");
-                        }}
-                        className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
-                          selectedTicket?.id === t.id
-                            ? "bg-[#FFF4ED] border-[#FF5500] shadow-sm"
-                            : "bg-[#F8FAFC] border-[#E2E8F0] hover:border-slate-300"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="font-bold text-[#0F172A] truncate">{t.subject}</p>
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
-                            t.priority === "HIGH" ? "bg-red-100 text-red-700" :
-                            t.priority === "MEDIUM" ? "bg-amber-100 text-amber-700" :
-                            "bg-slate-100 text-slate-700"
-                          }`}>
-                            {t.priority}
-                          </span>
+                  <div className="space-y-2 text-xs pt-1 max-h-[calc(100vh-340px)] overflow-y-auto custom-scrollbar pr-1">
+                    {filteredTickets.map((t) => {
+                      const isSelected = selectedTicket?.id === t.id || selectedTicket?.ticketId === t.ticketId;
+                      const isResolved = t.status === "Resolved" || t.status === "RESOLVED";
+
+                      return (
+                        <div
+                          key={t.id || t.ticketId}
+                          onClick={() => {
+                            setSelectedTicket(t);
+                          }}
+                          className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
+                            isSelected
+                              ? "bg-[#FFF4ED] border-[#FF5500] shadow-xs"
+                              : "bg-[#F8FAFC] border-[#E2E8F0] hover:border-slate-300 hover:bg-white"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="font-bold text-[#0F172A] truncate">{t.subject}</p>
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                              t.priority === "HIGH" ? "bg-red-100 text-red-700" :
+                              t.priority === "MEDIUM" ? "bg-amber-100 text-amber-700" :
+                              "bg-slate-100 text-slate-700"
+                            }`}>
+                              {t.priority}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between text-[11px] text-[#64748B] mt-2">
+                            <span className="truncate max-w-[150px]">{t.studentName}</span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className={`w-1.5 h-1.5 rounded-full ${isResolved ? "bg-emerald-500" : "bg-blue-500"}`} />
+                              <span className="font-mono text-[10px]">{t.ticketId}</span>
+                            </div>
+                          </div>
                         </div>
-                        <div className="flex items-center justify-between text-[11px] text-[#64748B] mt-2">
-                          <span>{t.studentName}</span>
-                          <span className="font-mono text-[10px]">{t.ticketId}</span>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </div>
 
-              {/* Right 2 Cols: Ticket Details & Action */}
+              {/* Right 2 Columns: Selected Ticket Conversation & Official Response */}
               <div className="lg:col-span-2 space-y-6">
                 {selectedTicket ? (
                   <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-5">
+                    {/* Ticket Header */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
                       <div>
                         <h3 className="text-base font-extrabold text-[#0F172A]">{selectedTicket.subject}</h3>
                         <p className="text-xs text-[#64748B] mt-0.5 font-mono">
-                          Ticket ID: {selectedTicket.ticketId} · Requester: {selectedTicket.studentName}
+                          Ticket ID: {selectedTicket.ticketId} · Requester: {selectedTicket.studentName} {selectedTicket.studentEmail ? `(${selectedTicket.studentEmail})` : ""}
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className={`px-2.5 py-0.5 rounded font-bold text-[10px] ${
                           selectedTicket.priority === "HIGH" ? "bg-red-100 text-red-700" :
                           selectedTicket.priority === "MEDIUM" ? "bg-amber-100 text-amber-700" :
                           "bg-slate-100 text-slate-700"
                         }`}>
                           ● {selectedTicket.priority} Priority
                         </span>
-                        <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${
+                        <span className={`px-2.5 py-0.5 rounded font-bold text-[10px] ${
                           selectedTicket.status === "Resolved" || selectedTicket.status === "RESOLVED"
                             ? "bg-emerald-100 text-emerald-700"
                             : "bg-blue-100 text-blue-700"
@@ -303,20 +424,90 @@ export default function AdminSupportPage() {
                       </div>
                     </div>
 
-                    {/* Inquiry Description */}
-                    <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl space-y-2 text-xs">
-                      <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-full bg-slate-200 text-slate-700 font-bold flex items-center justify-center text-[10px]">
-                          {selectedTicket.studentName ? selectedTicket.studentName.charAt(0) : "S"}
-                        </div>
-                        <span className="font-bold text-[#0F172A]">{selectedTicket.studentName}</span>
-                      </div>
-                      <p className="text-[#334155] leading-relaxed pl-8">
-                        {selectedTicket.description}
-                      </p>
+                    {/* Meta Info Bar: Course & Category */}
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#64748B] bg-[#F8FAFC] p-2.5 rounded-xl border border-slate-100">
+                      <span className="font-bold text-[#0F172A]">Course:</span>
+                      <span className="font-medium">{selectedTicket.courseName || "General LMS Platform"}</span>
+                      <span className="text-slate-300">|</span>
+                      <span className="font-bold text-[#0F172A]">Category:</span>
+                      <span className="font-medium">{selectedTicket.category || "General Support"}</span>
                     </div>
 
-                    {/* Reply Section */}
+                    {/* Interactive Message Thread */}
+                    <div className="space-y-3 max-h-[380px] overflow-y-auto custom-scrollbar pr-1">
+                      {/* Initial Student Message */}
+                      <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl space-y-2 text-xs">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <div className="w-6 h-6 rounded-full bg-slate-200 text-slate-700 font-bold flex items-center justify-center text-[10px]">
+                              {selectedTicket.studentName ? selectedTicket.studentName.charAt(0).toUpperCase() : "S"}
+                            </div>
+                            <span className="font-bold text-[#0F172A]">{selectedTicket.studentName || "Student"}</span>
+                          </div>
+                          <span className="text-[10px] text-slate-400 font-mono">
+                            {selectedTicket.createdAt ? new Date(selectedTicket.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "Initial inquiry"}
+                          </span>
+                        </div>
+                        <p className="text-[#334155] leading-relaxed pl-8 whitespace-pre-wrap">
+                          {selectedTicket.description}
+                        </p>
+                      </div>
+
+                      {/* Subsequent Replies (Follow-ups & Admin Responses) */}
+                      {selectedTicket.replies && selectedTicket.replies.length > 0 && (
+                        selectedTicket.replies.slice(1).map((r, idx) => {
+                          const isAdmin = r.sender === "admin" || (r.senderName && r.senderName.toLowerCase().includes("admin"));
+                          return (
+                            <div
+                              key={r.id || idx}
+                              className={`p-4 rounded-xl border text-xs space-y-2 transition-all ${
+                                isAdmin
+                                  ? "bg-emerald-50/60 border-emerald-200"
+                                  : "bg-[#F8FAFC] border-[#E2E8F0]"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                  <div className={`w-6 h-6 rounded-full font-bold flex items-center justify-center text-[10px] ${
+                                    isAdmin ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-700"
+                                  }`}>
+                                    {isAdmin ? "A" : (r.senderName ? r.senderName.charAt(0).toUpperCase() : "S")}
+                                  </div>
+                                  <div className="flex items-center gap-1.5">
+                                    <span className={`font-bold ${isAdmin ? "text-emerald-900" : "text-[#0F172A]"}`}>
+                                      {r.senderName || (isAdmin ? "Alexander Mercer" : "Student")}
+                                    </span>
+                                    {isAdmin && (
+                                      <span className="text-[9px] font-extrabold uppercase bg-emerald-200/80 text-emerald-800 px-1.5 py-0.5 rounded">
+                                        Super Admin
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                <span className="text-[10px] text-slate-400 font-mono">
+                                  {r.createdAt ? new Date(r.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ""}
+                                </span>
+                              </div>
+                              <p className={`leading-relaxed pl-8 whitespace-pre-wrap ${
+                                isAdmin ? "text-emerald-950 font-medium" : "text-[#334155]"
+                              }`}>
+                                {r.text}
+                              </p>
+                            </div>
+                          );
+                        })
+                      )}
+
+                      {/* Resolution Banner */}
+                      {(selectedTicket.status === "Resolved" || selectedTicket.status === "RESOLVED") && (
+                        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-2 text-xs text-emerald-800 font-semibold">
+                          <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                          <span>This ticket has been officially resolved.</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Reply Action Section */}
                     <div className="space-y-3 pt-2">
                       <label className="block text-xs font-bold text-[#0F172A]">
                         Send Official Response
@@ -325,22 +516,22 @@ export default function AdminSupportPage() {
                         rows={4}
                         value={replyText}
                         onChange={(e) => setReplyText(e.target.value)}
-                        placeholder="Type an official resolution or reply for this learner..."
+                        placeholder="Type an official resolution, guidance, or reply for this learner..."
                         className="w-full p-3 bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#FF5500] focus:bg-white rounded-xl text-xs text-[#0F172A] outline-none transition-colors"
                       />
 
                       <div className="flex items-center justify-end gap-3 pt-2">
                         <button
                           onClick={handleResolve}
-                          disabled={resolving || selectedTicket.status === "Resolved"}
-                          className="px-4 py-2 border border-[#E2E8F0] hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl transition-colors disabled:opacity-50"
+                          disabled={resolving || selectedTicket.status === "Resolved" || selectedTicket.status === "RESOLVED"}
+                          className="px-4 py-2 border border-[#E2E8F0] hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
                         >
-                          {resolving ? "Resolving..." : selectedTicket.status === "Resolved" ? "Already Resolved" : "Mark as Resolved"}
+                          {resolving ? "Resolving..." : selectedTicket.status === "Resolved" || selectedTicket.status === "RESOLVED" ? "Marked as Resolved" : "Mark as Resolved"}
                         </button>
                         <button
                           onClick={handleSendReply}
                           disabled={sendingReply || !replyText.trim()}
-                          className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5 disabled:opacity-50"
+                          className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                         >
                           <Send className="w-3.5 h-3.5" />
                           <span>{sendingReply ? "Sending..." : "Send Reply"}</span>
@@ -361,3 +552,4 @@ export default function AdminSupportPage() {
     </div>
   );
 }
+

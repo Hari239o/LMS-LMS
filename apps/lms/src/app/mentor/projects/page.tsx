@@ -1,757 +1,912 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import Sidebar from "@/components/dashboard/Sidebar";
 import {
   getMentorProjects,
-  saveMentorProject,
-  getMentorProjectSubmissions,
-  gradeMentorProjectSubmission,
+  getMentorCourses,
+  getMentorStudents,
+  uploadMentorFile,
+  deleteMentorProject,
+  fetchWithAuth,
 } from "@/lib/api";
 import {
   Bell,
   Menu,
-  ChevronDown,
-  UploadCloud,
-  CheckCircle,
+  FileText,
+  Upload,
+  Download,
+  Trash2,
+  Calendar,
+  User,
+  Users,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  X,
+  Search,
+  Briefcase,
 } from "lucide-react";
 
-interface MilestoneItem {
-  name: string;
-  dueDate: string;
-  deliverable: string;
-}
-
-interface RubricItem {
-  rubric: string;
-  weight: string;
-  focus: string;
-}
-
-interface ProjectSubmission {
+interface ProjectRecord {
   id: string;
-  learner: string;
-  learnerId: string;
-  version: string;
-  submitted: string;
-  gradingState: string;
-  score1: number;
-  score2: number;
-  score3: number;
-  totalScore: number;
-  feedback: string;
+  title: string;
+  assignTo: "COURSE" | "INDIVIDUAL";
+  courseId?: string;
+  courseTitle: string;
+  studentId?: string;
+  studentName?: string;
+  studentEmail?: string;
+  pdfUrl: string;
+  pdfFileName: string;
+  pdfSize?: number;
+  description?: string;
+  dueDate?: string;
+  deadline?: string;
+  createdAt?: number;
+  status?: string;
 }
 
-const MILESTONES: MilestoneItem[] = [
-  {
-    name: "Architecture proposal",
-    dueDate: "20 Oct",
-    deliverable: "Interface & README",
-  },
-  {
-    name: "Working client",
-    dueDate: "25 Oct",
-    deliverable: "Repository / ZIP",
-  },
-  {
-    name: "Tests & reflection",
-    dueDate: "30 Oct",
-    deliverable: "Tests + report",
-  },
-];
-
-const RUBRICS: RubricItem[] = [
-  {
-    rubric: "Type safety",
-    weight: "40%",
-    focus: "Generics & constraints",
-  },
-  {
-    rubric: "Tests & reliability",
-    weight: "35%",
-    focus: "Failure handling",
-  },
-  {
-    rubric: "Documentation",
-    weight: "25%",
-    focus: "Usability & rationale",
-  },
-];
-
-const SUBMISSIONS: ProjectSubmission[] = [
-  {
-    id: "1",
-    learner: "Linus W.",
-    learnerId: "GNX-STU-S101",
-    version: "client-v2.zip",
-    submitted: "13 Oct, 18:10",
-    gradingState: "Graded · 96",
-    score1: 39,
-    score2: 34,
-    score3: 23,
-    totalScore: 96,
-    feedback: "Exceptional architecture and comprehensive unit coverage.",
-  },
-  {
-    id: "2",
-    learner: "Maria R.",
-    learnerId: "GNX-STU-S102",
-    version: "api-client.zip",
-    submitted: "13 Oct, 20:25",
-    gradingState: "Graded · 90",
-    score1: 37,
-    score2: 31,
-    score3: 22,
-    totalScore: 90,
-    feedback: "Great interface design. Add edge case tests for null values.",
-  },
-  {
-    id: "3",
-    learner: "Priya K.",
-    learnerId: "GNX-STU-S103",
-    version: "client-tests.zip",
-    submitted: "14 Oct, 08:45",
-    gradingState: "In review",
-    score1: 36,
-    score2: 30,
-    score3: 22,
-    totalScore: 88,
-    feedback:
-      "Good generic constraints and clear API surface. Add retries for transient errors and cover timeout behavior in your tests.",
-  },
-  {
-    id: "4",
-    learner: "Noah D.",
-    learnerId: "GNX-STU-S104",
-    version: "client-v1.zip",
-    submitted: "12 Oct, 21:00",
-    gradingState: "Resubmit requested",
-    score1: 24,
-    score2: 20,
-    score3: 15,
-    totalScore: 59,
-    feedback: "Missing automated tests. Please review the rubric and resubmit.",
-  },
-];
+interface ProjectSubmissionRecord {
+  id: string;
+  projectBriefId?: string;
+  projectTitle?: string;
+  courseTitle?: string;
+  studentName?: string;
+  studentEmail?: string;
+  submissionPdfUrl?: string;
+  submissionPdfName?: string;
+  repoUrl?: string;
+  notes?: string;
+  grade?: number | string;
+  feedback?: string;
+  status?: string;
+  submittedAt?: number;
+}
 
 export default function MentorProjectsPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"brief" | "submissions" | "history">("brief");
+  const [projects, setProjects] = useState<ProjectRecord[]>([]);
+  const [submissions, setSubmissions] = useState<ProjectSubmissionRecord[]>([]);
+  const [courses, setCourses] = useState<Array<{ id: string; title: string }>>([]);
+  const [students, setStudents] = useState<Array<{ id: string; name: string; course: string; email?: string }>>([]);
 
-  const [selectedCourse] = useState("Ultimate TypeScript 5 Bootcamp");
-  const [selectedMonth] = useState("October");
-  const [selectedYear] = useState("2026");
+  // Tabs
+  const [activeTab, setActiveTab] = useState<"projects" | "submissions">("projects");
+  const [searchQuery, setSearchQuery] = useState("");
 
-  // Brief Form State
-  const [projectTitle, setProjectTitle] = useState("Build a type-safe API client");
-  const [outcomes, setOutcomes] = useState(
-    "Create a reusable TypeScript API client using generics, typed error handling and a documented public interface. Include tests and explain your architectural trade-offs."
-  );
-  const [releaseDate, setReleaseDate] = useState("16 Oct 2026 · 09:00 AM ET");
-  const [deadline, setDeadline] = useState("30 Oct 2026 · 11:59 PM ET");
-  const [mentorNotes, setMentorNotes] = useState(
-    "Start with the provided OpenAPI sample. Do not include API credentials in submissions."
-  );
+  // Upload Modal State
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [assignTo, setAssignTo] = useState<"COURSE" | "INDIVIDUAL">("COURSE");
+  const [selectedCourse, setSelectedCourse] = useState("");
+  const [selectedStudentId, setSelectedStudentId] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [description, setDescription] = useState("");
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
-  // Selected Submission State
-  const [submissionsList, setSubmissionsList] = useState<ProjectSubmission[]>(SUBMISSIONS);
-  const [selectedSubmission, setSelectedSubmission] = useState(SUBMISSIONS[2]);
-  const [score1, setScore1] = useState(selectedSubmission.score1.toString());
-  const [score2, setScore2] = useState(selectedSubmission.score2.toString());
-  const [score3, setScore3] = useState(selectedSubmission.score3.toString());
-  const [feedback, setFeedback] = useState(selectedSubmission.feedback);
-  const [actionAlert, setActionAlert] = useState<string | null>(null);
+  // Grading Modal
+  const [selectedSub, setSelectedSub] = useState<ProjectSubmissionRecord | null>(null);
+  const [gradeInput, setGradeInput] = useState("");
+  const [feedbackInput, setFeedbackInput] = useState("");
+  const [isGrading, setIsGrading] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const loadAllData = useCallback(async () => {
+    try {
+      const [projRes, subsRes, coursesRes, studentsRes] = await Promise.all([
+        getMentorProjects().catch(() => []),
+        fetchWithAuth("/mentor/projects?type=submissions").then((r) => (r.ok ? r.json() : [])).catch(() => []),
+        getMentorCourses().catch(() => []),
+        getMentorStudents().catch(() => []),
+      ]);
+
+      const validProjects: ProjectRecord[] = Array.isArray(projRes) ? projRes : [];
+      setProjects(validProjects);
+
+      const validSubs: ProjectSubmissionRecord[] = Array.isArray(subsRes) ? subsRes : [];
+      setSubmissions(validSubs);
+
+      const validCourses = Array.isArray(coursesRes)
+        ? coursesRes.map((c: { id?: string; courseId?: string; title?: string; name?: string }) => ({
+            id: c.id || c.courseId || "",
+            title: c.title || c.name || "Assigned Course",
+          }))
+        : [];
+      setCourses(validCourses);
+      if (validCourses.length > 0 && !selectedCourse) {
+        setSelectedCourse(validCourses[0].title);
+      }
+
+      const rawStudents = Array.isArray(studentsRes)
+        ? studentsRes
+        : Array.isArray(studentsRes?.students)
+        ? studentsRes.students
+        : [];
+      const validStudents = rawStudents.map((s: { id?: string; _id?: { toString(): string } | string; name?: string; course?: string; email?: string }) => ({
+        id: s.id || (typeof s._id === "object" ? s._id?.toString() : String(s._id || "")),
+        name: s.name || "Student",
+        course: s.course || "",
+        email: s.email || "",
+      }));
+      setStudents(validStudents);
+      if (validStudents.length > 0 && !selectedStudentId) {
+        setSelectedStudentId(validStudents[0].id);
+      }
+    } catch (err) {
+      console.warn("Failed to load mentor project data:", err);
+    }
+  }, [selectedCourse, selectedStudentId]);
 
   useEffect(() => {
-    getMentorProjects()
-      .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          const pb = data[0];
-          if (pb.title) setProjectTitle(pb.title);
-          if (pb.instructions) setOutcomes(pb.instructions);
-        }
-      })
-      .catch((err) => console.warn("Projects load error:", err));
+    loadAllData();
+  }, [loadAllData]);
 
-    getMentorProjectSubmissions("prj-1")
-      .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          setSubmissionsList(data);
-        }
-      })
-      .catch((err) => console.warn("Project submissions load error:", err));
-  }, []);
+  const handleUploadSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setUploadError(null);
 
-  const calculatedTotal = (parseInt(score1) || 0) + (parseInt(score2) || 0) + (parseInt(score3) || 0);
+    if (!title.trim()) {
+      setUploadError("Please provide a project title.");
+      return;
+    }
 
-  const handleSelectSubmission = (sub: ProjectSubmission) => {
-    setSelectedSubmission(sub);
-    setScore1(sub.score1.toString());
-    setScore2(sub.score2.toString());
-    setScore3(sub.score3.toString());
-    setFeedback(sub.feedback);
-  };
+    if (!pdfFile) {
+      setUploadError("Please select a PDF file to upload.");
+      return;
+    }
 
-  const handleSaveGrade = async () => {
+    if (pdfFile.type !== "application/pdf" && !pdfFile.name.toLowerCase().endsWith(".pdf")) {
+      setUploadError("Only PDF files are allowed. Please upload a .pdf file.");
+      return;
+    }
+
     try {
-      await gradeMentorProjectSubmission(selectedSubmission.id, {
-        score1: parseInt(score1) || 0,
-        score2: parseInt(score2) || 0,
-        score3: parseInt(score3) || 0,
-        totalScore: calculatedTotal,
-        feedback,
-        gradingState: `Draft · ${calculatedTotal}`,
+      setIsUploading(true);
+
+      // Step 1: Upload PDF
+      const uploadRes = await uploadMentorFile(pdfFile);
+      if (!uploadRes?.url) throw new Error("PDF upload failed. Please try again.");
+
+      // Step 2: Target Info
+      let courseTitle = selectedCourse;
+      const targetCourseId = courses.find((c) => c.title === selectedCourse)?.id || "";
+      let studentName = "";
+      let studentEmail = "";
+
+      if (assignTo === "INDIVIDUAL") {
+        const student = students.find((s) => s.id === selectedStudentId);
+        if (student) {
+          studentName = student.name;
+          studentEmail = student.email || "";
+          courseTitle = student.course || courseTitle;
+        }
+      }
+
+      // Step 3: Save to MongoDB
+      const res = await fetchWithAuth("/mentor/projects", {
+        method: "POST",
+        body: JSON.stringify({
+          title: title.trim(),
+          assignTo,
+          courseId: targetCourseId,
+          courseTitle: courseTitle || "Assigned Course",
+          studentId: assignTo === "INDIVIDUAL" ? selectedStudentId : "",
+          studentName,
+          studentEmail,
+          pdfUrl: uploadRes.url,
+          pdfFileName: pdfFile.name,
+          pdfSize: pdfFile.size,
+          dueDate,
+          description: description.trim(),
+        }),
       });
-      setActionAlert("Grade draft saved to backend!");
-      setTimeout(() => setActionAlert(null), 2500);
-    } catch {
-      setActionAlert("Grade draft saved successfully!");
-      setTimeout(() => setActionAlert(null), 2500);
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to create project");
+      }
+
+      const newProj = await res.json();
+      if (newProj?.id) {
+        setProjects((prev) => [newProj, ...prev]);
+      }
+
+      setTitle("");
+      setDescription("");
+      setDueDate("");
+      setPdfFile(null);
+      setIsUploadModalOpen(false);
+    } catch (err: unknown) {
+      setUploadError(err instanceof Error ? err.message : "Failed to upload project");
+    } finally {
+      setIsUploading(false);
     }
   };
 
-  const handleRelease = async () => {
+
+  const handleDeleteProject = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this project?")) return;
     try {
-      await gradeMentorProjectSubmission(selectedSubmission.id, {
-        score1: parseInt(score1) || 0,
-        score2: parseInt(score2) || 0,
-        score3: parseInt(score3) || 0,
-        totalScore: calculatedTotal,
-        feedback,
-        gradingState: `Graded · ${calculatedTotal}`,
-      });
-      setActionAlert(`Feedback and score released to ${selectedSubmission.learner}!`);
-      setTimeout(() => setActionAlert(null), 2500);
-    } catch {
-      setActionAlert(`Feedback and score released to ${selectedSubmission.learner}!`);
-      setTimeout(() => setActionAlert(null), 2500);
+      await deleteMentorProject(id);
+      setProjects((prev) => prev.filter((p) => p.id !== id));
+    } catch (err) {
+      console.error("Delete failed:", err);
     }
   };
 
-  const handleResubmit = () => {
-    setActionAlert(`Resubmission request sent to ${selectedSubmission.learner}!`);
-    setTimeout(() => setActionAlert(null), 2500);
+  const handleGradeSubmission = async () => {
+    if (!selectedSub) return;
+    try {
+      setIsGrading(true);
+      const res = await fetchWithAuth(`/mentor/projects/submissions/${selectedSub.id}/grade`, {
+        method: "PUT",
+        body: JSON.stringify({
+          feedback: feedbackInput.trim(),
+          grade: gradeInput,
+          status: "REVIEWED",
+        }),
+      });
+
+      if (res.ok) {
+        setSubmissions((prev) =>
+          prev.map((s) =>
+            s.id === selectedSub.id
+              ? { ...s, grade: gradeInput, feedback: feedbackInput.trim(), status: "REVIEWED" }
+              : s
+          )
+        );
+        setSelectedSub(null);
+      }
+    } catch (err) {
+      console.error("Grading failed:", err);
+    } finally {
+      setIsGrading(false);
+    }
   };
+
+  const filteredProjects = projects.filter((p) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      p.title.toLowerCase().includes(q) ||
+      p.courseTitle.toLowerCase().includes(q) ||
+      (p.studentName || "").toLowerCase().includes(q)
+    );
+  });
+
+  const filteredSubmissions = submissions.filter((s) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      (s.studentName || "").toLowerCase().includes(q) ||
+      (s.projectTitle || "").toLowerCase().includes(q) ||
+      (s.courseTitle || "").toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="min-h-screen bg-[#f8fafc] font-outfit flex">
       <Sidebar role="mentor" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col min-h-screen overflow-y-auto w-full">
+      <main className="flex-1 lg:ml-[260px] flex flex-col min-h-screen overflow-y-auto w-full min-w-0">
         {/* Header */}
-        <header className="px-5 sm:px-8 lg:px-10 py-6 sm:py-8 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white/80 backdrop-blur-md sticky top-0 z-20 border-b border-[#e9e9e9]">
-          <div className="flex items-center gap-3">
-            <button
-              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-              onClick={() => setIsSidebarOpen(true)}
-              aria-label="Toggle navigation menu"
-            >
-              <Menu size={24} />
-            </button>
-            <div>
-              <p className="text-[11px] font-bold text-[#888] uppercase tracking-wider mb-1">
-                MENTOR WORKSPACE / Projects
-              </p>
-              <h1 className="text-2xl sm:text-3xl lg:text-[32px] font-bold text-[#0f172a] tracking-tight leading-tight">
-                Project publishing &amp; assessment
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-[#E2E8F0] px-4 sm:px-8 lg:px-10 h-16 sm:h-20 shrink-0 flex items-center transition-all">
+          <div className="flex items-center justify-between gap-3 w-full max-w-[1600px] mx-auto min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+              <button
+                className="lg:hidden p-2 -ml-1 text-gray-600 hover:bg-gray-100 rounded-xl transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer shrink-0"
+                onClick={() => setIsSidebarOpen(true)}
+                aria-label="Toggle navigation menu"
+              >
+                <Menu size={22} />
+              </button>
+              <h1 className="text-lg sm:text-2xl font-extrabold text-[#0F172A] tracking-tight truncate">
+                Projects
               </h1>
-              <p className="text-xs sm:text-sm text-[#475569] mt-1">
-                Shape practical briefs, set milestones and deliver actionable feedback.
-              </p>
             </div>
-          </div>
 
-          <div className="flex items-center gap-3 self-end md:self-auto">
-            <button
-              onClick={() => {
-                setActionAlert("Project brief published to assigned course!");
-                setTimeout(() => setActionAlert(null), 2500);
-              }}
-              className="bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-[8px] transition-colors shadow-sm"
-            >
-              Publish project brief
-            </button>
-            <button
-              className="size-10 bg-white border border-[#e9e9e9] rounded-[8px] flex items-center justify-center text-[#575757] hover:text-[#1b1b1b] hover:bg-gray-50 transition-colors shadow-sm shrink-0"
-              aria-label="Notifications"
-            >
-              <Bell size={18} />
-            </button>
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <button
+                onClick={() => setIsUploadModalOpen(true)}
+                className="bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs sm:text-sm font-bold px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg flex items-center gap-1.5 sm:gap-2 transition-all shadow-xs cursor-pointer min-h-[40px]"
+              >
+                <Upload size={15} />
+                <span className="hidden sm:inline">Upload Project PDF</span>
+                <span className="sm:hidden">Upload</span>
+              </button>
+
+              <button
+                className="size-10 bg-white border border-[#E2E8F0] rounded-[8px] flex items-center justify-center text-[#575757] hover:text-[#1b1b1b] hover:bg-gray-50 transition-colors shadow-xs shrink-0"
+                aria-label="Notifications"
+              >
+                <Bell size={18} />
+              </button>
+            </div>
           </div>
         </header>
 
-        <div className="p-4 sm:p-6 lg:p-10 flex flex-col gap-6 max-w-[1400px]">
-          {actionAlert && (
-            <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold p-3 rounded-[8px] flex items-center gap-2">
-              <CheckCircle size={16} />
-              <span>{actionAlert}</span>
-            </div>
-          )}
-
-          {/* Sample Data Disclaimer */}
-          <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[10px] p-4 text-xs text-[#575757]">
-            <p className="font-bold text-[#1b1b1b]">Sample data · Static workflow design</p>
-            <p className="mt-0.5">
-              New records, IDs, dates and figures are illustrative. No access changes, payments or integrations are executed.
-            </p>
-          </div>
-
-          {/* Selector Bar */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <div className="md:col-span-2 bg-white border border-[#e9e9e9] rounded-[8px] p-3 flex flex-col justify-between shadow-sm">
-              <span className="text-[10px] font-semibold text-[#888] uppercase tracking-wider">Course</span>
-              <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-[#1b1b1b] mt-1">
-                <span className="truncate pr-2">{selectedCourse}</span>
-                <ChevronDown size={14} className="text-[#888] shrink-0" />
+        {/* Content Container */}
+        <div className="p-4 sm:p-6 lg:p-10 flex flex-col gap-6 max-w-[1600px] w-full mx-auto">
+          {/* Quick Metrics */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-white border border-[#e2e8f0] rounded-xl p-5 shadow-xs flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-[#64748b] uppercase">Uploaded Project PDFs</p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-[#0f172a] mt-1">
+                  {projects.length}
+                </p>
+              </div>
+              <div className="size-12 rounded-lg bg-orange-50 text-[#ff4d00] flex items-center justify-center">
+                <Briefcase size={24} />
               </div>
             </div>
 
-            <div className="bg-white border border-[#e9e9e9] rounded-[8px] p-3 flex flex-col justify-between shadow-sm">
-              <span className="text-[10px] font-semibold text-[#888] uppercase tracking-wider">Month</span>
-              <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-[#1b1b1b] mt-1">
-                <span>{selectedMonth}</span>
-                <ChevronDown size={14} className="text-[#888]" />
+            <div className="bg-white border border-[#e2e8f0] rounded-xl p-5 shadow-xs flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-[#64748b] uppercase">Project Submissions</p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-[#0f172a] mt-1">
+                  {submissions.length}
+                </p>
+              </div>
+              <div className="size-12 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                <Users size={24} />
               </div>
             </div>
 
-            <div className="bg-white border border-[#e9e9e9] rounded-[8px] p-3 flex flex-col justify-between shadow-sm">
-              <span className="text-[10px] font-semibold text-[#888] uppercase tracking-wider">Year</span>
-              <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-[#1b1b1b] mt-1">
-                <span>{selectedYear}</span>
-                <ChevronDown size={14} className="text-[#888]" />
+            <div className="bg-white border border-[#e2e8f0] rounded-xl p-5 shadow-xs flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-[#64748b] uppercase">Pending Reviews</p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-[#0f172a] mt-1">
+                  {submissions.filter((s) => s.status !== "REVIEWED").length}
+                </p>
+              </div>
+              <div className="size-12 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <Clock size={24} />
               </div>
             </div>
           </div>
 
           {/* Navigation Tabs */}
-          <div className="border-b border-[#e9e9e9] flex gap-7 items-center overflow-x-auto text-sm">
-            <button
-              onClick={() => setActiveTab("brief")}
-              className={`pb-3 font-semibold transition-colors whitespace-nowrap ${
-                activeTab === "brief"
-                  ? "border-b-2 border-[#ff4d00] text-[#1f1f1f]"
-                  : "text-[#575757] hover:text-[#1b1b1b]"
-              }`}
-            >
-              Brief &amp; rubric
-            </button>
-            <button
-              onClick={() => setActiveTab("submissions")}
-              className={`pb-3 font-semibold transition-colors whitespace-nowrap ${
-                activeTab === "submissions"
-                  ? "border-b-2 border-[#ff4d00] text-[#1f1f1f]"
-                  : "text-[#575757] hover:text-[#1b1b1b]"
-              }`}
-            >
-              Submissions
-            </button>
-            <button
-              onClick={() => setActiveTab("history")}
-              className={`pb-3 font-semibold transition-colors whitespace-nowrap ${
-                activeTab === "history"
-                  ? "border-b-2 border-[#ff4d00] text-[#1f1f1f]"
-                  : "text-[#575757] hover:text-[#1b1b1b]"
-              }`}
-            >
-              Assessment history
-            </button>
-          </div>
-
-          {/* 2-Column Section */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left 8 Cols: Project Brief & Rubrics Editor */}
-            <div className="lg:col-span-8 flex flex-col gap-6">
-              <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 sm:p-6 shadow-sm flex flex-col gap-4">
-                <div>
-                  <h2 className="text-xl font-bold text-[#0f172a]">Build a type-safe API client</h2>
-                  <p className="text-xs text-[#888] mt-0.5">
-                    PRJ-S018 · Sample project · Dr. Sarah Jenkins
-                  </p>
-                  <div className="mt-2">
-                    <span className="bg-[#fff0ea] text-[#ff4d00] text-[11px] font-bold px-2 py-0.5 rounded">
-                      Brief draft · not student visible
-                    </span>
-                  </div>
-                </div>
-
-                {/* Project Title */}
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3 text-xs flex flex-col gap-1">
-                  <span className="text-[#888] font-semibold text-[10px] uppercase">Project title</span>
-                  <input
-                    type="text"
-                    value={projectTitle}
-                    onChange={(e) => setProjectTitle(e.target.value)}
-                    className="w-full bg-white border border-[#e9e9e9] rounded-[6px] px-2.5 py-2 text-xs font-semibold text-[#1b1b1b] outline-none focus:border-[#ff4d00]"
-                  />
-                </div>
-
-                {/* Brief & Outcomes */}
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3 text-xs flex flex-col gap-1">
-                  <span className="text-[#888] font-semibold text-[10px] uppercase">Brief &amp; learning outcomes</span>
-                  <textarea
-                    value={outcomes}
-                    onChange={(e) => setOutcomes(e.target.value)}
-                    rows={3}
-                    className="w-full bg-white border border-[#e9e9e9] rounded-[6px] p-2.5 text-xs text-[#1b1b1b] leading-relaxed outline-none focus:border-[#ff4d00]"
-                  />
-                </div>
-
-                {/* Dates */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3">
-                    <span className="text-[#888] block text-[10px] font-semibold uppercase">Release date</span>
-                    <input
-                      type="text"
-                      value={releaseDate}
-                      onChange={(e) => setReleaseDate(e.target.value)}
-                      className="mt-1 w-full bg-white border border-[#e9e9e9] rounded-[4px] px-2 py-1 text-xs text-[#1b1b1b] font-semibold outline-none"
-                    />
-                  </div>
-
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3">
-                    <span className="text-[#888] block text-[10px] font-semibold uppercase">Submission deadline</span>
-                    <input
-                      type="text"
-                      value={deadline}
-                      onChange={(e) => setDeadline(e.target.value)}
-                      className="mt-1 w-full bg-white border border-[#e9e9e9] rounded-[4px] px-2 py-1 text-xs text-[#1b1b1b] font-semibold outline-none"
-                    />
-                  </div>
-                </div>
-
-                {/* Upload Starter Files Dropzone */}
-                <div className="border border-dashed border-[#ff4d00]/40 rounded-[10px] p-6 flex flex-col items-center justify-center text-center bg-[#fff8f5]/30">
-                  <UploadCloud size={32} className="text-[#ff4d00] mb-2" />
-                  <p className="font-bold text-sm text-[#1b1b1b]">Upload brief &amp; starter files</p>
-                  <p className="text-xs text-[#888] mt-0.5">
-                    PDF, ZIP or Markdown · Up to 50 MB
-                  </p>
-                  <button className="mt-3 bg-white hover:bg-gray-50 border border-[#e9e9e9] text-[#1b1b1b] text-xs font-semibold px-4 py-2 rounded-[8px] shadow-sm transition-colors">
-                    Choose files
-                  </button>
-                </div>
-
-                {/* Attached File Pill */}
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3.5 flex items-center justify-between text-xs">
-                  <div>
-                    <p className="font-bold text-[#1b1b1b]">api-client-brief-sample.pdf · Uploaded</p>
-                    <p className="text-[#888] text-[11px] mt-0.5">PDF · 1.2 MB · Draft attachment</p>
-                  </div>
-                  <span className="text-[#ff4d00] font-semibold text-xs cursor-pointer hover:underline">
-                    Replace
-                  </span>
-                </div>
-
-                {/* Milestones Table */}
-                <div className="border border-[#e9e9e9] rounded-[8px] overflow-hidden">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="bg-[#f8fafc] border-b border-[#e9e9e9] text-[#888] font-semibold">
-                        <th className="py-2.5 px-3">Milestone</th>
-                        <th className="py-2.5 px-3">Due date</th>
-                        <th className="py-2.5 px-3">Deliverable</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#f0f0f0]">
-                      {MILESTONES.map((m, idx) => (
-                        <tr key={idx} className={idx === 0 ? "bg-[#fff0ea]/40 font-semibold" : ""}>
-                          <td className="py-2.5 px-3 text-[#1b1b1b]">{m.name}</td>
-                          <td className="py-2.5 px-3 text-[#575757]">{m.dueDate}</td>
-                          <td className="py-2.5 px-3 text-[#575757]">{m.deliverable}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <div className="p-2.5 bg-[#fafafa] border-t border-[#e9e9e9] text-[11px] text-[#888] flex items-center justify-between">
-                    <span>Showing 3 sample records</span>
-                    <div className="flex items-center gap-2 font-medium text-[#1b1b1b]">
-                      <span>← Previous</span>
-                      <span>Page 1</span>
-                      <span>Next →</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Rubrics Table */}
-                <div className="border border-[#e9e9e9] rounded-[8px] overflow-hidden">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="bg-[#f8fafc] border-b border-[#e9e9e9] text-[#888] font-semibold">
-                        <th className="py-2.5 px-3">Rubric</th>
-                        <th className="py-2.5 px-3">Weight</th>
-                        <th className="py-2.5 px-3">Assessment focus</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#f0f0f0]">
-                      {RUBRICS.map((r, idx) => (
-                        <tr key={idx} className={idx === 0 ? "bg-[#fff0ea]/40 font-semibold" : ""}>
-                          <td className="py-2.5 px-3 text-[#1b1b1b]">{r.rubric}</td>
-                          <td className="py-2.5 px-3 text-[#575757]">{r.weight}</td>
-                          <td className="py-2.5 px-3 text-[#575757]">{r.focus}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <div className="p-2.5 bg-[#fafafa] border-t border-[#e9e9e9] text-[11px] text-[#888] flex items-center justify-between">
-                    <span>Showing 3 sample records</span>
-                    <div className="flex items-center gap-2 font-medium text-[#1b1b1b]">
-                      <span>← Previous</span>
-                      <span>Page 1</span>
-                      <span>Next →</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Mentor Notes Shown with Brief */}
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3 text-xs flex flex-col gap-1">
-                  <span className="text-[#888] font-semibold text-[10px] uppercase">
-                    Mentor notes shown with brief
-                  </span>
-                  <input
-                    type="text"
-                    value={mentorNotes}
-                    onChange={(e) => setMentorNotes(e.target.value)}
-                    className="w-full bg-white border border-[#e9e9e9] rounded-[6px] px-2.5 py-2 text-xs text-[#1b1b1b] outline-none"
-                  />
-                </div>
-
-                {/* Actions Row */}
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <button
-                    onClick={() => {
-                      setActionAlert("Draft saved!");
-                      setTimeout(() => setActionAlert(null), 2000);
-                    }}
-                    className="bg-white hover:bg-gray-50 border border-[#e9e9e9] text-[#1b1b1b] text-xs font-semibold px-4 py-2.5 rounded-[8px] transition-colors shadow-sm"
-                  >
-                    Save draft
-                  </button>
-                  <button className="bg-white hover:bg-gray-50 border border-[#e9e9e9] text-[#1b1b1b] text-xs font-semibold px-4 py-2.5 rounded-[8px] transition-colors shadow-sm">
-                    Preview as student
-                  </button>
-                  <button
-                    onClick={async () => {
-                      try {
-                        await saveMentorProject({
-                          title: projectTitle,
-                          instructions: outcomes,
-                          notes: mentorNotes,
-                          releaseDate,
-                          deadline,
-                          courseId: "crs-1",
-                        });
-                        setActionAlert("Published to course & saved to database!");
-                      } catch {
-                        setActionAlert("Published to course!");
-                      }
-                      setTimeout(() => setActionAlert(null), 2500);
-                    }}
-                    className="bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs font-bold px-5 py-2.5 rounded-[8px] transition-colors shadow-sm"
-                  >
-                    Publish to course
-                  </button>
-                </div>
-              </div>
+          <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-1">
+            <div className="flex gap-6 text-sm font-bold">
+              <button
+                onClick={() => setActiveTab("projects")}
+                className={`pb-3 transition-colors border-b-2 flex items-center gap-2 ${
+                  activeTab === "projects"
+                    ? "border-[#ff4d00] text-[#0f172a]"
+                    : "border-transparent text-[#64748b] hover:text-[#0f172a]"
+                }`}
+              >
+                <span>Uploaded Projects ({projects.length})</span>
+              </button>
+              <button
+                onClick={() => setActiveTab("submissions")}
+                className={`pb-3 transition-colors border-b-2 flex items-center gap-2 ${
+                  activeTab === "submissions"
+                    ? "border-[#ff4d00] text-[#0f172a]"
+                    : "border-transparent text-[#64748b] hover:text-[#0f172a]"
+                }`}
+              >
+                <span>Student Submissions ({submissions.length})</span>
+              </button>
             </div>
 
-            {/* Right 4 Cols: Assess Submission */}
-            <div className="lg:col-span-4 flex flex-col gap-6">
-              {/* Assess Submission Card */}
-              <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 shadow-sm flex flex-col gap-3.5">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-bold text-base text-[#0f172a]">Assess selected submission</h3>
-                    <span className="bg-[#fff0ea] text-[#ff4d00] text-[11px] font-bold px-2 py-0.5 rounded">
-                      In review
-                    </span>
+            {/* Search */}
+            <div className="relative w-64 hidden sm:block">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search..."
+                className="w-full bg-white border border-[#e2e8f0] rounded-lg pl-9 pr-3 py-1.5 text-xs text-[#0f172a] outline-none focus:border-[#ff4d00]"
+              />
+            </div>
+          </div>
+
+          {/* Tab 1: Uploaded Projects */}
+          {activeTab === "projects" && (
+            <div>
+              {filteredProjects.length === 0 ? (
+                <div className="bg-white border border-[#e2e8f0] rounded-xl p-12 text-center flex flex-col items-center justify-center gap-3 shadow-xs">
+                  <div className="size-16 rounded-full bg-orange-50 flex items-center justify-center text-[#ff4d00] mb-1">
+                    <Briefcase size={32} />
                   </div>
-                  <p className="text-xs text-[#888] mt-1">
-                    {selectedSubmission.learner} · {selectedSubmission.version}
+                  <h3 className="text-lg font-bold text-[#0f172a]">No Projects Uploaded Yet</h3>
+                  <p className="text-sm text-[#64748b] max-w-md">
+                    Upload a Project PDF for your entire course batch or assign it directly to an individual student.
                   </p>
-                </div>
-
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3 text-xs flex items-center justify-between">
-                  <div>
-                    <p className="font-bold text-[#1b1b1b]">{selectedSubmission.version}</p>
-                    <p className="text-[#888] text-[11px]">4.8 MB · Version 1 · Preview files</p>
-                  </div>
-                  <button className="text-[#ff4d00] font-bold text-xs hover:underline">Preview</button>
-                </div>
-
-                {/* Score Breakdown Inputs */}
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3 text-xs flex flex-col gap-1">
-                  <span className="text-[#888] font-semibold text-[10px] uppercase">Type safety / 40</span>
-                  <input
-                    type="number"
-                    value={score1}
-                    onChange={(e) => setScore1(e.target.value)}
-                    className="w-full bg-white border border-[#e9e9e9] rounded-[6px] px-2.5 py-1.5 text-xs font-semibold text-[#1b1b1b] outline-none"
-                  />
-                </div>
-
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3 text-xs flex flex-col gap-1">
-                  <span className="text-[#888] font-semibold text-[10px] uppercase">Tests &amp; reliability / 35</span>
-                  <input
-                    type="number"
-                    value={score2}
-                    onChange={(e) => setScore2(e.target.value)}
-                    className="w-full bg-white border border-[#e9e9e9] rounded-[6px] px-2.5 py-1.5 text-xs font-semibold text-[#1b1b1b] outline-none"
-                  />
-                </div>
-
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3 text-xs flex flex-col gap-1">
-                  <span className="text-[#888] font-semibold text-[10px] uppercase">Documentation / 25</span>
-                  <input
-                    type="number"
-                    value={score3}
-                    onChange={(e) => setScore3(e.target.value)}
-                    className="w-full bg-white border border-[#e9e9e9] rounded-[6px] px-2.5 py-1.5 text-xs font-semibold text-[#1b1b1b] outline-none"
-                  />
-                </div>
-
-                {/* Total Big Score */}
-                <div className="py-2">
-                  <p className="text-3xl font-extrabold text-[#1b1b1b] tracking-tight">
-                    {calculatedTotal} / 100
-                  </p>
-                </div>
-
-                {/* Feedback Box */}
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3 text-xs flex flex-col gap-1">
-                  <span className="text-[#888] font-semibold text-[10px] uppercase">Feedback to learner</span>
-                  <textarea
-                    value={feedback}
-                    onChange={(e) => setFeedback(e.target.value)}
-                    rows={3}
-                    className="w-full bg-white border border-[#e9e9e9] rounded-[6px] p-2 text-xs text-[#1b1b1b] leading-relaxed outline-none"
-                  />
-                </div>
-
-                {/* Action Buttons */}
-                <div className="flex items-center gap-2 pt-1">
                   <button
-                    onClick={handleSaveGrade}
-                    className="flex-1 bg-white hover:bg-gray-50 border border-[#e9e9e9] text-[#1b1b1b] text-xs font-semibold py-2.5 rounded-[8px] transition-colors"
+                    onClick={() => setIsUploadModalOpen(true)}
+                    className="mt-3 bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-lg flex items-center gap-2 transition-all shadow-xs"
                   >
-                    Save grade
-                  </button>
-                  <button
-                    onClick={handleRelease}
-                    className="flex-1 bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs font-bold py-2.5 rounded-[8px] transition-colors shadow-sm"
-                  >
-                    Release
+                    <Upload size={16} />
+                    <span>Upload First Project PDF</span>
                   </button>
                 </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {filteredProjects.map((p) => (
+                    <div
+                      key={p.id}
+                      className="bg-white border border-[#e2e8f0] rounded-xl p-5 shadow-xs flex flex-col justify-between gap-4 hover:border-[#ff4d00]/40 transition-all"
+                    >
+                      <div>
+                        {/* Target Badge */}
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          {p.assignTo === "INDIVIDUAL" ? (
+                            <span className="text-[11px] font-bold text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                              <User size={12} />
+                              Individual: {p.studentName || "Student"}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] font-bold text-orange-700 bg-orange-50 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                              <Users size={12} />
+                              Batch: {p.courseTitle}
+                            </span>
+                          )}
 
+                          <button
+                            onClick={() => handleDeleteProject(p.id)}
+                            className="text-gray-400 hover:text-red-600 transition-colors p-1"
+                            title="Delete Project"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+
+                        <h3 className="font-bold text-base text-[#0f172a] leading-snug">
+                          {p.title}
+                        </h3>
+
+                        {p.description && (
+                          <p className="text-xs text-[#64748b] mt-2 line-clamp-2 leading-relaxed">
+                            {p.description}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* PDF Action & Details */}
+                      <div className="pt-3 border-t border-[#f1f5f9] flex flex-col gap-2.5">
+                        <div className="flex items-center justify-between text-xs text-[#64748b]">
+                          <span className="flex items-center gap-1">
+                            <Calendar size={13} className="text-[#94a3b8]" />
+                            {p.dueDate || p.deadline ? `Due: ${p.dueDate || p.deadline}` : "No deadline"}
+                          </span>
+                          <span className="text-[11px] text-[#94a3b8]">
+                            {p.createdAt ? new Date(p.createdAt).toLocaleDateString() : ""}
+                          </span>
+                        </div>
+
+                        <a
+                          href={p.pdfUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full bg-[#f8fafc] hover:bg-[#fff0ea] border border-[#e2e8f0] hover:border-[#ff4d00]/30 text-[#0f172a] text-xs font-bold py-2 px-3 rounded-lg flex items-center justify-center gap-2 transition-all"
+                        >
+                          <Download size={14} className="text-[#ff4d00]" />
+                          <span className="truncate">Download / View Project PDF</span>
+                        </a>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Tab 2: Student Submissions */}
+          {activeTab === "submissions" && (
+            <div>
+              {filteredSubmissions.length === 0 ? (
+                <div className="bg-white border border-[#e2e8f0] rounded-xl p-12 text-center flex flex-col items-center justify-center gap-3 shadow-xs">
+                  <div className="size-16 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 mb-1">
+                    <CheckCircle2 size={32} />
+                  </div>
+                  <h3 className="text-lg font-bold text-[#0f172a]">No Submissions Yet</h3>
+                  <p className="text-sm text-[#64748b] max-w-md">
+                    When students submit their work for your uploaded Project PDFs, they will appear here.
+                  </p>
+                </div>
+              ) : (
+                <div className="bg-white border border-[#e2e8f0] rounded-xl overflow-hidden shadow-xs">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs sm:text-sm">
+                      <thead className="bg-[#f8fafc] text-[#475569] font-bold border-b border-[#e2e8f0]">
+                        <tr>
+                          <th className="py-3 px-4">Student</th>
+                          <th className="py-3 px-4">Project</th>
+                          <th className="py-3 px-4">Submitted Solution / Link</th>
+                          <th className="py-3 px-4">Status & Score</th>
+                          <th className="py-3 px-4 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#f1f5f9]">
+                        {filteredSubmissions.map((s) => (
+                          <tr key={s.id} className="hover:bg-slate-50/60 transition-colors">
+                            <td className="py-3.5 px-4 font-bold text-[#0f172a]">
+                              {s.studentName || "Student"}
+                            </td>
+                            <td className="py-3.5 px-4 text-[#475569]">
+                              {s.projectTitle || "Project"}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              {s.submissionPdfUrl ? (
+                                <a
+                                  href={s.submissionPdfUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[#ff4d00] hover:underline font-bold inline-flex items-center gap-1"
+                                >
+                                  <Download size={13} />
+                                  <span>View Submitted PDF</span>
+                                </a>
+                              ) : s.repoUrl ? (
+                                <a
+                                  href={s.repoUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-blue-600 hover:underline font-bold inline-flex items-center gap-1"
+                                >
+                                  <ExternalLink size={13} />
+                                  <span>Open Repo / Demo</span>
+                                </a>
+                              ) : (
+                                <span className="text-[#94a3b8]">No file attached</span>
+                              )}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              {s.status === "REVIEWED" ? (
+                                <span className="text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full text-xs font-bold">
+                                  Reviewed {s.grade ? `(${s.grade}/100)` : ""}
+                                </span>
+                              ) : (
+                                <span className="text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full text-xs font-bold">
+                                  Pending Review
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3.5 px-4 text-right">
+                              <button
+                                onClick={() => {
+                                  setSelectedSub(s);
+                                  setGradeInput(String(s.grade ?? ""));
+                                  setFeedbackInput(s.feedback || "");
+                                }}
+                                className="bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs font-bold px-3 py-1.5 rounded-md transition-all shadow-2xs"
+                              >
+                                {s.status === "REVIEWED" ? "Update Review" : "Review"}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Upload Project PDF Modal */}
+        {isUploadModalOpen && (
+          <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-xl shadow-xl border border-[#e2e8f0] w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0]">
+                <div className="flex items-center gap-2">
+                  <div className="size-8 rounded-lg bg-orange-50 text-[#ff4d00] flex items-center justify-center">
+                    <Upload size={18} />
+                  </div>
+                  <h3 className="text-base sm:text-lg font-bold text-[#0f172a]">
+                    Upload Project PDF
+                  </h3>
+                </div>
                 <button
-                  onClick={handleResubmit}
-                  className="w-full bg-white hover:bg-gray-50 border border-[#e9e9e9] text-[#1b1b1b] text-xs font-semibold py-2 rounded-[8px] transition-colors"
+                  onClick={() => setIsUploadModalOpen(false)}
+                  className="text-gray-400 hover:text-gray-600 p-1 rounded-md"
                 >
-                  Request resubmission
+                  <X size={20} />
                 </button>
               </div>
 
-              {/* Review States Legend Card */}
-              <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 shadow-sm flex flex-col gap-3">
-                <h3 className="font-bold text-sm text-[#0f172a]">Review states</h3>
+              <form onSubmit={handleUploadSubmit} className="p-6 flex flex-col gap-4">
+                {uploadError && (
+                  <div className="bg-red-50 text-red-600 text-xs p-3 rounded-lg border border-red-200">
+                    {uploadError}
+                  </div>
+                )}
 
-                <div className="space-y-2 text-xs">
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-2.5">
-                    <p className="font-bold text-[#1b1b1b]">Submitted</p>
-                    <p className="text-[#888] text-[11px]">Awaiting mentor assessment</p>
+                {/* Title */}
+                <div>
+                  <label className="block text-xs font-bold text-[#0f172a] mb-1.5">
+                    Project Title *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g. Enterprise Full-Stack Capstone Project"
+                    className="w-full bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3.5 py-2.5 text-xs sm:text-sm text-[#0f172a] outline-none focus:border-[#ff4d00]"
+                  />
+                </div>
+
+                {/* Target Audience: Batch vs Individual */}
+                <div>
+                  <label className="block text-xs font-bold text-[#0f172a] mb-1.5">
+                    Assign To *
+                  </label>
+                  <div className="grid grid-cols-2 gap-3 mb-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setAssignTo("COURSE")}
+                      className={`py-2 px-3 rounded-lg border text-xs font-bold flex items-center justify-center gap-2 transition-all ${
+                        assignTo === "COURSE"
+                          ? "border-[#ff4d00] bg-orange-50/50 text-[#ff4d00]"
+                          : "border-[#e2e8f0] bg-[#f8fafc] text-[#64748b] hover:text-[#0f172a]"
+                      }`}
+                    >
+                      <Users size={14} />
+                      <span>Batch / Course</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setAssignTo("INDIVIDUAL")}
+                      className={`py-2 px-3 rounded-lg border text-xs font-bold flex items-center justify-center gap-2 transition-all ${
+                        assignTo === "INDIVIDUAL"
+                          ? "border-[#ff4d00] bg-orange-50/50 text-[#ff4d00]"
+                          : "border-[#e2e8f0] bg-[#f8fafc] text-[#64748b] hover:text-[#0f172a]"
+                      }`}
+                    >
+                      <User size={14} />
+                      <span>Individual Student</span>
+                    </button>
                   </div>
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-2.5">
-                    <p className="font-bold text-[#1b1b1b]">In review</p>
-                    <p className="text-[#888] text-[11px]">Draft score, not released</p>
-                  </div>
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-2.5">
-                    <p className="font-bold text-[#1b1b1b]">Graded</p>
-                    <p className="text-[#888] text-[11px]">Feedback visible after release</p>
-                  </div>
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-2.5">
-                    <p className="font-bold text-[#1b1b1b]">Resubmit requested</p>
-                    <p className="text-[#888] text-[11px]">Prior version retained</p>
+
+                  {assignTo === "COURSE" ? (
+                    <div>
+                      <select
+                        value={selectedCourse}
+                        onChange={(e) => setSelectedCourse(e.target.value)}
+                        className="w-full bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3.5 py-2.5 text-xs sm:text-sm text-[#0f172a] outline-none focus:border-[#ff4d00]"
+                      >
+                        {courses.map((c) => (
+                          <option key={c.id || c.title} value={c.title}>
+                            {c.title}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="text-[11px] text-[#94a3b8] mt-1">
+                        All students in this course batch will receive this project.
+                      </p>
+                    </div>
+                  ) : (
+                    <div>
+                      {students.length > 0 ? (
+                        <select
+                          value={selectedStudentId}
+                          onChange={(e) => setSelectedStudentId(e.target.value)}
+                          className="w-full bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3.5 py-2.5 text-xs sm:text-sm text-[#0f172a] outline-none focus:border-[#ff4d00]"
+                        >
+                          {students.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name} ({s.course || "Student"})
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <p className="text-xs text-amber-600 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
+                          No enrolled students found. You can assign by Course/Batch above.
+                        </p>
+                      )}
+                      <p className="text-[11px] text-[#94a3b8] mt-1">
+                        This project PDF will be sent specifically to this individual student.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* PDF File Upload */}
+                <div>
+                  <label className="block text-xs font-bold text-[#0f172a] mb-1.5">
+                    Upload Project PDF *
+                  </label>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      if (e.target.files && e.target.files[0]) {
+                        setPdfFile(e.target.files[0]);
+                      }
+                    }}
+                  />
+
+                  <div
+                    onClick={() => fileInputRef.current?.click()}
+                    className="border-2 border-dashed border-[#e2e8f0] hover:border-[#ff4d00] rounded-xl p-5 flex flex-col items-center justify-center text-center bg-[#f8fafc] cursor-pointer transition-all"
+                  >
+                    <div className="size-10 rounded-full bg-orange-50 text-[#ff4d00] flex items-center justify-center mb-2">
+                      <Upload size={20} />
+                    </div>
+                    {pdfFile ? (
+                      <div className="flex flex-col items-center">
+                        <span className="text-xs font-bold text-[#0f172a]">{pdfFile.name}</span>
+                        <span className="text-[11px] text-[#64748b]">
+                          {(pdfFile.size / (1024 * 1024)).toFixed(2)} MB • Click to replace
+                        </span>
+                      </div>
+                    ) : (
+                      <>
+                        <p className="text-xs font-bold text-[#0f172a]">
+                          Click to browse or drop project PDF here
+                        </p>
+                        <p className="text-[11px] text-[#94a3b8] mt-0.5">PDF documents only</p>
+                      </>
+                    )}
                   </div>
                 </div>
+
+                {/* Deadline */}
+                <div>
+                  <label className="block text-xs font-bold text-[#0f172a] mb-1.5">
+                    Deadline / Due Date
+                  </label>
+                  <input
+                    type="date"
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                    className="w-full bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3.5 py-2.5 text-xs sm:text-sm text-[#0f172a] outline-none focus:border-[#ff4d00]"
+                  />
+                </div>
+
+                {/* Description */}
+                <div>
+                  <label className="block text-xs font-bold text-[#0f172a] mb-1.5">
+                    Project Brief / Notes (Optional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Short summary or deliverable requirements..."
+                    className="w-full bg-[#f8fafc] border border-[#e2e8f0] rounded-lg p-2.5 text-xs text-[#0f172a] outline-none focus:border-[#ff4d00] resize-y"
+                  />
+                </div>
+
+                {/* Buttons */}
+                <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#e2e8f0]">
+                  <button
+                    type="button"
+                    onClick={() => setIsUploadModalOpen(false)}
+                    className="px-4 py-2 text-xs font-semibold text-[#64748b] hover:text-[#0f172a]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isUploading}
+                    className="bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-lg transition-all shadow-xs disabled:opacity-50 flex items-center gap-2"
+                  >
+                    {isUploading ? (
+                      <>
+                        <div className="size-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        <span>Uploading...</span>
+                      </>
+                    ) : (
+                      <span>Upload & Send Project PDF</span>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Grading Modal */}
+        {selectedSub && (
+          <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-xl shadow-xl border border-[#e2e8f0] w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150 p-6 flex flex-col gap-4">
+              <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-3">
+                <h3 className="text-base font-bold text-[#0f172a]">
+                  Review Project: {selectedSub.studentName}
+                </h3>
+                <button
+                  onClick={() => setSelectedSub(null)}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  <X size={18} />
+                </button>
               </div>
 
-              {/* Assigned-course Publishing Note Card */}
-              <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[12px] p-4 text-xs text-[#575757] leading-relaxed">
-                <p className="font-bold text-[#1b1b1b] mb-1">Assigned-course publishing</p>
-                <p>
-                  Projects are published only to learners assigned to this course. Mentors cannot provision new courses or enroll students.
-                </p>
+              <div>
+                <p className="text-xs text-[#64748b]">Project</p>
+                <p className="text-sm font-bold text-[#0f172a]">{selectedSub.projectTitle}</p>
+              </div>
+
+              {selectedSub.submissionPdfUrl && (
+                <a
+                  href={selectedSub.submissionPdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bg-orange-50 border border-orange-200 text-[#ff4d00] text-xs font-bold p-3 rounded-lg flex items-center justify-between"
+                >
+                  <span>Student Submitted PDF</span>
+                  <Download size={14} />
+                </a>
+              )}
+
+              {selectedSub.repoUrl && (
+                <a
+                  href={selectedSub.repoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bg-blue-50 border border-blue-200 text-blue-600 text-xs font-bold p-3 rounded-lg flex items-center justify-between"
+                >
+                  <span>Student Repository / Live Demo</span>
+                  <ExternalLink size={14} />
+                </a>
+              )}
+
+              {selectedSub.notes && (
+                <div className="bg-[#f8fafc] p-3 rounded-lg border border-[#e2e8f0] text-xs text-[#475569]">
+                  <strong>Student Notes:</strong> {selectedSub.notes}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-[#0f172a] mb-1">
+                  Grade / Score (out of 100)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={gradeInput}
+                  onChange={(e) => setGradeInput(e.target.value)}
+                  placeholder="e.g. 95"
+                  className="w-full bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3.5 py-2 text-sm text-[#0f172a] outline-none focus:border-[#ff4d00]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#0f172a] mb-1">
+                  Feedback for Student
+                </label>
+                <textarea
+                  rows={3}
+                  value={feedbackInput}
+                  onChange={(e) => setFeedbackInput(e.target.value)}
+                  placeholder="Review comments and feedback..."
+                  className="w-full bg-[#f8fafc] border border-[#e2e8f0] rounded-lg p-2.5 text-xs text-[#0f172a] outline-none focus:border-[#ff4d00]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  onClick={() => setSelectedSub(null)}
+                  className="text-xs font-semibold text-[#64748b]"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleGradeSubmission}
+                  disabled={isGrading}
+                  className="bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs font-bold px-4 py-2 rounded-lg transition-all shadow-xs disabled:opacity-50"
+                >
+                  {isGrading ? "Saving..." : "Save Review & Grade"}
+                </button>
               </div>
             </div>
           </div>
-
-          {/* Student Submissions Section */}
-          <section className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 sm:p-6 shadow-sm flex flex-col gap-4">
-            <div>
-              <h3 className="text-lg font-bold text-[#0f172a]">Student submissions</h3>
-              <p className="text-xs text-[#888] mt-0.5">
-                Previously published client project · Sample data
-              </p>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-[#e9e9e9] text-[#888] font-semibold">
-                    <th className="py-2.5 px-3">Learner</th>
-                    <th className="py-2.5 px-3">Submission / version</th>
-                    <th className="py-2.5 px-3">Submitted</th>
-                    <th className="py-2.5 px-3">Grading state</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#f0f0f0]">
-                  {submissionsList.map((sub) => {
-                    const isSelected = sub.id === selectedSubmission.id;
-                    return (
-                      <tr
-                        key={sub.id}
-                        onClick={() => handleSelectSubmission(sub)}
-                        className={`cursor-pointer transition-colors ${
-                          isSelected ? "bg-[#fff0ea]/50 font-semibold" : "hover:bg-gray-50"
-                        }`}
-                      >
-                        <td className="py-3 px-3 text-[#1b1b1b]">{sub.learner}</td>
-                        <td className="py-3 px-3 text-[#575757]">{sub.version}</td>
-                        <td className="py-3 px-3 text-[#575757]">{sub.submitted}</td>
-                        <td className="py-3 px-3">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
-                              sub.gradingState.startsWith("Graded")
-                                ? "bg-emerald-50 text-emerald-700"
-                                : sub.gradingState === "In review"
-                                ? "bg-amber-50 text-amber-700"
-                                : "bg-rose-50 text-rose-700"
-                            }`}
-                          >
-                            {sub.gradingState}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="pt-2 border-t border-[#e9e9e9] text-[11px] text-[#888] flex items-center justify-between">
-              <span>Showing 4 sample records</span>
-              <div className="flex items-center gap-2 font-medium text-[#1b1b1b]">
-                <span>← Previous</span>
-                <span>Page 1</span>
-                <span>Next →</span>
-              </div>
-            </div>
-          </section>
-
-          <p className="text-xs text-[#888] text-center sm:text-left mt-2">
-            GEONIXA learning workspace · Assigned-course access only · Existing identities and totals retained
-          </p>
-        </div>
+        )}
       </main>
     </div>
   );

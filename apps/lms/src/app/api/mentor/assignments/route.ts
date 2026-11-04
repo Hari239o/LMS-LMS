@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
-import { getCollection } from '@/lib/server/db';
+import { getCollection, getDb } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
 import { AssignmentSubmission } from '@/lib/server/types';
+import { ObjectId } from 'mongodb';
 
 export async function GET(req: Request) {
   try {
@@ -10,43 +11,132 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: authResult.error || 'Forbidden' }, { status: 403 });
     }
 
-    const assignmentsCol = await getCollection<AssignmentSubmission>('assignment_submissions');
-    const assignments = await assignmentsCol.find({}).sort({ submittedAt: -1 }).toArray();
+    const { searchParams } = new URL(req.url);
+    const type = searchParams.get('type');
+    const db = await getDb();
 
-    if (assignments.length === 0) {
-      // Seed default sample data for UI verification
-      return NextResponse.json([
-        {
-          id: 'asg-001',
-          assignmentTitle: 'Responsive Portfolio Architecture',
-          studentName: 'Alex Morgan',
-          courseTitle: 'Full-Stack Next.js 16 Masterclass',
-          submissionUrl: 'https://github.com/student/portfolio-nextjs',
-          status: 'SUBMITTED',
-          submittedAt: Date.now() - 3600000,
-        },
-        {
-          id: 'asg-002',
-          assignmentTitle: 'Database Sharding & Aggregation Lab',
-          studentName: 'Priya Patel',
-          courseTitle: 'Enterprise System Design',
-          submissionUrl: 'https://github.com/student/db-sharding-lab',
-          grade: 95,
-          feedback: 'Exceptional index optimization and pipeline strategy.',
-          status: 'GRADED',
-          submittedAt: Date.now() - 86400000,
-        },
-      ]);
+    if (type === 'assignments') {
+      const assignments = await db
+        .collection('assignments')
+        .find({})
+        .sort({ createdAt: -1 })
+        .toArray();
+      const normalized = (assignments || []).map((a) => ({
+        ...a,
+        id: a.id || a._id?.toString(),
+      }));
+      return NextResponse.json(normalized);
     }
 
-    const normalized = assignments.map((a) => ({
+    const assignmentsCol = await getCollection<AssignmentSubmission>('assignment_submissions');
+    const submissions = await assignmentsCol.find({}).sort({ submittedAt: -1 }).toArray();
+
+    const normalized = (submissions || []).map((a) => ({
       ...a,
       id: a.id || a._id?.toString(),
     }));
 
     return NextResponse.json(normalized);
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error fetching assignments:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
+
+export async function POST(req: Request) {
+  try {
+    const authResult = await authenticateRequest(req, ['ROLE_MENTOR', 'MENTOR', 'ROLE_ADMIN', 'ADMIN']);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json({ error: authResult.error || 'Forbidden' }, { status: 403 });
+    }
+
+    const body = await req.json();
+    const {
+      title,
+      assignTo = 'COURSE',
+      courseId,
+      courseTitle,
+      studentId,
+      studentName,
+      studentEmail,
+      pdfUrl,
+      pdfFileName,
+      pdfSize,
+      description,
+      dueDate,
+      maxScore,
+    } = body;
+
+    if (!title || !courseTitle) {
+      return NextResponse.json({ error: 'Title and course are required' }, { status: 400 });
+    }
+
+    if (!pdfUrl) {
+      return NextResponse.json({ error: 'Please upload a PDF file for this assignment' }, { status: 400 });
+    }
+
+    const db = await getDb();
+    const newAssignment = {
+      title: title.trim(),
+      assignTo: assignTo === 'INDIVIDUAL' ? 'INDIVIDUAL' : 'COURSE',
+      courseId: courseId || '',
+      courseTitle: courseTitle.trim(),
+      studentId: studentId || '',
+      studentName: studentName || '',
+      studentEmail: studentEmail || '',
+      pdfUrl: pdfUrl.trim(),
+      pdfFileName: pdfFileName || 'assignment.pdf',
+      pdfSize: pdfSize || 0,
+      description: (description || '').trim(),
+      dueDate: dueDate || '',
+      maxScore: Number(maxScore) || 100,
+      mentorId: authResult.user.id || authResult.user._id?.toString() || '',
+      mentorName: authResult.user.name || 'Mentor',
+      createdAt: Date.now(),
+      status: 'PUBLISHED',
+    };
+
+    const result = await db.collection('assignments').insertOne(newAssignment);
+
+    return NextResponse.json(
+      {
+        success: true,
+        assignment: { ...newAssignment, id: result.insertedId.toString() },
+      },
+      { status: 201 }
+    );
+  } catch (error: unknown) {
+    console.error('Error creating assignment:', error);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const authResult = await authenticateRequest(req, ['ROLE_MENTOR', 'MENTOR', 'ROLE_ADMIN', 'ADMIN']);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json({ error: authResult.error || 'Forbidden' }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id');
+    if (!id) {
+      return NextResponse.json({ error: 'Assignment ID required' }, { status: 400 });
+    }
+
+    const db = await getDb();
+    let filter: Record<string, unknown> = {};
+    try {
+      filter = { _id: new ObjectId(id) };
+    } catch {
+      filter = { id };
+    }
+
+    await db.collection('assignments').deleteOne(filter);
+    return NextResponse.json({ success: true });
+  } catch (error: unknown) {
+    console.error('Error deleting assignment:', error);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+  }
+}
+

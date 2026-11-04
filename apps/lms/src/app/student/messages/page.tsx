@@ -41,13 +41,14 @@ export default function StudentMessages() {
     <div className="min-h-screen bg-[#F9FAFB] font-outfit flex">
       <Sidebar role="student" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col h-screen overflow-y-auto w-full">
+      <main className="flex-1 lg:ml-[260px] flex flex-col h-screen overflow-y-auto w-full min-w-0">
         {/* Top Header */}
         <header className="px-4 lg:px-8 py-4 lg:py-6 flex justify-between items-center bg-[#F9FAFB] sticky top-0 z-10 border-b lg:border-none border-gray-200">
           <div className="flex items-center gap-3">
             <button
-              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg"
+              className="lg:hidden p-2.5 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center"
               onClick={() => setIsSidebarOpen(true)}
+              aria-label="Open sidebar"
             >
               <Menu size={24} />
             </button>
@@ -55,16 +56,16 @@ export default function StudentMessages() {
               <h1 className="text-xl lg:text-3xl font-extrabold text-gray-900 tracking-tight">
                 Messages
               </h1>
-              <p className="text-xs lg:text-sm text-gray-500 mt-1">
-                Connect with your mentors and learning community.
-              </p>
             </div>
           </div>
-          <div className="flex gap-4 items-center">
-            <button className="bg-[#FF5A26] hover:bg-[#E5481B] text-white text-sm font-bold py-2.5 px-5 rounded-lg transition-colors">
+          <div className="flex gap-3 sm:gap-4 items-center">
+            <button className="bg-[#FF5A26] hover:bg-[#E5481B] text-white text-xs sm:text-sm font-bold py-2.5 px-3.5 sm:px-5 rounded-lg transition-colors min-h-[44px]">
               New message
             </button>
-            <button className="w-10 h-10 bg-white rounded-full flex items-center justify-center border border-gray-200 shadow-sm text-gray-600 hover:text-gray-900 transition-colors">
+            <button 
+              className="w-11 h-11 bg-white rounded-full flex items-center justify-center border border-gray-200 shadow-sm text-gray-600 hover:text-gray-900 transition-colors"
+              aria-label="Notifications"
+            >
               <Bell size={18} />
             </button>
           </div>
@@ -229,14 +230,14 @@ export default function StudentMessages() {
                     />
                   </div>
                   
-                  <div className="flex justify-between items-center border-t border-gray-100 pt-4 mt-2">
-                    <button className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+                  <div className="flex flex-wrap justify-between items-center gap-3 border-t border-gray-100 pt-4 mt-2">
+                    <button className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors min-h-[44px]">
                       <Paperclip size={16} /> Attach file
                     </button>
                     
                     <div className="flex items-center gap-4">
                       <span className="text-[11px] text-gray-400 hidden sm:inline-block">Enter to send · Shift + Enter for a new line</span>
-                      <button className="px-5 py-2.5 bg-[#FF5A26] hover:bg-[#E5481B] text-white rounded-lg text-sm font-bold transition-colors flex items-center gap-2">
+                      <button className="px-5 py-2.5 bg-[#FF5A26] hover:bg-[#E5481B] text-white rounded-lg text-sm font-bold transition-colors flex items-center gap-2 min-h-[44px]">
                         <Send size={16} /> Send message
                       </button>
                     </div>

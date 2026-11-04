@@ -52,25 +52,17 @@ export async function POST(
 
     const newFolder: MentorFolder = {
       id: `mf-${Date.now()}`,
-      name: folderName.trim(),
+      name: (folderName || body.title || body.name || '').trim(),
       mentorName: mentorName?.trim() || 'Assigned Mentor',
       mentorEmail: mentorEmail?.trim() || 'mentor@geonixa.com',
       month: month?.trim() || new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' }),
+      price: body.price !== undefined ? parseFloat(body.price) : (course.price || 4999),
+      category: body.category?.trim() || course.title || course.name || 'Software Development',
+      description: body.description?.trim() || '',
+      thumbnail: body.thumbnail?.trim() || course.thumbnail || '',
       driveFolderUrl: rawDrive ? (rawDrive.startsWith('http') ? rawDrive : `https://drive.google.com/drive/folders/${folderId}`) : '',
       driveFolderId: folderId,
-      classes: [
-        {
-          id: `cls-${Date.now()}-1`,
-          classNumber: 1,
-          title: `Class 1: ${folderName.trim()} Orientation & Fundamentals`,
-          duration: '45m',
-          description: `Lecture video fetched from Google Drive: ${rawDrive || 'Drive Directory'}`,
-          driveUrl: rawDrive || undefined,
-          videoUrl: rawDrive ? (rawDrive.includes('/preview') ? rawDrive : rawDrive.replace('/view', '/preview')) : undefined,
-          status: 'PUBLISHED',
-          date: 'Orientation'
-        }
-      ],
+      classes: [],
       createdAt: Date.now()
     };
 
@@ -78,6 +70,32 @@ export async function POST(
       $push: { mentorFolders: newFolder as any },
       $set: { updatedAt: Date.now() }
     });
+
+    // Also link to mentor's assigned courses in users and mentor_profiles
+    const courseTitle = course.title || course.name || 'Course';
+    const courseIdStr = course._id?.toString() || course.id || id;
+    const folderIdentifiers = [
+      courseIdStr,
+      courseTitle,
+      newFolder.id,
+      newFolder.name,
+      `${courseTitle} - ${newFolder.name}`,
+      `${courseIdStr}:${newFolder.id}`
+    ];
+    if (newFolder.mentorEmail) {
+      const usersCol = await getCollection('users');
+      const mentorProfilesCol = await getCollection('mentor_profiles');
+      await Promise.allSettled([
+        usersCol.updateOne(
+          { email: newFolder.mentorEmail.toLowerCase() },
+          { $addToSet: { assignedCourses: { $each: folderIdentifiers } }, $set: { updatedAt: Date.now() } }
+        ),
+        mentorProfilesCol.updateOne(
+          { $or: [{ email: newFolder.mentorEmail.toLowerCase() }, { mentorEmail: newFolder.mentorEmail.toLowerCase() }, { contactEmail: newFolder.mentorEmail.toLowerCase() }] },
+          { $addToSet: { assignedCourses: { $each: folderIdentifiers } }, $set: { updatedAt: Date.now() } }
+        )
+      ]);
+    }
 
     const updated = await coursesCol.findOne(filter);
     return NextResponse.json({
@@ -174,16 +192,24 @@ export async function PUT(
       return NextResponse.json({ error: 'Subfolder not found' }, { status: 404 });
     }
 
+    // Dynamic field update for Sub-Course
+    const updateSet: Record<string, any> = { updatedAt: Date.now() };
+    if (studentIds !== undefined) updateSet['mentorFolders.$.assignedStudentIds'] = validStudentIds;
+    if (studentEmails !== undefined) updateSet['mentorFolders.$.assignedStudentEmails'] = validStudentEmails;
+    if (body.folderName || body.name || body.title) updateSet['mentorFolders.$.name'] = (body.folderName || body.name || body.title).trim();
+    if (body.description !== undefined) updateSet['mentorFolders.$.description'] = body.description.trim();
+    if (body.category !== undefined) updateSet['mentorFolders.$.category'] = body.category.trim();
+    if (body.price !== undefined) updateSet['mentorFolders.$.price'] = parseFloat(body.price) || 0;
+    if (body.thumbnail !== undefined) updateSet['mentorFolders.$.thumbnail'] = body.thumbnail.trim();
+    if (body.mentorName !== undefined) updateSet['mentorFolders.$.mentorName'] = body.mentorName.trim();
+    if (body.mentorEmail !== undefined) updateSet['mentorFolders.$.mentorEmail'] = body.mentorEmail.trim().toLowerCase();
+    if (body.mentorId !== undefined) updateSet['mentorFolders.$.mentorId'] = body.mentorId.trim();
+    if (body.month !== undefined) updateSet['mentorFolders.$.month'] = body.month.trim();
+
     // Update folder within course
     await coursesCol.updateOne(
       { ...filter, 'mentorFolders.id': folderId },
-      {
-        $set: {
-          'mentorFolders.$.assignedStudentIds': validStudentIds,
-          'mentorFolders.$.assignedStudentEmails': validStudentEmails,
-          updatedAt: Date.now()
-        }
-      }
+      { $set: updateSet }
     );
 
     const courseTitle = course.title || course.name || 'Course';
@@ -196,6 +222,22 @@ export async function PUT(
       `${courseTitle} - ${targetFolder.name}`,
       `${courseIdStr}:${folderId}`
     ];
+
+    // Assign to mentor if mentorEmail or mentorId is specified
+    const assignedMentorEmail = (body.mentorEmail || (body.mentorName ? targetFolder.mentorEmail : '') || '').toLowerCase().trim();
+    if (assignedMentorEmail) {
+      const mentorProfilesCol = await getCollection('mentor_profiles');
+      await Promise.allSettled([
+        usersCol.updateOne(
+          { email: assignedMentorEmail },
+          { $addToSet: { assignedCourses: { $each: folderIdentifiers } }, $set: { updatedAt: Date.now() } }
+        ),
+        mentorProfilesCol.updateOne(
+          { $or: [{ email: assignedMentorEmail }, { mentorEmail: assignedMentorEmail }, { contactEmail: assignedMentorEmail }] },
+          { $addToSet: { assignedCourses: { $each: folderIdentifiers } }, $set: { updatedAt: Date.now() } }
+        )
+      ]);
+    }
 
     // Grant access to selected students
     if (validStudentEmails.length > 0 || validStudentIds.length > 0) {

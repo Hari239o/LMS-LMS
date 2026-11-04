@@ -30,7 +30,7 @@ export default function MentorIdCardModal({ isOpen, onClose, mentor }: MentorIdC
 
   const name = mentor.displayName || mentor.name || "Curriculum Mentor";
   const title = mentor.professionalTitle || "Faculty Educator";
-  const idNumber = mentor.mentorIdNumber || "GNX-MTR-8492";
+  const idNumber = mentor.mentorIdNumber || "GNX-MN-001";
   const email = mentor.contactEmail || mentor.email || "";
   const expertise = mentor.expertise || "Software Engineering & Cloud Architecture";
 
@@ -106,6 +106,7 @@ export default function MentorIdCardModal({ isOpen, onClose, mentor }: MentorIdC
                 idNumber={idNumber}
                 email={email}
                 avatarUrl={mentor.avatarUrl}
+                issueDate={mentor.issueDate || ((mentor as { createdAt?: number | string }).createdAt ? new Date((mentor as { createdAt?: number | string }).createdAt!).toLocaleDateString("en-US", { month: "short", year: "numeric" }) : undefined)}
                 isOfficial={true}
               />
             ) : (
@@ -114,6 +115,8 @@ export default function MentorIdCardModal({ isOpen, onClose, mentor }: MentorIdC
                 idNumber={idNumber}
                 email={email}
                 courseScope={expertise}
+                issueDate={mentor.issueDate || ((mentor as { createdAt?: number | string }).createdAt ? new Date((mentor as { createdAt?: number | string }).createdAt!).toLocaleDateString("en-US", { month: "short", year: "numeric" }) : undefined)}
+                validThrough={mentor.validThrough || "Until Leaving GEONIXA"}
               />
             )}
           </div>

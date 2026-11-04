@@ -16,12 +16,13 @@ export interface MentorIdFrontProps {
 export default function MentorIdFront({
   name = "Dr. Sarah Jenkins",
   title = "Lead Mentor",
-  idNumber = "GNX-MTR-S471",
+  idNumber = "GNX-MN-001",
   avatarUrl,
   email,
-  issueDate = "May 2026",
+  issueDate,
   isOfficial = true,
 }: MentorIdFrontProps) {
+  const displayIssueDate = issueDate || new Date().toLocaleDateString("en-US", { month: "short", year: "numeric" });
   const initials = (name || "Mentor")
     .split(" ")
     .map((n) => n[0])
@@ -100,7 +101,7 @@ export default function MentorIdFront({
         </div>
         <div className="text-right">
           <p className="text-[10px] font-bold text-[#627c62] uppercase tracking-wider">Issued Date</p>
-          <p className="text-[12px] font-semibold text-[#456a50]">{issueDate}</p>
+          <p className="text-[12px] font-semibold text-[#456a50]">{displayIssueDate}</p>
         </div>
       </div>
 

@@ -17,33 +17,36 @@ declare global {
   var _mongoClientPromise: Promise<MongoClient> | undefined;
 }
 
-let client: MongoClient;
-let clientPromise: Promise<MongoClient>;
-
 const clientOptions = {
   maxPoolSize: 20,
   minPoolSize: 1,
-  serverSelectionTimeoutMS: 5000,
-  connectTimeoutMS: 5000,
+  serverSelectionTimeoutMS: 25000,
+  connectTimeoutMS: 25000,
+  tlsAllowInvalidCertificates: true,
 };
 
-if (process.env.NODE_ENV === 'development') {
-  if (!global._mongoClientPromise) {
-    client = new MongoClient(uri, clientOptions);
-    global._mongoClientPromise = client.connect();
-  }
-  clientPromise = global._mongoClientPromise;
-} else {
-  client = new MongoClient(uri, clientOptions);
-  clientPromise = client.connect();
-}
-
 export async function getMongoClient(): Promise<MongoClient> {
-  return clientPromise;
+  if (global._mongoClientPromise) {
+    try {
+      const client = await global._mongoClientPromise;
+      return client;
+    } catch {
+      // Clear rejected promise so subsequent requests retry
+      global._mongoClientPromise = undefined;
+    }
+  }
+
+  const client = new MongoClient(uri, clientOptions);
+  global._mongoClientPromise = client.connect().catch((err) => {
+    global._mongoClientPromise = undefined;
+    throw err;
+  });
+
+  return global._mongoClientPromise;
 }
 
 export async function getDb(dbName: string = 'loom'): Promise<Db> {
-  const clientInstance = await clientPromise;
+  const clientInstance = await getMongoClient();
   return clientInstance.db(dbName);
 }
 
@@ -55,4 +58,4 @@ export async function getCollection<T extends Record<string, any> = any>(
   return db.collection<T>(collectionName);
 }
 
-export default clientPromise;
+export default getMongoClient;

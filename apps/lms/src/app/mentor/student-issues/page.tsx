@@ -4,12 +4,29 @@ import React, { useState, useEffect } from "react";
 import Sidebar from "@/components/dashboard/Sidebar";
 import { getMentorStudentIssues, replyMentorStudentIssue } from "@/lib/api";
 import {
-  Bell,
   Menu,
-  ChevronDown,
-  Send,
   Paperclip,
+  Send,
+  ChevronDown,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  Search,
+  RefreshCw,
+  User,
+  BookOpen,
+  ArrowUpRight,
+  RotateCcw,
+  MessageSquare,
 } from "lucide-react";
+
+interface TicketReply {
+  id?: string;
+  sender?: string;
+  senderName?: string;
+  text: string;
+  createdAt?: number;
+}
 
 interface IssueItem {
   id: string;
@@ -17,548 +34,956 @@ interface IssueItem {
   title: string;
   student: string;
   studentId: string;
+  studentEmail?: string;
   course: string;
   priority: "High priority" | "Normal priority";
   status: "Open" | "Waiting" | "Escalated" | "Resolved";
   type: string;
   reportedTime: string;
+  createdAt: number;
+  updatedAt?: number;
   description: string;
-  attachment?: string;
+  attachment?: string | null;
   reply: string;
+  replies?: TicketReply[];
   category: string;
   escalationDest: string;
   notes: string;
+  resolvedAt?: number | null;
 }
-
-const ISSUES_DATA: IssueItem[] = [
-  {
-    id: "1",
-    ticketId: "ISS-9014",
-    title: "Video playback failing",
-    student: "Linus W.",
-    studentId: "GNX-STU-S101",
-    course: "Ultimate TypeScript 5 Bootcamp",
-    priority: "High priority",
-    status: "Open",
-    type: "Technical problem",
-    reportedTime: "Reported 14 Oct, 09:12 AM",
-    description:
-      "Lecture 13 stops after six minutes. The issue persists after reload and in a private window.",
-    attachment: "playback-error-sample.png (420 KB · Student attachment · Preview)",
-    reply:
-      "Thanks for the screenshot. Please use the published transcript while support checks the source video permissions.",
-    category: "Technical · Video playback",
-    escalationDest: "Admin / LMS technical support",
-    notes:
-      "Reproduced on lecture 13. Source permission needs admin review. Academic transcript remains available.",
-  },
-  {
-    id: "2",
-    ticketId: "ISS-9015",
-    title: "Conditional types question",
-    student: "Priya K.",
-    studentId: "GNX-STU-S103",
-    course: "Ultimate TypeScript 5 Bootcamp",
-    priority: "Normal priority",
-    status: "Open",
-    type: "Academic question",
-    reportedTime: "Reported 14 Oct, 11:30 AM",
-    description:
-      "Could you clarify the difference between distributive conditional types and mapped tuple transformations in Module 4?",
-    reply:
-      "Check the supplemental workbook section 4.2 where we unpack distributive evaluation over unions.",
-    category: "Academic · Curriculum question",
-    escalationDest: "Mentor response only",
-    notes: "Academic guidance provided. No technical escalation required.",
-  },
-  {
-    id: "3",
-    ticketId: "ISS-9016",
-    title: "Missing project attachment",
-    student: "Noah D.",
-    studentId: "GNX-STU-S104",
-    course: "CSS Architectures",
-    priority: "Normal priority",
-    status: "Waiting",
-    type: "Submission issue",
-    reportedTime: "Reported 13 Oct, 04:15 PM",
-    description:
-      "Uploaded file is showing 0 KB size in the LMS dropzone. Can I resubmit via drive link?",
-    reply:
-      "Please upload the ZIP file directly in the submissions panel before Friday.",
-    category: "Academic · Assignment submission",
-    escalationDest: "Mentor response only",
-    notes: "Awaiting resubmission from learner.",
-  },
-  {
-    id: "4",
-    ticketId: "ISS-9017",
-    title: "PDF access permission",
-    student: "Maria R.",
-    studentId: "GNX-STU-S102",
-    course: "Ultimate TypeScript 5 Bootcamp",
-    priority: "High priority",
-    status: "Escalated",
-    type: "Permission error",
-    reportedTime: "Reported 12 Oct, 02:45 PM",
-    description:
-      "403 Forbidden error displayed when clicking 'Generics Workbook v2.pdf' from student dashboard.",
-    reply:
-      "Escalated to IT admin to verify Google Drive IAM permissions on that asset folder.",
-    category: "Technical · Storage access",
-    escalationDest: "Admin / LMS technical support",
-    notes: "Drive link permissions updated to view-only for domain users.",
-  },
-  {
-    id: "5",
-    ticketId: "ISS-9018",
-    title: "Quiz submission lost",
-    student: "Ava L.",
-    studentId: "GNX-STU-S105",
-    course: "Rust for Web Devs",
-    priority: "Normal priority",
-    status: "Resolved",
-    type: "Exam glitch",
-    reportedTime: "Reported 11 Oct, 05:20 PM",
-    description:
-      "Browser crashed while submitting question 10. Grade showed as incomplete.",
-    reply:
-      "Attempt reset granted. You can retake the quiz anytime before the end of the week.",
-    category: "Technical · Exam engine",
-    escalationDest: "Admin / LMS technical support",
-    notes: "Attempt count reset in LMS database.",
-  },
-];
 
 export default function MentorStudentIssues() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [issuesList, setIssuesList] = useState<IssueItem[]>(ISSUES_DATA);
-  const [selectedId, setSelectedId] = useState("1");
-  const [statusFilter, setStatusFilter] = useState<"all" | "open" | "waiting" | "escalated" | "resolved">("open");
-  const [selectedCourse] = useState("Ultimate TypeScript 5 Bootcamp");
-  const [selectedMonth] = useState("October");
-  const [selectedYear] = useState("2026");
+  const [issuesList, setIssuesList] = useState<IssueItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  // Tabs: Active Issues vs Solved Issues
+  const [activeTab, setActiveTab] = useState<"active" | "solved">("active");
+
+  // Filters
+  const [selectedCourse, setSelectedCourse] = useState("All Courses");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  // Editor states
+  const [replyText, setReplyText] = useState("");
+  const [resolutionNotes, setResolutionNotes] = useState("");
+  const [category, setCategory] = useState("Academic · Curriculum question");
+  const [escalationDest, setEscalationDest] = useState("Mentor response only");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3500);
+  };
+
+  const loadIssues = async (isManual = false) => {
+    try {
+      if (isManual) setRefreshing(true);
+      else setLoading(true);
+
+      const data = await getMentorStudentIssues();
+      const list: IssueItem[] = Array.isArray(data) ? data : [];
+      setIssuesList(list);
+
+      // Auto-select first item if none selected or previous selection no longer exists
+      if (list.length > 0) {
+        setSelectedId((prev) => {
+          if (prev && list.some((i) => i.id === prev)) return prev;
+          // default to first item of active tab or first item overall
+          const activeFirst = list.find((i) => i.status !== "Resolved");
+          return activeFirst ? activeFirst.id : list[0].id;
+        });
+      } else {
+        setSelectedId(null);
+      }
+    } catch (err) {
+      console.error("Failed to load mentor student issues:", err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
 
   useEffect(() => {
-    getMentorStudentIssues()
-      .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          const mapped: IssueItem[] = data.map((item: { id: string; ticketId?: string; title?: string; student?: string; studentId?: string; course?: string; priority?: "High priority" | "Normal priority"; status?: "Open" | "Waiting" | "Escalated" | "Resolved"; type?: string; reportedTime?: string; description?: string; attachment?: string; reply?: string; category?: string; escalationDest?: string; notes?: string }, i: number) => ({
-            id: item.id || `${i + 1}`,
-            ticketId: item.ticketId || `ISS-${9014 + i}`,
-            title: item.title || "Student Query",
-            student: item.student || "Linus W.",
-            studentId: item.studentId || "GNX-STU-S101",
-            course: item.course || "Ultimate TypeScript 5 Bootcamp",
-            priority: item.priority === "High priority" ? "High priority" : "Normal priority",
-            status: item.status === "Resolved" ? "Resolved" : item.status === "Escalated" ? "Escalated" : item.status === "Waiting" ? "Waiting" : "Open",
-            type: item.type || "Technical problem",
-            reportedTime: item.reportedTime || "Reported 14 Oct",
-            description: item.description || "Description",
-            attachment: item.attachment,
-            reply: item.reply || "",
-            category: item.category || "Technical · Video playback",
-            escalationDest: item.escalationDest || "Admin / LMS technical support",
-            notes: item.notes || "",
-          }));
-          setIssuesList(mapped);
-        }
-      })
-      .catch((err) => console.warn("Issues load failed:", err));
+    loadIssues();
   }, []);
 
-  const currentIssue = issuesList.find((i) => i.id === selectedId) || issuesList[0];
-  const [replyText, setReplyText] = useState(currentIssue.reply);
-  const [resolutionNotes, setResolutionNotes] = useState(currentIssue.notes);
-  const [sentNotice, setSentNotice] = useState(false);
+  // Filtered issues based on Active vs Solved, Course, and Search
+  const activeIssues = issuesList.filter((i) => i.status !== "Resolved");
+  const solvedIssues = issuesList.filter((i) => i.status === "Resolved");
+
+  const tabFiltered = activeTab === "active" ? activeIssues : solvedIssues;
+
+  const currentTabIssues = tabFiltered.filter((issue) => {
+    const matchesCourse =
+      selectedCourse === "All Courses" || issue.course === selectedCourse;
+    const query = searchQuery.toLowerCase().trim();
+    const matchesSearch =
+      !query ||
+      issue.student.toLowerCase().includes(query) ||
+      issue.studentId.toLowerCase().includes(query) ||
+      issue.title.toLowerCase().includes(query) ||
+      issue.ticketId.toLowerCase().includes(query) ||
+      issue.description.toLowerCase().includes(query);
+
+    return matchesCourse && matchesSearch;
+  });
+
+  const currentIssue =
+    issuesList.find((i) => i.id === selectedId) ||
+    currentTabIssues[0] ||
+    issuesList[0] ||
+    null;
+
+  // Sync inputs when selected issue changes
+  useEffect(() => {
+    if (currentIssue) {
+      setReplyText(currentIssue.reply || "");
+      setResolutionNotes(currentIssue.notes || "");
+      setCategory(currentIssue.category || "Academic · Curriculum question");
+      setEscalationDest(
+        currentIssue.escalationDest || "Mentor response only"
+      );
+    } else {
+      setReplyText("");
+      setResolutionNotes("");
+    }
+  }, [currentIssue?.id]);
 
   const handleSelect = (item: IssueItem) => {
     setSelectedId(item.id);
-    setReplyText(item.reply);
-    setResolutionNotes(item.notes);
+    setReplyText(item.reply || "");
+    setResolutionNotes(item.notes || "");
+    setCategory(item.category || "Academic · Curriculum question");
+    setEscalationDest(item.escalationDest || "Mentor response only");
   };
 
-  const handleSendReply = async () => {
+  // 1. Send Guidance & Correction (before solved)
+  const handleSendGuidance = async () => {
+    if (!currentIssue) return;
+    if (!replyText.trim()) {
+      showToast("Please write a guidance or correction message for the student.");
+      return;
+    }
+
     try {
+      setIsSubmitting(true);
       await replyMentorStudentIssue(currentIssue.id, {
-        reply: replyText,
+        reply: replyText.trim(),
         notes: resolutionNotes,
-        status: "Waiting",
+        category,
+        escalationDest,
+        status: "Waiting", // waiting on student to review correction
       });
-      setSentNotice(true);
-      setTimeout(() => setSentNotice(false), 2500);
-    } catch {
-      setSentNotice(true);
-      setTimeout(() => setSentNotice(false), 2500);
+
+      showToast("Guidance & correction sent to student successfully!");
+      setReplyText("");
+      await loadIssues(true);
+    } catch (err) {
+      console.error("Failed to send guidance:", err);
+      showToast("Failed to send guidance. Please try again.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
+
+  // 2. Mark as Solved / Resolve issue
+  const handleMarkSolved = async () => {
+    if (!currentIssue) return;
+
+    try {
+      setIsSubmitting(true);
+      await replyMentorStudentIssue(currentIssue.id, {
+        reply: replyText.trim() || currentIssue.reply,
+        notes:
+          resolutionNotes.trim() ||
+          "Issue reviewed and resolved by course mentor.",
+        category,
+        escalationDest,
+        status: "Resolved",
+      });
+
+      showToast(`Ticket ${currentIssue.ticketId} marked as Solved!`);
+      await loadIssues(true);
+      setActiveTab("solved");
+    } catch (err) {
+      console.error("Failed to resolve issue:", err);
+      showToast("Failed to mark as solved. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // 3. Re-open issue (from solved)
+  const handleReopenIssue = async () => {
+    if (!currentIssue) return;
+
+    try {
+      setIsSubmitting(true);
+      await replyMentorStudentIssue(currentIssue.id, {
+        reply: replyText.trim(),
+        notes: resolutionNotes,
+        status: "Open",
+      });
+
+      showToast(`Ticket ${currentIssue.ticketId} reopened as Active.`);
+      await loadIssues(true);
+      setActiveTab("active");
+    } catch (err) {
+      console.error("Failed to reopen issue:", err);
+      showToast("Failed to reopen issue.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // 4. Escalate to Admin Technical Support
+  const handleEscalate = async () => {
+    if (!currentIssue) return;
+
+    try {
+      setIsSubmitting(true);
+      await replyMentorStudentIssue(currentIssue.id, {
+        reply: replyText.trim(),
+        notes:
+          resolutionNotes.trim() ||
+          "Escalated by mentor to Central LMS Support.",
+        escalationDest: "Admin / LMS technical support",
+        status: "Escalated",
+      });
+
+      showToast(`Ticket ${currentIssue.ticketId} escalated to Admin Support.`);
+      await loadIssues(true);
+    } catch (err) {
+      console.error("Failed to escalate issue:", err);
+      showToast("Failed to escalate issue.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Unique list of courses from loaded issues
+  const courseOptions = [
+    "All Courses",
+    ...Array.from(
+      new Set(issuesList.map((i) => i.course).filter(Boolean))
+    ),
+  ];
 
   return (
     <div className="min-h-screen bg-[#f8fafc] font-outfit flex">
       <Sidebar role="mentor" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col min-h-screen overflow-y-auto w-full">
+      <main className="flex-1 lg:ml-[260px] flex flex-col min-h-screen overflow-y-auto w-full min-w-0">
+        {/* Toast Notification */}
+        {toastMessage && (
+          <div className="fixed bottom-6 right-6 z-50 bg-[#0F172A] text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-slate-700 animate-slide-up">
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+            <span className="text-xs font-semibold">{toastMessage}</span>
+          </div>
+        )}
+
         {/* Page Header */}
-        <header className="px-5 sm:px-8 lg:px-10 py-6 sm:py-8 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white/80 backdrop-blur-md sticky top-0 z-20 border-b border-[#e9e9e9]">
-          <div className="flex items-center gap-3">
-            <button
-              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-              onClick={() => setIsSidebarOpen(true)}
-              aria-label="Toggle navigation menu"
-            >
-              <Menu size={24} />
-            </button>
-            <div>
-              <p className="text-[11px] font-bold text-[#888] uppercase tracking-wider mb-1">
-                MENTOR WORKSPACE / Student Issues
-              </p>
-              <h1 className="text-2xl sm:text-3xl lg:text-[32px] font-bold text-[#0f172a] tracking-tight leading-tight">
-                Student guidance &amp; issue queue
-              </h1>
-              <p className="text-xs sm:text-sm text-[#475569] mt-1">
-                Resolve academic questions and route technical LMS problems to support.
-              </p>
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-[#E2E8F0] px-5 sm:px-8 lg:px-10 h-20 shrink-0 flex items-center transition-all">
+          <div className="flex items-center justify-between gap-4 w-full">
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                onClick={() => setIsSidebarOpen(true)}
+                aria-label="Toggle navigation menu"
+              >
+                <Menu size={24} />
+              </button>
+              <div>
+                <span className="text-[11px] font-bold text-[#FF5500] uppercase tracking-wider block">
+                  Course Operations / Learner Resolution
+                </span>
+                <h1 className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tracking-tight">
+                  Student Issues
+                </h1>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => loadIssues(true)}
+                disabled={refreshing}
+                className="p-2.5 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-slate-700 rounded-xl transition-colors flex items-center gap-2 text-xs font-bold shadow-xs disabled:opacity-60"
+                title="Refresh issues queue"
+              >
+                <RefreshCw
+                  size={15}
+                  className={refreshing ? "animate-spin text-[#FF5500]" : ""}
+                />
+                <span className="hidden sm:inline">Refresh</span>
+              </button>
             </div>
           </div>
-
-          <button
-            className="size-10 bg-white border border-[#e9e9e9] rounded-[8px] flex items-center justify-center text-[#575757] hover:text-[#1b1b1b] hover:bg-gray-50 transition-colors shadow-sm self-end md:self-auto shrink-0"
-            aria-label="Notifications"
-          >
-            <Bell size={18} />
-          </button>
         </header>
 
-        <div className="p-4 sm:p-6 lg:p-10 flex flex-col gap-6 max-w-[1400px]">
-          {/* Static Workflow Notice */}
-          <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[10px] p-4 text-xs text-[#575757]">
-            <p className="font-bold text-[#1b1b1b]">Sample data • Static workflow design</p>
-            <p className="mt-0.5">
-              New records, IDs, dates and figures are illustrative. No access changes, payments or integrations are executed.
-            </p>
+        {/* Main Content Area */}
+        <div className="p-4 sm:p-6 lg:p-8 space-y-6 w-full max-w-none">
+          {/* Top Metric Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div
+              onClick={() => setActiveTab("active")}
+              className={`p-5 rounded-2xl border cursor-pointer transition-all ${
+                activeTab === "active"
+                  ? "bg-white border-[#FF5500] shadow-sm ring-2 ring-[#FF5500]/10"
+                  : "bg-white border-[#E2E8F0] hover:border-slate-300 shadow-xs"
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-500 uppercase">
+                  Active Issues
+                </span>
+                <Clock className="w-4 h-4 text-[#FF5500]" />
+              </div>
+              <p className="text-2xl font-extrabold text-[#0F172A] mt-2">
+                {activeIssues.length}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Awaiting mentor reply or learner review
+              </p>
+            </div>
+
+            <div
+              onClick={() => setActiveTab("solved")}
+              className={`p-5 rounded-2xl border cursor-pointer transition-all ${
+                activeTab === "solved"
+                  ? "bg-white border-emerald-500 shadow-sm ring-2 ring-emerald-500/10"
+                  : "bg-white border-[#E2E8F0] hover:border-slate-300 shadow-xs"
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-500 uppercase">
+                  Solved Issues
+                </span>
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              </div>
+              <p className="text-2xl font-extrabold text-emerald-600 mt-2">
+                {solvedIssues.length}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Successfully corrected &amp; closed
+              </p>
+            </div>
+
+            <div className="p-5 rounded-2xl border border-[#E2E8F0] bg-white shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-500 uppercase">
+                  Total Submissions
+                </span>
+                <AlertCircle className="w-4 h-4 text-blue-500" />
+              </div>
+              <p className="text-2xl font-extrabold text-[#0F172A] mt-2">
+                {issuesList.length}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Direct individual student tickets
+              </p>
+            </div>
           </div>
 
-          {/* Selectors Bar */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <div className="md:col-span-2 bg-white border border-[#e9e9e9] rounded-[8px] p-3 flex flex-col justify-between shadow-sm">
-              <span className="text-[10px] font-semibold text-[#888] uppercase tracking-wider">Course</span>
-              <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-[#1b1b1b] mt-1">
-                <span className="truncate pr-2">{selectedCourse}</span>
-                <ChevronDown size={14} className="text-[#888] shrink-0" />
-              </div>
-            </div>
-
-            <div className="bg-white border border-[#e9e9e9] rounded-[8px] p-3 flex flex-col justify-between shadow-sm">
-              <span className="text-[10px] font-semibold text-[#888] uppercase tracking-wider">Month</span>
-              <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-[#1b1b1b] mt-1">
-                <span>{selectedMonth}</span>
-                <ChevronDown size={14} className="text-[#888]" />
-              </div>
-            </div>
-
-            <div className="bg-white border border-[#e9e9e9] rounded-[8px] p-3 flex flex-col justify-between shadow-sm">
-              <span className="text-[10px] font-semibold text-[#888] uppercase tracking-wider">Year</span>
-              <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-[#1b1b1b] mt-1">
-                <span>{selectedYear}</span>
-                <ChevronDown size={14} className="text-[#888]" />
-              </div>
-            </div>
-          </div>
-
-          {/* Top 3 KPI Cards */}
-          <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 flex flex-col justify-between shadow-sm">
-              <p className="text-xs text-[#575757]">Open course issues</p>
-              <p className="text-2xl font-bold text-[#1b1b1b] my-1 leading-tight">5</p>
-              <p className="text-[11px] text-[#888]">Sample queue</p>
-            </div>
-
-            <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 flex flex-col justify-between shadow-sm">
-              <p className="text-xs text-[#575757]">Academic guidance</p>
-              <p className="text-2xl font-bold text-[#1b1b1b] my-1 leading-tight">3</p>
-              <p className="text-[11px] text-[#0f766e]">Mentor owned</p>
-            </div>
-
-            <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 flex flex-col justify-between shadow-sm">
-              <p className="text-xs text-[#575757]">Technical escalations</p>
-              <p className="text-2xl font-bold text-[#1b1b1b] my-1 leading-tight">2</p>
-              <p className="text-[11px] text-[#ff4d00]">Admin/support owned</p>
-            </div>
-          </section>
-
-          {/* Navigation Tabs */}
-          <div className="border-b border-[#e9e9e9] flex gap-7 items-center overflow-x-auto text-sm">
+          {/* Section Selector Tabs: Active vs Solved */}
+          <div className="flex items-center gap-3 border-b border-[#E2E8F0] pb-1">
             <button
-              onClick={() => setStatusFilter("open")}
-              className={`pb-3 font-semibold transition-colors whitespace-nowrap ${
-                statusFilter === "open"
-                  ? "border-b-2 border-[#ff4d00] text-[#1f1f1f]"
-                  : "text-[#575757] hover:text-[#1b1b1b]"
+              onClick={() => setActiveTab("active")}
+              className={`pb-3 px-2 font-bold text-sm transition-all flex items-center gap-2 border-b-2 ${
+                activeTab === "active"
+                  ? "border-[#FF5500] text-[#FF5500]"
+                  : "border-transparent text-slate-500 hover:text-slate-800"
               }`}
             >
-              Open
+              <Clock size={16} />
+              <span>Active Issues</span>
+              <span
+                className={`text-xs px-2 py-0.5 rounded-full font-extrabold ${
+                  activeTab === "active"
+                    ? "bg-[#FFF4ED] text-[#FF5500]"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {activeIssues.length}
+              </span>
             </button>
+
             <button
-              onClick={() => setStatusFilter("waiting")}
-              className={`pb-3 font-semibold transition-colors whitespace-nowrap ${
-                statusFilter === "waiting"
-                  ? "border-b-2 border-[#ff4d00] text-[#1f1f1f]"
-                  : "text-[#575757] hover:text-[#1b1b1b]"
+              onClick={() => setActiveTab("solved")}
+              className={`pb-3 px-2 font-bold text-sm transition-all flex items-center gap-2 border-b-2 ${
+                activeTab === "solved"
+                  ? "border-emerald-600 text-emerald-600"
+                  : "border-transparent text-slate-500 hover:text-slate-800"
               }`}
             >
-              Waiting on student
-            </button>
-            <button
-              onClick={() => setStatusFilter("escalated")}
-              className={`pb-3 font-semibold transition-colors whitespace-nowrap ${
-                statusFilter === "escalated"
-                  ? "border-b-2 border-[#ff4d00] text-[#1f1f1f]"
-                  : "text-[#575757] hover:text-[#1b1b1b]"
-              }`}
-            >
-              Escalated
-            </button>
-            <button
-              onClick={() => setStatusFilter("resolved")}
-              className={`pb-3 font-semibold transition-colors whitespace-nowrap ${
-                statusFilter === "resolved"
-                  ? "border-b-2 border-[#ff4d00] text-[#1f1f1f]"
-                  : "text-[#575757] hover:text-[#1b1b1b]"
-              }`}
-            >
-              Resolved
+              <CheckCircle2 size={16} />
+              <span>Solved Issues</span>
+              <span
+                className={`text-xs px-2 py-0.5 rounded-full font-extrabold ${
+                  activeTab === "solved"
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {solvedIssues.length}
+              </span>
             </button>
           </div>
 
           {/* Two-Column Queue & Detail Layout */}
           <div className="flex flex-col lg:flex-row gap-6 items-start">
-            {/* Left Column: Assigned-course issue queue */}
-            <div className="w-full lg:w-[380px] flex flex-col gap-6 shrink-0">
-              <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 shadow-sm flex flex-col gap-3.5">
-                <h3 className="font-bold text-base text-[#0f172a]">Assigned-course issue queue</h3>
-
-                <div className="space-y-2.5">
-                  {issuesList.map((issue) => {
-                    const isSelected = issue.id === selectedId;
-                    return (
-                      <div
-                        key={issue.id}
-                        onClick={() => handleSelect(issue)}
-                        className={`p-3 rounded-[8px] border cursor-pointer transition-all ${
-                          isSelected
-                            ? "bg-[#fff0ea]/50 border-[#ff4d00]/40"
-                            : "bg-[#f8fafc] border-[#e9e9e9] hover:bg-gray-50"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between text-xs font-bold text-[#1b1b1b]">
-                          <span className="truncate pr-2">{issue.title}</span>
-                          <span
-                            className={`text-[11px] font-semibold ${
-                              issue.status === "Open"
-                                ? "text-[#ff4d00]"
-                                : issue.status === "Escalated"
-                                ? "text-amber-600"
-                                : issue.status === "Resolved"
-                                ? "text-emerald-600"
-                                : "text-gray-500"
-                            }`}
-                          >
-                            {issue.status}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-[#575757] mt-1">
-                          {issue.student} • TypeScript • {issue.priority}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Mentor Responsibility Card */}
-              <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[12px] p-4 text-xs text-[#575757] leading-relaxed">
-                <p className="font-bold text-[#1b1b1b] mb-1">Mentor responsibility</p>
-                <p>
-                  Answer course questions and review learning evidence. Account, payment, playback and platform permission problems go to admin/support.
-                </p>
-              </div>
-            </div>
-
-            {/* Right Column: Ticket Detail, Escalation & Trail */}
-            <div className="flex-1 flex flex-col gap-6 w-full">
-              {/* Ticket Detail Box */}
-              <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 sm:p-6 shadow-sm flex flex-col gap-4">
-                <div>
-                  <h2 className="text-xl font-bold text-[#0f172a]">{currentIssue.title}</h2>
-                  <p className="text-xs text-[#888] mt-0.5">
-                    {currentIssue.ticketId} • Sample data • {currentIssue.reportedTime}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 mt-2">
-                    <span className="bg-[#fff0ea] text-[#ff4d00] text-[11px] font-bold px-2 py-0.5 rounded">
-                      {currentIssue.priority}
-                    </span>
-                    <span className="bg-[#f0f0f0] text-[#575757] text-[11px] font-semibold px-2 py-0.5 rounded">
-                      {currentIssue.status} • {currentIssue.type}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3">
-                    <span className="text-[#888] block text-[10px] font-semibold uppercase">Student</span>
-                    <p className="font-semibold text-[#1b1b1b] mt-0.5">
-                      {currentIssue.student} • {currentIssue.studentId}
-                    </p>
-                  </div>
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3">
-                    <span className="text-[#888] block text-[10px] font-semibold uppercase">Course</span>
-                    <p className="font-semibold text-[#1b1b1b] mt-0.5">{currentIssue.course}</p>
-                  </div>
-                </div>
-
-                {/* Student Report */}
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3 text-xs">
-                  <span className="text-[#888] block text-[10px] font-semibold uppercase mb-1">Student report</span>
-                  <p className="text-[#1b1b1b] leading-relaxed">{currentIssue.description}</p>
-                </div>
-
-                {/* Attachment Pill */}
-                {currentIssue.attachment && (
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3 flex items-center justify-between text-xs">
-                    <span className="font-semibold text-[#1b1b1b]">{currentIssue.attachment}</span>
-                    <button className="text-[#ff4d00] font-bold text-xs hover:underline">Preview</button>
-                  </div>
-                )}
-
-                {/* Guidance / Reply Box */}
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3 text-xs flex flex-col gap-1.5">
-                  <span className="text-[#888] block text-[10px] font-semibold uppercase">
-                    Guidance / reply to learner
+            {/* Left Column: Student-wise Issue Queue */}
+            <div className="w-full lg:w-[420px] flex flex-col gap-4 shrink-0">
+              <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 shadow-xs space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-sm text-[#0F172A]">
+                    {activeTab === "active" ? "Active Inquiries" : "Solved Archive"}
+                  </h3>
+                  <span className="text-xs text-slate-400 font-medium">
+                    {currentTabIssues.length}{" "}
+                    {currentTabIssues.length === 1 ? "ticket" : "tickets"}
                   </span>
-                  <textarea
-                    value={replyText}
-                    onChange={(e) => setReplyText(e.target.value)}
-                    rows={3}
-                    className="w-full bg-white border border-[#e9e9e9] rounded-[6px] p-2.5 text-xs text-[#1b1b1b] leading-relaxed outline-none focus:border-[#ff4d00]"
-                  />
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <button className="bg-white hover:bg-gray-50 border border-[#e9e9e9] text-[#1b1b1b] text-xs font-semibold px-4 py-2 rounded-[8px] flex items-center gap-1.5 transition-colors">
-                    <Paperclip size={14} />
-                    <span>Attach guidance</span>
-                  </button>
-                  <button
-                    onClick={handleSendReply}
-                    className="bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs font-bold px-4 py-2 rounded-[8px] flex items-center gap-1.5 transition-colors shadow-sm"
-                  >
-                    <Send size={14} />
-                    <span>{sentNotice ? "Reply Sent!" : "Send reply"}</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Resolution & Technical Escalation Card */}
-              <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 sm:p-6 shadow-sm flex flex-col gap-4">
-                <h3 className="font-bold text-base text-[#0f172a]">Resolution &amp; technical escalation</h3>
-
-                <div className="space-y-3 text-xs">
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3">
-                    <span className="text-[#888] block text-[10px] font-semibold uppercase mb-1">Issue category</span>
-                    <div className="flex items-center justify-between font-semibold text-[#1b1b1b]">
-                      <span>{currentIssue.category}</span>
-                      <ChevronDown size={14} className="text-[#888]" />
-                    </div>
-                  </div>
-
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3">
-                    <span className="text-[#888] block text-[10px] font-semibold uppercase mb-1">
-                      Escalation destination
-                    </span>
-                    <div className="flex items-center justify-between font-semibold text-[#1b1b1b]">
-                      <span>{currentIssue.escalationDest}</span>
-                      <ChevronDown size={14} className="text-[#888]" />
-                    </div>
-                  </div>
-
-                  <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3">
-                    <span className="text-[#888] block text-[10px] font-semibold uppercase mb-1">
-                      Internal resolution notes
-                    </span>
-                    <textarea
-                      value={resolutionNotes}
-                      onChange={(e) => setResolutionNotes(e.target.value)}
-                      rows={2}
-                      className="w-full bg-white border border-[#e9e9e9] rounded-[6px] p-2 text-xs text-[#1b1b1b] outline-none focus:border-[#ff4d00]"
+                {/* Course Filter Dropdown */}
+                <div>
+                  <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">
+                    Filter by Course
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={selectedCourse}
+                      onChange={(e) => setSelectedCourse(e.target.value)}
+                      className="w-full p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] font-semibold appearance-none outline-none focus:border-[#FF5500] pr-8"
+                    >
+                      {courseOptions.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      size={14}
+                      className="absolute right-3 top-3 text-slate-400 pointer-events-none"
                     />
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 pt-1">
-                  <button className="bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs font-bold px-4 py-2.5 rounded-[8px] transition-colors shadow-sm">
-                    Escalate to support
-                  </button>
-                  <button className="bg-white hover:bg-gray-50 border border-[#e9e9e9] text-[#1b1b1b] text-xs font-semibold px-4 py-2.5 rounded-[8px] transition-colors">
-                    Mark resolved
-                  </button>
+                {/* Search Input */}
+                <div className="relative">
+                  <Search
+                    size={14}
+                    className="absolute left-3 top-3 text-slate-400"
+                  />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search student or ticket..."
+                    className="w-full pl-9 pr-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  />
                 </div>
 
-                <div className="bg-[#f8fafc] border border-[#e9e9e9] rounded-[8px] p-3 text-[11px] text-[#575757] leading-relaxed">
-                  <p className="font-bold text-[#1b1b1b] mb-0.5">Resolution state</p>
-                  <p>
-                    Closing the issue requires a resolution note. Escalation retains the conversation and course context; it does not expose private mentor documents.
-                  </p>
+                {/* Queue List (Student-wise) */}
+                <div className="space-y-2.5 max-h-[580px] overflow-y-auto pr-1 custom-scrollbar">
+                  {loading ? (
+                    <div className="py-12 text-center text-xs text-slate-400">
+                      Loading student issues...
+                    </div>
+                  ) : currentTabIssues.length === 0 ? (
+                    <div className="py-12 text-center space-y-2 border border-dashed border-[#E2E8F0] rounded-xl px-4">
+                      <MessageSquare className="w-8 h-8 text-slate-300 mx-auto" />
+                      <p className="text-xs font-bold text-slate-700">
+                        {activeTab === "active"
+                          ? "No active student issues"
+                          : "No solved issues found"}
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        {activeTab === "active"
+                          ? "All learner inquiries are resolved and up to date."
+                          : "Issues marked as solved will appear here."}
+                      </p>
+                    </div>
+                  ) : (
+                    currentTabIssues.map((issue) => {
+                      const isSelected = issue.id === currentIssue?.id;
+                      const isResolved = issue.status === "Resolved";
+
+                      return (
+                        <div
+                          key={issue.id}
+                          onClick={() => handleSelect(issue)}
+                          className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
+                            isSelected
+                              ? "bg-[#FFF4ED]/80 border-[#FF5500] shadow-xs ring-1 ring-[#FF5500]/20"
+                              : "bg-[#F8FAFC] border-[#E2E8F0] hover:bg-slate-100/70 hover:border-slate-300"
+                          }`}
+                        >
+                          {/* Student Header */}
+                          <div className="flex items-center justify-between text-xs mb-1">
+                            <span className="font-extrabold text-[#0F172A] flex items-center gap-1.5">
+                              <User size={13} className="text-[#FF5500]" />
+                              {issue.student}
+                            </span>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                isResolved
+                                  ? "bg-emerald-100 text-emerald-700"
+                                  : issue.status === "Waiting"
+                                  ? "bg-blue-100 text-blue-700"
+                                  : issue.status === "Escalated"
+                                  ? "bg-amber-100 text-amber-700"
+                                  : "bg-[#FFF4ED] text-[#FF5500]"
+                              }`}
+                            >
+                              {issue.status}
+                            </span>
+                          </div>
+
+                          {/* Ticket Title */}
+                          <p className="text-xs font-bold text-slate-800 line-clamp-1">
+                            {issue.title}
+                          </p>
+
+                          {/* Ticket Details */}
+                          <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-200/50">
+                            <span className="font-mono text-[10px] text-slate-400">
+                              {issue.ticketId}
+                            </span>
+                            <span>{issue.reportedTime}</span>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
               </div>
 
-              {/* Activity Trail Card */}
-              <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 sm:p-6 shadow-sm flex flex-col gap-4">
-                <h3 className="font-bold text-base text-[#0f172a]">Activity trail</h3>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-[#e9e9e9] text-[#888] font-semibold">
-                        <th className="py-2.5 px-3">Event</th>
-                        <th className="py-2.5 px-3">Owner</th>
-                        <th className="py-2.5 px-3 text-right">Time</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#f0f0f0]">
-                      <tr className="bg-[#fff0ea]/40 font-semibold">
-                        <td className="py-3 px-3 text-[#1b1b1b]">Issue opened</td>
-                        <td className="py-3 px-3 text-[#575757]">{currentIssue.student}</td>
-                        <td className="py-3 px-3 text-right text-[#575757]">14 Oct, 09:12</td>
-                      </tr>
-                      <tr>
-                        <td className="py-3 px-3 text-[#1b1b1b]">Assigned to course mentor</td>
-                        <td className="py-3 px-3 text-[#575757]">Dr. Sarah Jenkins</td>
-                        <td className="py-3 px-3 text-right text-[#575757]">14 Oct, 09:15</td>
-                      </tr>
-                      <tr>
-                        <td className="py-3 px-3 text-[#1b1b1b]">Reply drafted</td>
-                        <td className="py-3 px-3 text-[#575757]">Dr. Sarah Jenkins</td>
-                        <td className="py-3 px-3 text-right text-[#575757]">14 Oct, 09:30</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="pt-2 border-t border-[#e9e9e9] text-[11px] text-[#888] flex items-center justify-between">
-                  <span>Showing 3 sample records</span>
-                  <div className="flex items-center gap-2 font-medium text-[#1b1b1b]">
-                    <span>← Previous</span>
-                    <span>Page 1</span>
-                    <span>Next →</span>
-                  </div>
-                </div>
+              {/* Mentor Instruction Responsibilities */}
+              <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 text-xs text-slate-600 leading-relaxed shadow-xs">
+                <p className="font-bold text-[#0F172A] mb-1 flex items-center gap-1.5">
+                  <BookOpen size={14} className="text-[#FF5500]" />
+                  Mentor Resolution Scope
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Provide conceptual corrections, learning guidance, and assignment feedback to students. For system outages or permission lockouts, use the technical escalation option.
+                </p>
               </div>
             </div>
-          </div>
 
-          <p className="text-xs text-[#888] text-center sm:text-left mt-2">
-            GEONIXA learning workspace • Assigned-course access only • Existing identities and totals retained
-          </p>
+            {/* Right Column: Ticket Detail, Conversation Thread & Resolution */}
+            <div className="flex-1 flex flex-col gap-6 w-full min-w-0">
+              {currentIssue ? (
+                <>
+                  {/* Ticket Header & Student Profile */}
+                  <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-xs space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="font-mono text-xs font-bold text-[#FF5500] bg-[#FFF4ED] px-2.5 py-0.5 rounded-lg">
+                            {currentIssue.ticketId}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                              currentIssue.priority === "High priority"
+                                ? "bg-red-100 text-red-700"
+                                : "bg-slate-100 text-slate-700"
+                            }`}
+                          >
+                            {currentIssue.priority}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              currentIssue.status === "Resolved"
+                                ? "bg-emerald-100 text-emerald-700"
+                                : currentIssue.status === "Waiting"
+                                ? "bg-blue-100 text-blue-700"
+                                : "bg-[#FFF4ED] text-[#FF5500]"
+                            }`}
+                          >
+                            {currentIssue.status}
+                          </span>
+                        </div>
+                        <h2 className="text-lg sm:text-xl font-extrabold text-[#0F172A]">
+                          {currentIssue.title}
+                        </h2>
+                      </div>
+
+                      <div className="text-right text-xs text-slate-400">
+                        <span>Reported: </span>
+                        <span className="font-semibold text-slate-700">
+                          {currentIssue.reportedTime}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Student & Course Badges */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5">
+                        <span className="text-slate-400 block text-[10px] font-bold uppercase tracking-wider">
+                          Student Identity
+                        </span>
+                        <p className="font-bold text-[#0F172A] mt-1 text-sm">
+                          {currentIssue.student}
+                        </p>
+                        <p className="text-[11px] text-slate-500 font-mono">
+                          {currentIssue.studentId}{" "}
+                          {currentIssue.studentEmail && `• ${currentIssue.studentEmail}`}
+                        </p>
+                      </div>
+
+                      <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5">
+                        <span className="text-slate-400 block text-[10px] font-bold uppercase tracking-wider">
+                          Assigned Course
+                        </span>
+                        <p className="font-bold text-[#0F172A] mt-1 text-sm">
+                          {currentIssue.course}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Category: {currentIssue.category}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Student's Problem Report */}
+                    <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4 text-xs space-y-1.5">
+                      <span className="text-slate-400 block text-[10px] font-bold uppercase tracking-wider">
+                        Learner Problem Report
+                      </span>
+                      <p className="text-[#0F172A] leading-relaxed whitespace-pre-wrap font-medium">
+                        {currentIssue.description || "No description provided."}
+                      </p>
+                    </div>
+
+                    {/* Conversation Dialogue History */}
+                    {Array.isArray(currentIssue.replies) &&
+                      currentIssue.replies.length > 0 && (
+                        <div className="space-y-3 pt-2">
+                          <span className="text-slate-400 block text-[10px] font-bold uppercase tracking-wider">
+                            Conversation Thread
+                          </span>
+                          <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1 custom-scrollbar">
+                            {currentIssue.replies.map((msg, idx) => {
+                              const isMentor =
+                                msg.sender === "mentor" ||
+                                msg.sender === "admin" ||
+                                msg.senderName?.toLowerCase().includes("mentor");
+
+                              return (
+                                <div
+                                  key={msg.id || idx}
+                                  className={`p-3.5 rounded-xl border text-xs ${
+                                    isMentor
+                                      ? "bg-[#FFF4ED]/60 border-[#FF5500]/30 ml-4"
+                                      : "bg-slate-50 border-slate-200 mr-4"
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between mb-1.5">
+                                    <span
+                                      className={`font-bold ${
+                                        isMentor
+                                          ? "text-[#FF5500]"
+                                          : "text-[#0F172A]"
+                                      }`}
+                                    >
+                                      {msg.senderName ||
+                                        (isMentor ? "Course Mentor" : currentIssue.student)}
+                                    </span>
+                                    {msg.createdAt && (
+                                      <span className="text-[10px] text-slate-400">
+                                        {new Date(msg.createdAt).toLocaleTimeString(
+                                          [],
+                                          {
+                                            hour: "2-digit",
+                                            minute: "2-digit",
+                                          }
+                                        )}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-slate-700 leading-relaxed whitespace-pre-wrap">
+                                    {msg.text}
+                                  </p>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                    {/* Status Notice if Solved */}
+                    {currentIssue.status === "Resolved" && (
+                      <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-xs text-emerald-800">
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                          <div>
+                            <span className="font-bold block">
+                              Issue Resolved &amp; Solved
+                            </span>
+                            <span className="text-[11px] text-emerald-700">
+                              The learner received the resolution and this inquiry is now closed.
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          onClick={handleReopenIssue}
+                          disabled={isSubmitting}
+                          className="px-3 py-1.5 bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-800 text-xs font-bold rounded-lg transition-colors flex items-center gap-1.5"
+                        >
+                          <RotateCcw size={13} />
+                          <span>Reopen Issue</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Guidance / Reply Box to Student */}
+                    {currentIssue.status !== "Resolved" && (
+                      <div className="space-y-3 pt-2">
+                        <div>
+                          <label className="text-slate-600 font-bold text-xs block mb-1">
+                            Guidance / Correction / Reply to Learner
+                          </label>
+                          <textarea
+                            value={replyText}
+                            onChange={(e) => setReplyText(e.target.value)}
+                            rows={4}
+                            placeholder="Type explanations, corrected solutions, or instructions for the student..."
+                            className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3 text-xs text-[#0F172A] leading-relaxed outline-none focus:border-[#FF5500] focus:bg-white transition-all"
+                          />
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={handleSendGuidance}
+                              disabled={isSubmitting || !replyText.trim()}
+                              className="px-4 py-2.5 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-2 transition-colors shadow-xs disabled:opacity-50"
+                            >
+                              <Send size={14} />
+                              <span>Send Guidance &amp; Resend</span>
+                            </button>
+
+                            <button
+                              onClick={handleMarkSolved}
+                              disabled={isSubmitting}
+                              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex items-center gap-2 transition-colors shadow-xs disabled:opacity-50"
+                            >
+                              <CheckCircle2 size={14} />
+                              <span>Mark as Solved</span>
+                            </button>
+                          </div>
+
+                          <span className="text-[11px] text-slate-400">
+                            Sent directly to student portal
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Resolution & Internal Escalation Card */}
+                  <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-xs space-y-4">
+                    <h3 className="font-bold text-sm text-[#0F172A]">
+                      Resolution Notes &amp; Escalation
+                    </h3>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                      <div>
+                        <label className="text-slate-500 font-bold text-[10px] uppercase block mb-1">
+                          Issue Category
+                        </label>
+                        <select
+                          value={category}
+                          onChange={(e) => setCategory(e.target.value)}
+                          className="w-full p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
+                        >
+                          <option value="Academic · Curriculum question">
+                            Academic · Curriculum question
+                          </option>
+                          <option value="Academic · Assignment submission">
+                            Academic · Assignment submission
+                          </option>
+                          <option value="Technical · Video playback">
+                            Technical · Video playback
+                          </option>
+                          <option value="Technical · Storage access">
+                            Technical · Storage access
+                          </option>
+                          <option value="Technical · Live class link">
+                            Technical · Live class link
+                          </option>
+                          <option value="General Inquiry">General Inquiry</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="text-slate-500 font-bold text-[10px] uppercase block mb-1">
+                          Escalation Destination
+                        </label>
+                        <select
+                          value={escalationDest}
+                          onChange={(e) => setEscalationDest(e.target.value)}
+                          className="w-full p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
+                        >
+                          <option value="Mentor response only">
+                            Mentor response only
+                          </option>
+                          <option value="Admin / LMS technical support">
+                            Admin / LMS technical support
+                          </option>
+                          <option value="Curriculum Director">
+                            Curriculum Director
+                          </option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-slate-500 font-bold text-[10px] uppercase block mb-1">
+                        Internal Resolution Notes
+                      </label>
+                      <textarea
+                        value={resolutionNotes}
+                        onChange={(e) => setResolutionNotes(e.target.value)}
+                        rows={2}
+                        placeholder="Internal notes recorded for academic record..."
+                        className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-3 pt-1">
+                      <button
+                        onClick={handleEscalate}
+                        disabled={isSubmitting}
+                        className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl flex items-center gap-2 transition-colors disabled:opacity-50"
+                      >
+                        <ArrowUpRight size={14} />
+                        <span>Escalate to Admin Support</span>
+                      </button>
+
+                      {currentIssue.status !== "Resolved" && (
+                        <button
+                          onClick={handleMarkSolved}
+                          disabled={isSubmitting}
+                          className="px-4 py-2 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-slate-800 text-xs font-semibold rounded-xl transition-colors disabled:opacity-50"
+                        >
+                          Mark Solved
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Dynamic Activity Trail */}
+                  <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-xs space-y-4">
+                    <h3 className="font-bold text-sm text-[#0F172A]">
+                      Audit &amp; Activity Trail
+                    </h3>
+
+                    <div className="overflow-x-auto w-full">
+                      <table className="w-full text-left text-xs min-w-[450px]">
+                        <thead>
+                          <tr className="border-b border-[#E2E8F0] text-slate-400 font-bold text-[10px] uppercase">
+                            <th className="py-2.5 px-3">Event</th>
+                            <th className="py-2.5 px-3">Participant</th>
+                            <th className="py-2.5 px-3 text-right">Time</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 text-slate-700">
+                          <tr className="bg-[#FFF4ED]/40">
+                            <td className="py-3 px-3 font-bold text-[#0F172A]">
+                              Issue Submitted
+                            </td>
+                            <td className="py-3 px-3">{currentIssue.student}</td>
+                            <td className="py-3 px-3 text-right text-slate-500">
+                              {currentIssue.reportedTime}
+                            </td>
+                          </tr>
+
+                          {Array.isArray(currentIssue.replies) &&
+                            currentIssue.replies.map((reply, i) => (
+                              <tr key={reply.id || i}>
+                                <td className="py-3 px-3">
+                                  {reply.sender === "mentor"
+                                    ? "Mentor Guidance Sent"
+                                    : "Student Reply Sent"}
+                                </td>
+                                <td className="py-3 px-3 font-semibold">
+                                  {reply.senderName ||
+                                    (reply.sender === "mentor"
+                                      ? "Course Mentor"
+                                      : currentIssue.student)}
+                                </td>
+                                <td className="py-3 px-3 text-right text-slate-500">
+                                  {reply.createdAt
+                                    ? new Date(
+                                        reply.createdAt
+                                      ).toLocaleString("en-US", {
+                                        month: "short",
+                                        day: "numeric",
+                                        hour: "2-digit",
+                                        minute: "2-digit",
+                                      })
+                                    : "Recently"}
+                                </td>
+                              </tr>
+                            ))}
+
+                          {currentIssue.status === "Resolved" && (
+                            <tr className="bg-emerald-50/50">
+                              <td className="py-3 px-3 font-bold text-emerald-800">
+                                Issue Marked Solved
+                              </td>
+                              <td className="py-3 px-3 font-semibold text-emerald-700">
+                                Course Mentor
+                              </td>
+                              <td className="py-3 px-3 text-right text-emerald-600">
+                                {currentIssue.resolvedAt
+                                  ? new Date(
+                                      currentIssue.resolvedAt
+                                    ).toLocaleString("en-US", {
+                                      month: "short",
+                                      day: "numeric",
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                    })
+                                  : "Completed"}
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </>
+              ) : issuesList.length === 0 ? (
+                <div className="bg-white border border-[#E2E8F0] rounded-2xl p-12 text-center space-y-3">
+                  <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+                    <CheckCircle2 className="w-6 h-6" />
+                  </div>
+                  <h3 className="font-bold text-base text-[#0F172A]">
+                    No Student Issues Reported
+                  </h3>
+                  <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                    All learner inquiries and support tickets are currently resolved and up to date. Any new student problem tickets will appear here dynamically.
+                  </p>
+                </div>
+              ) : (
+                <div className="bg-white border border-[#E2E8F0] rounded-2xl p-12 text-center space-y-3">
+                  <MessageSquare className="w-12 h-12 text-slate-300 mx-auto" />
+                  <h3 className="font-bold text-base text-[#0F172A]">
+                    No Issue Selected
+                  </h3>
+                  <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                    Select a student inquiry from the queue on the left to view their report, provide guidance, or mark it as solved.
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </main>
     </div>

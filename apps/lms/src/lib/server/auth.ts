@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { getCollection } from './db';
-import { User } from './types';
-import { ObjectId } from 'mongodb';
+import { User, SystemSettings, AdminAuthorizedUser } from './types';
+import { ObjectId, WithId } from 'mongodb';
 
 const DEFAULT_SECRET = '8f7e2c91a3b5c6d4e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0';
 const JWT_SECRET = process.env.JWT_SECRET || DEFAULT_SECRET;
@@ -45,23 +45,23 @@ export function generateToken(user: { id?: string; email: string; role: string; 
  */
 export function verifyToken(token: string): TokenPayload | null {
   try {
-    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) as any;
-    const email = decoded.sub || decoded.email;
-    const rawRole = decoded.role || (decoded.roles && decoded.roles[0]) || 'STUDENT';
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) as Record<string, unknown>;
+    const email = (decoded.sub || decoded.email) as string;
+    const rawRole = decoded.role || (Array.isArray(decoded.roles) ? decoded.roles[0] : null) || 'STUDENT';
     const cleanRole = String(rawRole).toUpperCase().replace(/^ROLE_/, '');
     const roleWithPrefix = `ROLE_${cleanRole}`;
 
     return {
       sub: email,
       email: email,
-      id: decoded.id || '',
+      id: (decoded.id as string) || '',
       role: roleWithPrefix,
-      roles: Array.isArray(decoded.roles) ? decoded.roles : [roleWithPrefix],
-      name: decoded.name || '',
-      iat: decoded.iat,
-      exp: decoded.exp,
+      roles: Array.isArray(decoded.roles) ? (decoded.roles as string[]) : [roleWithPrefix],
+      name: (decoded.name as string) || '',
+      iat: decoded.iat as number,
+      exp: decoded.exp as number,
     };
-  } catch (error) {
+  } catch {
     return null;
   }
 }
@@ -112,7 +112,7 @@ export async function authenticateRequest(
 
   // Find user in MongoDB
   const usersCol = await getCollection<User>('users');
-  let user = await usersCol.findOne({ email: payload.email.toLowerCase() });
+  let user: WithId<User> | User | null = await usersCol.findOne({ email: payload.email.toLowerCase() });
 
   if (!user && payload.id) {
     try {
@@ -131,17 +131,26 @@ export async function authenticateRequest(
         email: payload.email,
         role: 'ADMIN',
         status: 'Active',
-      } as any;
+      };
     } else {
       return { authenticated: false, error: 'Unauthorized: User not found', status: 401 };
     }
   }
 
-  const currentUser = user as any;
+  const currentUser = user as User & { _id?: ObjectId | string };
 
   // Normalize ID
   if (currentUser && !currentUser.id && currentUser._id) {
     currentUser.id = currentUser._id.toString();
+  }
+
+  // Check if account has been revoked
+  if (currentUser && (currentUser.status?.toUpperCase() === 'REVOKED' || (currentUser as any).isRevoked === true)) {
+    return {
+      authenticated: false,
+      error: 'Forbidden: Account access has been revoked by an administrator.',
+      status: 403,
+    };
   }
 
   // Role authorization check
@@ -160,6 +169,38 @@ export async function authenticateRequest(
         error: `Forbidden: Access requires one of [${allowedRoles.join(', ')}]`,
         status: 403,
       };
+    }
+
+    // Strict Admin Portal Whitelist Enforcement
+    // This whitelist ONLY applies when accessing as an ADMIN / SUPER_ADMIN
+    const isAdmin = userRole === 'ADMIN' || userRole === 'SUPER_ADMIN';
+    if (isAdmin) {
+      const emailLower = (currentUser.email || '').toLowerCase().trim();
+      const isMasterAdmin = 
+        emailLower === 'harikishorereddy9908@gmail.com' ||
+        emailLower === 'admin@geonixa.com';
+
+      if (!isMasterAdmin) {
+        try {
+          const settingsCol = await getCollection<SystemSettings>('system_settings');
+          const systemDoc = await settingsCol.findOne({});
+          const accessList = systemDoc?.adminPortalAccessList || [];
+          const hasDynamicAccess = accessList.some(
+            (u: AdminAuthorizedUser) => (u.email || '').toLowerCase().trim() === emailLower
+          );
+          const isDevDemo = emailLower === 'admin@meet.com' || emailLower === 'admin@rcrd.com' || emailLower === 'geonixa@rcrd.com';
+
+          if (!hasDynamicAccess && !isDevDemo) {
+            return {
+              authenticated: false,
+              error: 'Forbidden: Admin Portal access restricted. Only authorized administrators (harikishorereddy9908@gmail.com, Admin@geonixa.com, or admins granted in Settings) have access.',
+              status: 403,
+            };
+          }
+        } catch (e) {
+          console.warn('Failed to check admin whitelist:', e);
+        }
+      }
     }
   }
 

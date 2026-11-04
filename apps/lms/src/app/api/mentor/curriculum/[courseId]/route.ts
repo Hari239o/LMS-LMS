@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getCollection } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
-import { Course } from '@/lib/server/types';
-import { ObjectId } from 'mongodb';
+import { Course, MentorFolder, CourseClass } from '@/lib/server/types';
+import { ObjectId, Filter } from 'mongodb';
 
 export async function GET(
   req: Request,
@@ -11,27 +11,36 @@ export async function GET(
   try {
     const { courseId } = await params;
     const coursesCol = await getCollection<Course>('courses');
-    let filter: any = {};
+    let filter: Filter<Course> = {};
     try {
-      filter = { _id: new ObjectId(courseId) };
+      filter = { _id: new ObjectId(courseId) } as Filter<Course>;
     } catch {
-      filter = { id: courseId };
+      filter = { id: courseId } as Filter<Course>;
     }
 
     const course = await coursesCol.findOne(filter);
-    return NextResponse.json(
-      (course as any)?.curriculum || [
-        {
-          module: 'Module 1: Foundations',
-          lessons: ['Introduction & Overview', 'Architecture Basics', 'Lab 1: Environment Setup'],
-        },
-        {
-          module: 'Module 2: Advanced Topics',
-          lessons: ['Data Structures & State', 'Async Workflows', 'Lab 2: Production Deployments'],
-        },
-      ]
-    );
-  } catch (error: any) {
+
+    const { searchParams } = new URL(req.url);
+    const folderId = searchParams.get('folderId');
+
+    if (folderId && course?.mentorFolders) {
+      const folder = course.mentorFolders.find((f: MentorFolder) => f.id === folderId);
+      if (folder) {
+        return NextResponse.json(
+          (folder.classes || []).map((c: CourseClass, idx: number) => ({
+            id: c.id || `cls-${idx}`,
+            title: c.title,
+            duration: c.duration,
+            videoUrl: c.videoUrl,
+            notes: c.notes,
+            resourceUrl: c.resourceUrl,
+          }))
+        );
+      }
+    }
+
+    return NextResponse.json((course as Record<string, unknown>)?.curriculum || []);
+  } catch (error: unknown) {
     console.error('Error fetching curriculum:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
@@ -50,19 +59,19 @@ export async function PUT(
 
     const body = await req.json();
     const coursesCol = await getCollection<Course>('courses');
-    let filter: any = {};
+    let filter: Filter<Course> = {};
     try {
-      filter = { _id: new ObjectId(courseId) };
+      filter = { _id: new ObjectId(courseId) } as Filter<Course>;
     } catch {
-      filter = { id: courseId };
+      filter = { id: courseId } as Filter<Course>;
     }
 
     await coursesCol.updateOne(filter, {
-      $set: { curriculum: body, updatedAt: Date.now() } as any,
+      $set: { curriculum: body, updatedAt: Date.now() },
     });
 
     return NextResponse.json({ success: true, curriculum: body });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error updating curriculum:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

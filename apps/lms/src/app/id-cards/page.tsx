@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import AdminIdFront from "@/components/id-cards/AdminIdFront";
 import AdminIdBack from "@/components/id-cards/AdminIdBack";
 import MentorIdFront from "@/components/id-cards/MentorIdFront";
@@ -20,7 +20,7 @@ export default function IdCardsGallery() {
   const [studentFlipped, setStudentFlipped] = useState(false);
   
   // Real user state from local auth (lazy initializer avoids setState in effect)
-  const [currentUser, setCurrentUser] = useState<{ name?: string; role?: string; email?: string } | null>(() => {
+  const [currentUser] = useState<{ name?: string; role?: string; email?: string } | null>(() => {
     if (typeof window === "undefined") return null;
     try {
       const stored = localStorage.getItem("user");
@@ -61,17 +61,17 @@ export default function IdCardsGallery() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={flipAll}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[44px] text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
             >
               <RotateCw className="w-3.5 h-3.5" />
               Flip All Cards
             </button>
             <button
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#544480] hover:bg-[#433568] text-white shadow-sm transition"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[44px] text-xs font-semibold rounded-lg bg-[#544480] hover:bg-[#433568] text-white shadow-sm transition cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
               Print / Save PDF
@@ -153,7 +153,7 @@ export default function IdCardsGallery() {
               {/* ADMIN ID CARD */}
               {(roleFilter === "ALL" || roleFilter === "ADMIN") && (
                 <div className="flex flex-col items-center max-w-full">
-                  <div className="flex items-center justify-between w-[320px] sm:w-[360px] mb-3 px-1 print:hidden">
+                  <div className="flex items-center justify-between w-full max-w-[360px] mb-3 px-1 print:hidden">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-[#7A4B3A]">
                       <Shield className="w-4 h-4" />
                       <span>ADMINISTRATOR</span>
@@ -170,7 +170,7 @@ export default function IdCardsGallery() {
                   {/* Card Container with mobile fit scaling */}
                   <div
                     onClick={() => viewMode === "INTERACTIVE" && setAdminFlipped(!adminFlipped)}
-                    className={`cursor-pointer transition-transform duration-300 hover:scale-[1.02] transform scale-[0.88] xs:scale-[0.95] sm:scale-100 origin-top mb-[-60px] sm:mb-0 ${
+                    className={`cursor-pointer transition-transform duration-300 hover:scale-[1.02] transform scale-[0.78] xs:scale-[0.88] sm:scale-100 origin-top mb-[-120px] xs:mb-[-60px] sm:mb-0 ${
                       viewMode === "INTERACTIVE" ? "hover:shadow-2xl" : ""
                     }`}
                   >
@@ -193,7 +193,7 @@ export default function IdCardsGallery() {
               {/* MENTOR ID CARD */}
               {(roleFilter === "ALL" || roleFilter === "MENTOR") && (
                 <div className="flex flex-col items-center max-w-full">
-                  <div className="flex items-center justify-between w-[320px] sm:w-[360px] mb-3 px-1 print:hidden">
+                  <div className="flex items-center justify-between w-full max-w-[360px] mb-3 px-1 print:hidden">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-[#28533E]">
                       <UserCheck className="w-4 h-4" />
                       <span>FACULTY / MENTOR</span>
@@ -210,7 +210,7 @@ export default function IdCardsGallery() {
                   {/* Card Container with mobile fit scaling */}
                   <div
                     onClick={() => viewMode === "INTERACTIVE" && setMentorFlipped(!mentorFlipped)}
-                    className={`cursor-pointer transition-transform duration-300 hover:scale-[1.02] transform scale-[0.88] xs:scale-[0.95] sm:scale-100 origin-top mb-[-60px] sm:mb-0 ${
+                    className={`cursor-pointer transition-transform duration-300 hover:scale-[1.02] transform scale-[0.78] xs:scale-[0.88] sm:scale-100 origin-top mb-[-120px] xs:mb-[-60px] sm:mb-0 ${
                       viewMode === "INTERACTIVE" ? "hover:shadow-2xl" : ""
                     }`}
                   >
@@ -219,7 +219,7 @@ export default function IdCardsGallery() {
                     ) : (
                       <MentorIdBack
                         name={useLiveProfile && currentUser?.name ? currentUser.name : "Dr. Sarah Jenkins"}
-                        idNumber={useLiveProfile && currentUser?.email ? "GNX-MTR-" + currentUser.email.substring(0, 4).toUpperCase() : "GNX-MTR-S471"}
+                        idNumber={useLiveProfile && (currentUser as { mentorIdNumber?: string })?.mentorIdNumber ? (currentUser as { mentorIdNumber?: string }).mentorIdNumber! : "GNX-MN-001"}
                       />
                     )}
                   </div>
@@ -233,7 +233,7 @@ export default function IdCardsGallery() {
               {/* STUDENT ID CARD */}
               {(roleFilter === "ALL" || roleFilter === "STUDENT") && (
                 <div className="flex flex-col items-center max-w-full">
-                  <div className="flex items-center justify-between w-[320px] sm:w-[360px] mb-3 px-1 print:hidden">
+                  <div className="flex items-center justify-between w-full max-w-[360px] mb-3 px-1 print:hidden">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-[#544480]">
                       <BookOpen className="w-4 h-4" />
                       <span>STUDENT SCHOLAR</span>
@@ -250,7 +250,7 @@ export default function IdCardsGallery() {
                   {/* Card Container with mobile fit scaling */}
                   <div
                     onClick={() => viewMode === "INTERACTIVE" && setStudentFlipped(!studentFlipped)}
-                    className={`cursor-pointer transition-transform duration-300 hover:scale-[1.02] transform scale-[0.88] xs:scale-[0.95] sm:scale-100 origin-top mb-[-60px] sm:mb-0 ${
+                    className={`cursor-pointer transition-transform duration-300 hover:scale-[1.02] transform scale-[0.78] xs:scale-[0.88] sm:scale-100 origin-top mb-[-120px] xs:mb-[-60px] sm:mb-0 ${
                       viewMode === "INTERACTIVE" ? "hover:shadow-2xl" : ""
                     }`}
                   >
@@ -259,7 +259,7 @@ export default function IdCardsGallery() {
                     ) : (
                       <StudentIdBack
                         name={useLiveProfile && currentUser?.name ? currentUser.name : "Alex Carter"}
-                        idNumber={useLiveProfile && currentUser?.email ? "GNX-STU-" + currentUser.email.substring(0, 4).toUpperCase() : "GNX-STU-S012"}
+                        idNumber={useLiveProfile && (currentUser as { studentIdNumber?: string })?.studentIdNumber ? (currentUser as { studentIdNumber?: string }).studentIdNumber! : "GNX-ST-0001"}
                       />
                     )}
                   </div>

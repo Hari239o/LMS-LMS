@@ -1,38 +1,17 @@
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || '/api';
 
-let autoLoginPromise: Promise<void> | null = null;
-
 export const fetchWithAuth = async (endpoint: string, options: RequestInit = {}) => {
-  let token = localStorage.getItem('token');
-  
-  // Auto-login if no token exists (bypassing the need for a login page)
-  if (!token) {
-    if (!autoLoginPromise) {
-      autoLoginPromise = (async () => {
-        try {
-          const response = await fetch(`${API_URL}/auth/login`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: 'ADMIN@meet.com', password: '123' })
-          });
-          if (response.ok) {
-            const data = await response.json();
-            localStorage.setItem('token', data.token);
-            localStorage.setItem('user', JSON.stringify(data));
-          }
-        } catch (e) {
-          console.error('Auto-login failed', e);
-        }
-      })();
-    }
-    await autoLoginPromise;
-    token = localStorage.getItem('token');
-  }
+  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
   
   const headers = new Headers(options.headers || {});
-  headers.set('Content-Type', 'application/json');
   
-  if (token) {
+  if (options.body instanceof FormData) {
+    headers.delete('Content-Type');
+  } else if (!headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  
+  if (token && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${token}`);
   }
 
@@ -41,15 +20,6 @@ export const fetchWithAuth = async (endpoint: string, options: RequestInit = {})
     ...options,
     headers,
   });
-
-  // Automatically logout if token is expired or invalid
-  if ((response.status === 401 || response.status === 403) && token) {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    // We removed the redirect to /login so they don't get 404, but we need to clear the invalid token!
-    // And ideally trigger auto-login. Let's just reload so it auto-logs in.
-    window.location.reload();
-  }
 
   return response;
 };
@@ -81,10 +51,7 @@ export const uploadVideo = (
         } catch {
           reject(new Error('Invalid response from server'));
         }
-      } else if (xhr.status === 401 || xhr.status === 403) {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        window.location.reload();
+      } else if (xhr.status === 401) {
         reject(new Error('Unauthorized'));
       } else {
         reject(new Error(xhr.responseText || 'Upload failed'));
@@ -449,10 +416,38 @@ export const deleteMentorLiveClass = async (id: string) => {
   return response.json();
 };
 
+export const getStudentLiveClasses = async () => {
+  const response = await fetchWithAuth('/student/live-classes');
+  if (!response.ok) throw new Error('Failed to fetch student live classes');
+  return response.json();
+};
+
 // Screen 06: Assignments & Grading
 export const getMentorAssignments = async () => {
   const response = await fetchWithAuth('/mentor/assignments');
   if (!response.ok) throw new Error('Failed to fetch assignments');
+  return response.json();
+};
+
+export const getMentorCreatedAssignments = async () => {
+  const response = await fetchWithAuth('/mentor/assignments?type=assignments');
+  if (!response.ok) throw new Error('Failed to fetch created assignments');
+  return response.json();
+};
+
+export const createMentorAssignment = async (data: {
+  title: string;
+  courseId?: string;
+  courseTitle: string;
+  description?: string;
+  dueDate?: string;
+  maxScore?: number;
+}) => {
+  const response = await fetchWithAuth('/mentor/assignments', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error('Failed to create assignment');
   return response.json();
 };
 
@@ -465,9 +460,20 @@ export const gradeMentorAssignment = async (id: string, gradeData: Record<string
   return response.json();
 };
 
+
 // Screen 07: Attendance
-export const getMentorAttendance = async (course = 'Ultimate TypeScript 5 Bootcamp', month = 'October', year = '2026') => {
-  const query = new URLSearchParams({ course, month, year }).toString();
+export const getMentorAttendance = async (
+  course = 'JAVA',
+  classNumber: number | string = 1,
+  month = 'October',
+  year = '2026'
+) => {
+  const query = new URLSearchParams({
+    course,
+    classNumber: String(classNumber),
+    month,
+    year,
+  }).toString();
   const response = await fetchWithAuth(`/mentor/attendance?${query}`);
   if (!response.ok) throw new Error('Failed to fetch attendance');
   return response.json();
@@ -479,6 +485,16 @@ export const saveMentorAttendance = async (attendanceData: Record<string, unknow
     body: JSON.stringify(attendanceData),
   });
   if (!response.ok) throw new Error('Failed to save attendance');
+  return response.json();
+};
+
+export const getStudentAttendance = async (course = '', month = '', year = '2026') => {
+  const params: Record<string, string> = { year };
+  if (course) params.course = course;
+  if (month) params.month = month;
+  const query = new URLSearchParams(params).toString();
+  const response = await fetchWithAuth(`/student/attendance?${query}`);
+  if (!response.ok) throw new Error('Failed to fetch student attendance');
   return response.json();
 };
 
@@ -506,7 +522,7 @@ export const getMentorStudentIssues = async () => {
   return response.json();
 };
 
-export const replyMentorStudentIssue = async (id: string, replyData: Record<string, string>) => {
+export const replyMentorStudentIssue = async (id: string, replyData: Record<string, unknown>) => {
   const response = await fetchWithAuth(`/mentor/student-issues/${id}/reply`, {
     method: 'PUT',
     body: JSON.stringify(replyData),
@@ -577,10 +593,59 @@ export const gradeMentorProjectSubmission = async (subId: string, gradeData: Rec
   return response.json();
 };
 
+export const uploadMentorFile = async (file: File | Blob, customFileName?: string) => {
+  const formData = new FormData();
+  if (customFileName && file instanceof Blob && !(file instanceof File)) {
+    formData.append('file', file, customFileName);
+  } else {
+    formData.append('file', file);
+  }
+  const response = await fetchWithAuth('/mentor/upload', {
+    method: 'POST',
+    body: formData,
+  });
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to upload file');
+  }
+  return response.json();
+};
+
+export const deleteMentorAssignment = async (id: string) => {
+  const response = await fetchWithAuth(`/mentor/assignments?id=${id}`, {
+    method: 'DELETE',
+  });
+  if (!response.ok) throw new Error('Failed to delete assignment');
+  return response.json();
+};
+
+export const deleteMentorProject = async (id: string) => {
+  const response = await fetchWithAuth(`/mentor/projects?id=${id}`, {
+    method: 'DELETE',
+  });
+  if (!response.ok) throw new Error('Failed to delete project');
+  return response.json();
+};
+
 // Screen 12: Resource Library
-export const getMentorResources = async () => {
-  const response = await fetchWithAuth('/mentor/resources');
+
+export const getMentorResources = async (course?: string, batch?: string) => {
+  const params = new URLSearchParams();
+  if (course) params.append('course', course);
+  if (batch) params.append('batch', batch);
+  const query = params.toString() ? `?${params.toString()}` : '';
+  const response = await fetchWithAuth(`/mentor/resources${query}`);
   if (!response.ok) throw new Error('Failed to fetch resources');
+  return response.json();
+};
+
+export const getStudentResources = async (course?: string, batch?: string) => {
+  const params = new URLSearchParams();
+  if (course) params.append('course', course);
+  if (batch) params.append('batch', batch);
+  const query = params.toString() ? `?${params.toString()}` : '';
+  const response = await fetchWithAuth(`/student/resources${query}`);
+  if (!response.ok) throw new Error('Failed to fetch student resources');
   return response.json();
 };
 
@@ -632,10 +697,18 @@ export const requestMentorPayout = async () => {
   return response.json();
 };
 
-// Screen 15: Settings, KYC & Bank
 export const getMentorSettings = async () => {
   const response = await fetchWithAuth('/mentor/settings');
   if (!response.ok) throw new Error('Failed to fetch mentor settings');
+  return response.json();
+};
+
+export const updateMentorSettings = async (settingsData: Record<string, unknown>) => {
+  const response = await fetchWithAuth('/mentor/settings', {
+    method: 'PUT',
+    body: JSON.stringify(settingsData),
+  });
+  if (!response.ok) throw new Error('Failed to update mentor settings');
   return response.json();
 };
 
@@ -725,31 +798,103 @@ export const updateAdminUserStatus = async (userId: string, status: string) => {
 };
 
 export const assignCourseToStudent = async (
-  userIdOrData: string | { studentId?: string; userId?: string; courseName: string; batch?: string; email?: string }, 
+  userIdOrData: string | { 
+    studentId?: string; 
+    userId?: string; 
+    courseName?: string; 
+    courseId?: string; 
+    batch?: string; 
+    folderId?: string; 
+    email?: string;
+    courses?: Array<{ courseName: string; courseId?: string; batch?: string; folderId?: string }>;
+  }, 
   courseNameParam?: string, 
   batchParam?: string,
-  emailParam?: string
+  emailParam?: string,
+  courseIdParam?: string,
+  folderIdParam?: string
 ) => {
   let userId = '';
   let courseName = '';
   let batch = batchParam;
   let email = emailParam;
+  let courseId = courseIdParam;
+  let folderId = folderIdParam;
+  let coursesList: Array<{ courseName: string; courseId?: string; batch?: string; folderId?: string }> | undefined = undefined;
 
   if (typeof userIdOrData === 'object' && userIdOrData !== null) {
     userId = userIdOrData.studentId || userIdOrData.userId || '';
-    courseName = userIdOrData.courseName || '';
-    batch = userIdOrData.batch || batch;
+    courseName = userIdOrData.courseName || (userIdOrData.courses && userIdOrData.courses[0]?.courseName) || '';
+    batch = userIdOrData.batch || batch || (userIdOrData.courses && userIdOrData.courses[0]?.batch);
     email = userIdOrData.email || email;
+    courseId = userIdOrData.courseId || courseId || (userIdOrData.courses && userIdOrData.courses[0]?.courseId);
+    folderId = userIdOrData.folderId || folderId || (userIdOrData.courses && userIdOrData.courses[0]?.folderId);
+    coursesList = userIdOrData.courses;
   } else {
     userId = userIdOrData;
     courseName = courseNameParam || '';
   }
 
-  const res = await fetchWithAuth(`/admin/users/${userId}/assign-course`, {
+  const res = await fetchWithAuth(`/admin/users/${encodeURIComponent(userId)}/assign-course`, {
     method: 'POST',
-    body: JSON.stringify({ courseName, batch, email })
+    body: JSON.stringify({ courseName, courseId, batch, folderId, email, courses: coursesList })
   });
-  if (!res.ok) throw new Error('Failed to assign course');
+  if (!res.ok) {
+    let errMsg = 'Failed to assign course';
+    try {
+      const errJson = await res.json();
+      if (errJson.error) errMsg = errJson.error;
+    } catch {
+      // fallback
+    }
+    throw new Error(errMsg);
+  }
+  return res.json();
+};
+
+export const revokeCourseFromStudent = async (
+  userId: string,
+  courseName: string,
+  email?: string
+) => {
+  const query = new URLSearchParams({ courseName });
+  if (email) query.set('email', email);
+
+  try {
+    const res = await fetchWithAuth(
+      `/admin/users/${encodeURIComponent(userId)}/assign-course?${query.toString()}`,
+      {
+        method: 'DELETE',
+        body: JSON.stringify({ courseName, email, action: 'revoke' })
+      }
+    );
+    if (res.ok) return await res.json();
+  } catch (err) {
+    console.warn('DELETE revoke failed, attempting POST fallback:', err);
+  }
+
+  // Fallback to POST with action: 'revoke'
+  const fallbackRes = await fetchWithAuth(
+    `/admin/users/${encodeURIComponent(userId)}/assign-course`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ action: 'revoke', courseName, email })
+    }
+  );
+  if (!fallbackRes.ok) throw new Error('Failed to revoke course from student');
+  return fallbackRes.json();
+};
+
+export const assignCourseToMentor = async (
+  mentorId: string,
+  courseName: string,
+  email?: string
+) => {
+  const res = await fetchWithAuth(`/admin/users/${mentorId}/assign-course`, {
+    method: 'POST',
+    body: JSON.stringify({ courseName, role: 'MENTOR', email })
+  });
+  if (!res.ok) throw new Error('Failed to assign course to mentor');
   return res.json();
 };
 
@@ -774,14 +919,52 @@ export const createAdminBatch = async (data: {
   return res.json();
 };
 
+export const deleteAdminBatch = async (batchIdOrName: string) => {
+  const query = new URLSearchParams({ batch: batchIdOrName });
+  const res = await fetchWithAuth(`/admin/batches?${query.toString()}`, {
+    method: 'DELETE',
+    body: JSON.stringify({ batch: batchIdOrName })
+  });
+  if (!res.ok) {
+    let errMsg = 'Failed to delete batch';
+    try {
+      const j = await res.json();
+      if (j.error) errMsg = j.error;
+    } catch {}
+    throw new Error(errMsg);
+  }
+  return res.json();
+};
+
+export const transferAdminBatchStudents = async (fromBatch: string, toBatch: string) => {
+  const res = await fetchWithAuth('/admin/batches', {
+    method: 'POST',
+    body: JSON.stringify({
+      action: 'transfer',
+      fromBatch,
+      toBatch
+    })
+  });
+  if (!res.ok) {
+    let errMsg = 'Failed to transfer batch students';
+    try {
+      const j = await res.json();
+      if (j.error) errMsg = j.error;
+    } catch {}
+    throw new Error(errMsg);
+  }
+  return res.json();
+};
+
 export const getAdminMentorOnboarding = async () => {
   const res = await fetchWithAuth('/admin/mentors/onboarding');
   if (!res.ok) throw new Error('Failed to fetch mentor onboarding');
   return res.json();
 };
 
-export const deleteAdminMentor = async (mentorId: string) => {
-  const res = await fetchWithAuth(`/admin/mentors/${encodeURIComponent(mentorId)}`, {
+export const deleteAdminMentor = async (mentorId: string, email?: string) => {
+  const query = email ? `?email=${encodeURIComponent(email)}` : '';
+  const res = await fetchWithAuth(`/admin/mentors/${encodeURIComponent(mentorId)}${query}`, {
     method: 'DELETE',
   });
   if (!res.ok) {
@@ -791,14 +974,34 @@ export const deleteAdminMentor = async (mentorId: string) => {
   return res.json();
 };
 
-export const grantAdminMentorAccess = async (email: string, displayName?: string, professionalTitle?: string) => {
+export const grantAdminMentorAccess = async (
+  email: string, 
+  displayName?: string, 
+  professionalTitle?: string,
+  password?: string
+) => {
   const res = await fetchWithAuth('/admin/mentors/grant-access', {
     method: 'POST',
-    body: JSON.stringify({ email, displayName, professionalTitle })
+    body: JSON.stringify({ email, displayName, professionalTitle, password })
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || 'Failed to grant mentor access');
+  }
+  return res.json();
+};
+
+export const adminChangeMentorPassword = async (
+  email: string,
+  newPassword: string
+) => {
+  const res = await fetchWithAuth('/admin/mentors/change-password', {
+    method: 'POST',
+    body: JSON.stringify({ email, newPassword }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to change mentor password');
   }
   return res.json();
 };
@@ -813,7 +1016,7 @@ export const getMentorProfileData = async (email?: string) => {
   return res.json();
 };
 
-export const updateMentorProfileData = async (profileData: Record<string, any>) => {
+export const updateMentorProfileData = async (profileData: Record<string, unknown>) => {
   const res = await fetchWithAuth('/mentor/profile', {
     method: 'PUT',
     body: JSON.stringify(profileData),
@@ -843,13 +1046,15 @@ export const approveAdminMentorKyc = async (userId: string) => {
 };
 
 export const rejectAdminMentorKyc = async (userId: string, reason: string) => {
-  const res = await fetchWithAuth(`/admin/mentors/${userId}/reject`, {
+  const res = await fetchWithAuth(`/admin/mentors/${encodeURIComponent(userId)}/reject`, {
     method: 'POST',
     body: JSON.stringify({ reason })
   });
-  if (!res.ok) throw new Error('Failed to reject mentor KYC');
+  if (!res.ok) throw new Error('Failed to revoke mentor access');
   return res.json();
 };
+
+export const revokeAdminMentorAccess = rejectAdminMentorKyc;
 
 export const requestAdminMentorChanges = async (userId: string, notes: string) => {
   const res = await fetchWithAuth(`/admin/mentors/${userId}/request-changes`, {
@@ -900,12 +1105,21 @@ export const approveAdminCourse = async (courseId: string) => {
   return res.json();
 };
 
-export const addCourseMentorFolder = async (courseId: string, data: { folderName: string; mentorName?: string; mentorEmail?: string; driveLink?: string; driveFolderUrl?: string; month?: string }) => {
+export const addCourseMentorFolder = async (courseId: string, data: { folderName: string; name?: string; title?: string; mentorName?: string; mentorEmail?: string; driveLink?: string; driveFolderUrl?: string; month?: string; price?: number; level?: string; category?: string; description?: string; thumbnail?: string }) => {
   const res = await fetchWithAuth(`/admin/courses/${courseId}/folders`, {
     method: 'POST',
     body: JSON.stringify(data)
   });
   if (!res.ok) throw new Error('Failed to add mentor folder');
+  return res.json();
+};
+
+export const updateCourseMentorFolder = async (courseId: string, data: { folderId: string; folderName?: string; name?: string; title?: string; description?: string; category?: string; price?: number; thumbnail?: string; mentorName?: string; mentorEmail?: string; mentorId?: string; month?: string }) => {
+  const res = await fetchWithAuth(`/admin/courses/${courseId}/folders`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  });
+  if (!res.ok) throw new Error('Failed to update sub-course details');
   return res.json();
 };
 
@@ -917,7 +1131,7 @@ export const deleteCourseMentorFolder = async (courseId: string, folderId: strin
   return res.json();
 };
 
-export const addCourseClass = async (courseId: string, data: { folderId: string; title: string; duration?: string; description?: string; videoUrl?: string; driveUrl?: string }) => {
+export const addCourseClass = async (courseId: string, data: { folderId: string; title: string; duration?: string; description?: string; videoUrl?: string; driveUrl?: string; notes?: string; resourceUrl?: string; order?: number }) => {
   const res = await fetchWithAuth(`/admin/courses/${courseId}/classes`, {
     method: 'POST',
     body: JSON.stringify(data)
@@ -926,7 +1140,7 @@ export const addCourseClass = async (courseId: string, data: { folderId: string;
   return res.json();
 };
 
-export const updateCourseClass = async (courseId: string, data: { folderId?: string; classId: string; title?: string; duration?: string; description?: string; videoUrl?: string; driveUrl?: string; status?: string }) => {
+export const updateCourseClass = async (courseId: string, data: { folderId?: string; classId: string; title?: string; duration?: string; description?: string; videoUrl?: string; driveUrl?: string; status?: string; notes?: string; resourceUrl?: string; order?: number }) => {
   const res = await fetchWithAuth(`/admin/courses/${courseId}/classes`, {
     method: 'PUT',
     body: JSON.stringify(data)
@@ -944,9 +1158,13 @@ export const deleteCourseClass = async (courseId: string, folderId: string, clas
 };
 
 export const getAdminCourseFolders = async () => {
-  const res = await fetchWithAuth('/admin/course-folders');
-  if (!res.ok) throw new Error('Failed to fetch course folders');
-  return res.json();
+  try {
+    const res = await fetchWithAuth('/admin/course-folders');
+    if (!res.ok) return [];
+    return await res.json();
+  } catch {
+    return [];
+  }
 };
 
 export const getAdminDriveLibrary = async () => {
@@ -1028,6 +1246,36 @@ export const resolveAdminSupportTicket = async (ticketId: string) => {
   return res.json();
 };
 
+export const getStudentSupportTickets = async () => {
+  const res = await fetchWithAuth('/student/support/tickets');
+  if (!res.ok) throw new Error('Failed to fetch student support tickets');
+  return res.json();
+};
+
+export const createStudentSupportTicket = async (ticketData: {
+  subject: string;
+  description: string;
+  courseName?: string;
+  category?: string;
+  priority?: string;
+}) => {
+  const res = await fetchWithAuth('/student/support/tickets', {
+    method: 'POST',
+    body: JSON.stringify(ticketData)
+  });
+  if (!res.ok) throw new Error('Failed to create support ticket');
+  return res.json();
+};
+
+export const replyStudentSupportTicket = async (ticketId: string, reply: string) => {
+  const res = await fetchWithAuth(`/student/support/tickets/${ticketId}/reply`, {
+    method: 'POST',
+    body: JSON.stringify({ reply })
+  });
+  if (!res.ok) throw new Error('Failed to send reply');
+  return res.json();
+};
+
 export const getAdminPlatformSettings = async () => {
   const res = await fetchWithAuth('/admin/settings');
   if (!res.ok) throw new Error('Failed to fetch platform settings');
@@ -1043,4 +1291,42 @@ export const updateAdminPlatformSettings = async (settingsData: Record<string, u
   return res.json();
 };
 
+export const getAdminAttendance = async (type: 'students' | 'mentors' = 'students') => {
+  const res = await fetchWithAuth(`/admin/attendance?type=${type}`);
+  if (!res.ok) throw new Error('Failed to fetch attendance');
+  return res.json();
+};
 
+export const saveAdminMentorAttendance = async (attendanceData: Record<string, unknown>) => {
+  const res = await fetchWithAuth('/admin/attendance/mentor', {
+    method: 'POST',
+    body: JSON.stringify(attendanceData)
+  });
+  if (!res.ok) throw new Error('Failed to save mentor attendance');
+  return res.json();
+};
+
+export const getCurrentUserProfile = async () => {
+  const res = await fetchWithAuth('/auth/me');
+  if (!res.ok) throw new Error('Failed to fetch user profile');
+  return res.json();
+};
+
+export const updateCurrentUserProfile = async (profileData: { name?: string; phone?: string; avatarUrl?: string }) => {
+  const res = await fetchWithAuth('/auth/me', {
+    method: 'PUT',
+    body: JSON.stringify(profileData)
+  });
+  if (!res.ok) throw new Error('Failed to update profile');
+  return res.json();
+};
+
+export const changeCurrentUserPassword = async (payload: { currentPassword: string; newPassword: string }) => {
+  const res = await fetchWithAuth('/auth/password', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to update password');
+  return data;
+};

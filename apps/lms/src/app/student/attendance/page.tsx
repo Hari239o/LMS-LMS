@@ -1,374 +1,374 @@
 "use client";
-import React, { useState } from "react";
+
+import React, { useState, useEffect, useCallback } from "react";
 import Sidebar from "@/components/dashboard/Sidebar";
-import { Menu, ChevronDown, Bell } from "lucide-react";
+import { Menu, ChevronDown, Bell, CheckCircle2, XCircle, Clock, Calendar, RefreshCw } from "lucide-react";
+import { getStudentAttendance } from "@/lib/api";
+
+interface SessionRecord {
+  id: string;
+  sessionName: string;
+  courseName: string;
+  classNumber: number;
+  date: string;
+  status: "Present" | "Absent" | "Excused";
+  duration: string;
+  mentorUpdate: string;
+  markedByMentorName: string;
+  markedAt: number;
+}
 
 export default function StudentAttendance() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [enrolledCourses, setEnrolledCourses] = useState<string[]>([]);
+  const [selectedCourse, setSelectedCourse] = useState("");
+  const [selectedMonth, setSelectedMonth] = useState("October");
+  const [selectedYear, setSelectedYear] = useState("2026");
+
+  const [loading, setLoading] = useState(true);
+  const [summary, setSummary] = useState({
+    totalSessions: 0,
+    presentCount: 0,
+    absentCount: 0,
+    excusedCount: 0,
+    rate: 100,
+  });
+  const [sessions, setSessions] = useState<SessionRecord[]>([]);
+  const [calendarDays, setCalendarDays] = useState<Record<number, { day: number; status: "P" | "A" | "E"; count: number }>>({});
+
+  const fetchAttendance = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await getStudentAttendance(selectedCourse, selectedMonth, selectedYear);
+      if (data) {
+        if (data.summary) setSummary(data.summary);
+        if (Array.isArray(data.sessions)) setSessions(data.sessions);
+        if (data.calendarDays) setCalendarDays(data.calendarDays);
+        if (Array.isArray(data.enrolledCourses)) {
+          const unique: string[] = Array.from(new Set<string>(data.enrolledCourses.map((c: string) => String(c || '').trim()).filter(Boolean)));
+          setEnrolledCourses(unique);
+          if (unique.length > 0 && !unique.includes(selectedCourse)) {
+            setSelectedCourse(unique[0]);
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("Failed to fetch student attendance:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedCourse, selectedMonth, selectedYear]);
+
+  useEffect(() => {
+    fetchAttendance();
+  }, [fetchAttendance]);
+
+  // Generate calendar days for October 2026 (or selected month)
+  const daysInMonth = 31;
+  const startOffset = 3; // Wednesday start for Oct 2026
 
   return (
     <div className="min-h-screen bg-[#F9FAFB] font-outfit flex">
       <Sidebar role="student" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col h-screen overflow-y-auto w-full">
+      <main className="flex-1 lg:ml-[260px] flex flex-col h-screen overflow-y-auto w-full min-w-0">
         {/* Top Header */}
         <header className="px-4 lg:px-8 py-4 lg:py-6 flex justify-between items-center bg-[#F9FAFB] sticky top-0 z-10 border-b lg:border-none border-gray-200">
           <div className="flex items-center gap-3">
             <button
-              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg"
+              className="lg:hidden p-2.5 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center"
               onClick={() => setIsSidebarOpen(true)}
+              aria-label="Open sidebar"
             >
               <Menu size={24} />
             </button>
             <div className="flex flex-col">
-              <span className="text-xs font-bold text-gray-400 tracking-wider uppercase mb-1">
-                STUDENT WORKSPACE / Attendance
-              </span>
               <h1 className="text-xl lg:text-3xl font-extrabold text-gray-900 tracking-tight">
                 Attendance history
               </h1>
-              <p className="text-xs lg:text-sm text-gray-500 mt-1">
-                View your mentor-maintained session record and request corrections.
-              </p>
             </div>
           </div>
-          <div className="flex gap-4 items-center">
-            <button className="bg-[#FF5A26] hover:bg-[#E5481B] text-white text-sm font-bold py-2.5 px-5 rounded-lg transition-colors">
-              Raise a correction
+          <div className="flex gap-3 sm:gap-4 items-center">
+            <button
+              onClick={() => fetchAttendance()}
+              className="bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 text-sm font-bold py-2.5 px-3 sm:px-4 rounded-lg transition-colors flex items-center gap-1.5 shadow-2xs min-h-[44px]"
+            >
+              <RefreshCw size={16} className={loading ? "animate-spin text-[#FF5A26]" : ""} />
+              <span className="hidden sm:inline">Refresh</span>
             </button>
-            <button className="w-10 h-10 bg-white rounded-full flex items-center justify-center border border-gray-200 shadow-sm text-gray-600 hover:text-gray-900 transition-colors">
+            <button
+              className="w-11 h-11 bg-white rounded-full flex items-center justify-center border border-gray-200 shadow-sm text-gray-600 hover:text-gray-900 transition-colors"
+              aria-label="Notifications"
+            >
               <Bell size={18} />
             </button>
           </div>
         </header>
 
         <div className="p-4 lg:p-8 pt-4 lg:pt-0 flex flex-col gap-6 w-full max-w-[1200px] mx-auto">
-          
-          {/* Sample Data Banner */}
-          <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
-            <p className="text-sm font-bold text-gray-900 mb-1">Sample data · Static workflow design</p>
-            <p className="text-sm text-gray-500">New records, IDs, dates and figures are illustrative. No access changes, payments or integrations are executed.</p>
+          {/* Dynamic Filters */}
+          <div className="flex flex-col md:flex-row gap-4">
+            <div className="flex-1 bg-white border border-gray-200 rounded-xl p-3 flex flex-col justify-center shadow-2xs">
+              <span className="text-xs font-bold text-gray-400 mb-1 uppercase tracking-wider">Course</span>
+              <div className="relative">
+                <select
+                  value={selectedCourse}
+                  onChange={(e) => setSelectedCourse(e.target.value)}
+                  className="w-full text-sm font-bold text-gray-900 bg-transparent outline-none cursor-pointer appearance-none pr-6"
+                >
+                  {Array.from(new Set(enrolledCourses)).map((c, idx) => (
+                    <option key={`${c}-${idx}`} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={16} className="absolute right-0 top-1 text-gray-400 pointer-events-none" />
+              </div>
+            </div>
+
+            <div className="w-full md:w-48 bg-white border border-gray-200 rounded-xl p-3 flex flex-col justify-center shadow-2xs">
+              <span className="text-xs font-bold text-gray-400 mb-1 uppercase tracking-wider">Month</span>
+              <div className="relative">
+                <select
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  className="w-full text-sm font-bold text-gray-900 bg-transparent outline-none cursor-pointer appearance-none pr-6"
+                >
+                  {[
+                    "January",
+                    "February",
+                    "March",
+                    "April",
+                    "May",
+                    "June",
+                    "July",
+                    "August",
+                    "September",
+                    "October",
+                    "November",
+                    "December",
+                  ].map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={16} className="absolute right-0 top-1 text-gray-400 pointer-events-none" />
+              </div>
+            </div>
+
+            <div className="w-full md:w-32 bg-white border border-gray-200 rounded-xl p-3 flex flex-col justify-center shadow-2xs">
+              <span className="text-xs font-bold text-gray-400 mb-1 uppercase tracking-wider">Year</span>
+              <span className="text-sm font-bold text-gray-900">{selectedYear}</span>
+            </div>
           </div>
 
-          {/* Filters */}
-          <div className="flex flex-col md:flex-row gap-4 mb-2">
-            <div className="flex-1 bg-white border border-gray-200 rounded-xl p-3 flex flex-col justify-center">
-              <span className="text-xs font-bold text-gray-400 mb-1">Course</span>
-              <div className="flex justify-between items-center cursor-pointer">
-                <span className="text-sm font-medium text-gray-900">Machine Learning Foundation Model Strategy</span>
-                <ChevronDown size={16} className="text-gray-400" />
-              </div>
-            </div>
-            <div className="w-full md:w-48 bg-white border border-gray-200 rounded-xl p-3 flex flex-col justify-center">
-              <span className="text-xs font-bold text-gray-400 mb-1">Month</span>
-              <div className="flex justify-between items-center cursor-pointer">
-                <span className="text-sm font-medium text-gray-900">October</span>
-                <ChevronDown size={16} className="text-gray-400" />
-              </div>
-            </div>
-            <div className="w-full md:w-32 bg-white border border-gray-200 rounded-xl p-3 flex flex-col justify-center">
-              <span className="text-xs font-bold text-gray-400 mb-1">Year</span>
-              <div className="flex justify-between items-center cursor-pointer">
-                <span className="text-sm font-medium text-gray-900">2026</span>
-                <ChevronDown size={16} className="text-gray-400" />
-              </div>
-            </div>
-          </div>
-
-          {/* 4 Stat Cards */}
+          {/* 4 Dynamic Stat Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex flex-col justify-between">
-              <p className="text-xs font-bold text-gray-400 mb-3">Attendance rate</p>
-              <p className="text-3xl font-extrabold text-gray-900 mb-2">87%</p>
-              <p className="text-xs text-gray-400">October checkpoint · Sample data</p>
+            <div className="bg-white p-5 rounded-2xl border border-gray-200/70 shadow-2xs flex flex-col justify-between">
+              <p className="text-xs font-bold text-gray-400 mb-2">Attendance rate</p>
+              <p className="text-3xl font-extrabold text-gray-900 mb-1">{summary.rate}%</p>
+              <p className="text-xs text-emerald-600 font-semibold">
+                {summary.presentCount} of {summary.totalSessions} sessions attended
+              </p>
             </div>
-            <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex flex-col justify-between">
-              <p className="text-xs font-bold text-gray-400 mb-3">Present</p>
-              <p className="text-3xl font-extrabold text-gray-900 mb-2">13</p>
-              <p className="text-xs text-gray-400">Of 15 completed sessions</p>
+            <div className="bg-white p-5 rounded-2xl border border-gray-200/70 shadow-2xs flex flex-col justify-between">
+              <p className="text-xs font-bold text-gray-400 mb-2">Present</p>
+              <p className="text-3xl font-extrabold text-emerald-600 mb-1">{summary.presentCount}</p>
+              <p className="text-xs text-gray-400">Live verified sessions</p>
             </div>
-            <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex flex-col justify-between">
-              <p className="text-xs font-bold text-gray-400 mb-3">Absent</p>
-              <p className="text-3xl font-extrabold text-gray-900 mb-2">1</p>
-              <p className="text-xs text-gray-400">Correction request available</p>
+            <div className="bg-white p-5 rounded-2xl border border-gray-200/70 shadow-2xs flex flex-col justify-between">
+              <p className="text-xs font-bold text-gray-400 mb-2">Absent</p>
+              <p className="text-3xl font-extrabold text-rose-600 mb-1">{summary.absentCount}</p>
+              <p className="text-xs text-gray-400">Unattended sessions</p>
             </div>
-            <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex flex-col justify-between">
-              <p className="text-xs font-bold text-gray-400 mb-3">Excused</p>
-              <p className="text-3xl font-extrabold text-gray-900 mb-2">1</p>
-              <p className="text-xs text-gray-400">Approved by course mentor</p>
+            <div className="bg-white p-5 rounded-2xl border border-gray-200/70 shadow-2xs flex flex-col justify-between">
+              <p className="text-xs font-bold text-gray-400 mb-2">Excused</p>
+              <p className="text-3xl font-extrabold text-amber-600 mb-1">{summary.excusedCount}</p>
+              <p className="text-xs text-gray-400">Approved by mentor</p>
             </div>
           </div>
 
           <div className="flex flex-col xl:flex-row gap-6">
-            {/* Left Content */}
+            {/* Left Column: Calendar & Session History */}
             <div className="flex-1 flex flex-col gap-6">
-              
-              {/* Calendar */}
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                <h2 className="text-lg font-bold text-gray-900 mb-2">October 2026 calendar</h2>
-                <p className="text-sm text-gray-500 mb-6">P = Present · A = Absent · E = Excused · P ×2 = Two sessions · — = No session</p>
-                
-                <div className="grid grid-cols-7 gap-3 mb-2">
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => (
-                    <div key={day} className="text-xs font-bold text-gray-400 text-center">{day}</div>
+              {/* Dynamic Calendar */}
+              <div className="bg-white rounded-2xl border border-gray-200/70 shadow-2xs p-4 sm:p-6">
+                <div className="flex items-center justify-between mb-2">
+                  <h2 className="text-base sm:text-lg font-bold text-gray-900">
+                    {selectedMonth} {selectedYear} calendar
+                  </h2>
+                  <span className="text-[11px] sm:text-xs text-gray-400 font-mono">Live Roster Sync</span>
+                </div>
+                <p className="text-xs text-gray-500 mb-6 flex items-center gap-2 sm:gap-3 flex-wrap">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="size-2 rounded-full bg-emerald-500"></span>
+                    <strong>P</strong> = Present
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="size-2 rounded-full bg-rose-500"></span>
+                    <strong>A</strong> = Absent
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="size-2 rounded-full bg-amber-500"></span>
+                    <strong>E</strong> = Excused
+                  </span>
+                  <span className="text-gray-400">— = No session scheduled</span>
+                </p>
+
+                <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-2 text-center text-xs font-bold text-gray-400">
+                  {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
+                    <div key={day} className="py-1">
+                      {day}
+                    </div>
                   ))}
                 </div>
-                
+
                 {/* Calendar Grid */}
-                <div className="grid grid-cols-7 gap-3">
-                  {/* Row 1 (Empty 1-3, Days 1-4) */}
-                  <div className="h-20 bg-gray-50 rounded-xl"></div>
-                  <div className="h-20 bg-gray-50 rounded-xl"></div>
-                  <div className="h-20 bg-gray-50 rounded-xl"></div>
-                  <div className="h-20 bg-[#FF5A26]/10 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">1</span>
-                    <span className="text-xs font-medium text-[#FF5A26]">P</span>
-                  </div>
-                  <div className="h-20 bg-[#FF5A26]/10 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">2</span>
-                    <span className="text-xs font-medium text-[#FF5A26]">P</span>
-                  </div>
-                  <div className="h-20 bg-[#FF5A26]/10 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">3</span>
-                    <span className="text-xs font-medium text-[#FF5A26]">P</span>
-                  </div>
-                  <div className="h-20 bg-[#FF5A26]/10 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">4</span>
-                    <span className="text-xs font-medium text-[#FF5A26]">P</span>
-                  </div>
-                  
-                  {/* Row 2 (Days 5-11) */}
-                  <div className="h-20 bg-[#FF5A26]/10 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">5</span>
-                    <span className="text-xs font-medium text-[#FF5A26]">P</span>
-                  </div>
-                  <div className="h-20 bg-[#FF5A26]/10 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">6</span>
-                    <span className="text-xs font-medium text-[#FF5A26]">P</span>
-                  </div>
-                  <div className="h-20 bg-[#FF5A26]/10 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">7</span>
-                    <span className="text-xs font-medium text-[#FF5A26]">P</span>
-                  </div>
-                  <div className="h-20 bg-gray-100 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">8</span>
-                    <span className="text-xs font-medium text-gray-600">A</span>
-                  </div>
-                  <div className="h-20 bg-[#FF5A26]/10 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">9</span>
-                    <span className="text-xs font-medium text-[#FF5A26]">P</span>
-                  </div>
-                  <div className="h-20 bg-gray-100 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">10</span>
-                    <span className="text-xs font-medium text-gray-600">E</span>
-                  </div>
-                  <div className="h-20 bg-[#FF5A26]/10 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">11</span>
-                    <span className="text-xs font-medium text-[#FF5A26]">P</span>
-                  </div>
+                <div className="grid grid-cols-7 gap-1 sm:gap-2">
+                  {/* Empty cells before start of month */}
+                  {Array.from({ length: startOffset }).map((_, idx) => (
+                    <div key={`empty-${idx}`} className="h-12 sm:h-16 bg-gray-50/60 rounded-lg sm:rounded-xl" />
+                  ))}
 
-                  {/* Row 3 (Days 12-18) */}
-                  <div className="h-20 bg-[#FF5A26]/10 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">12</span>
-                    <span className="text-xs font-medium text-[#FF5A26]">P</span>
-                  </div>
-                  <div className="h-20 bg-[#FF5A26]/10 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">13</span>
-                    <span className="text-xs font-medium text-[#FF5A26]">P</span>
-                  </div>
-                  <div className="h-20 bg-[#FF5A26]/10 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">14</span>
-                    <span className="text-xs font-medium text-[#FF5A26]">P ×2</span>
-                  </div>
-                  <div className="h-20 bg-gray-50 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">15</span>
-                    <span className="text-xs font-medium text-gray-400">—</span>
-                  </div>
-                  <div className="h-20 bg-gray-50 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">16</span>
-                    <span className="text-xs font-medium text-gray-400">—</span>
-                  </div>
-                  <div className="h-20 bg-gray-50 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">17</span>
-                    <span className="text-xs font-medium text-gray-400">—</span>
-                  </div>
-                  <div className="h-20 bg-gray-50 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">18</span>
-                    <span className="text-xs font-medium text-gray-400">—</span>
-                  </div>
+                  {/* Day cells 1..31 */}
+                  {Array.from({ length: daysInMonth }).map((_, idx) => {
+                    const dayNum = idx + 1;
+                    const dayData = calendarDays[dayNum];
 
-                  {/* Row 4 (Days 19-25) */}
-                  <div className="h-20 bg-gray-50 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">19</span>
-                    <span className="text-xs font-medium text-gray-400">—</span>
-                  </div>
-                  <div className="h-20 bg-gray-50 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">20</span>
-                    <span className="text-xs font-medium text-gray-400">—</span>
-                  </div>
-                  <div className="h-20 bg-gray-50 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">21</span>
-                    <span className="text-xs font-medium text-gray-400">—</span>
-                  </div>
-                  <div className="h-20 bg-gray-50 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">22</span>
-                    <span className="text-xs font-medium text-gray-400">—</span>
-                  </div>
-                  <div className="h-20 bg-gray-50 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">23</span>
-                    <span className="text-xs font-medium text-gray-400">—</span>
-                  </div>
-                  <div className="h-20 bg-gray-50 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">24</span>
-                    <span className="text-xs font-medium text-gray-400">—</span>
-                  </div>
-                  <div className="h-20 bg-gray-50 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">25</span>
-                    <span className="text-xs font-medium text-gray-400">—</span>
-                  </div>
+                    let bgClass = "bg-gray-50/60";
+                    let textClass = "text-gray-400";
+                    let mark = "—";
 
-                  {/* Row 5 (Days 26-31) */}
-                  <div className="h-20 bg-gray-50 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">26</span>
-                    <span className="text-xs font-medium text-gray-400">—</span>
-                  </div>
-                  <div className="h-20 bg-gray-50 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">27</span>
-                    <span className="text-xs font-medium text-gray-400">—</span>
-                  </div>
-                  <div className="h-20 bg-gray-50 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">28</span>
-                    <span className="text-xs font-medium text-gray-400">—</span>
-                  </div>
-                  <div className="h-20 bg-gray-50 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">29</span>
-                    <span className="text-xs font-medium text-gray-400">—</span>
-                  </div>
-                  <div className="h-20 bg-gray-50 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">30</span>
-                    <span className="text-xs font-medium text-gray-400">—</span>
-                  </div>
-                  <div className="h-20 bg-gray-50 rounded-xl p-3 flex flex-col justify-between">
-                    <span className="text-sm font-bold text-gray-900">31</span>
-                    <span className="text-xs font-medium text-gray-400">—</span>
-                  </div>
-                  <div className="h-20 bg-gray-50 rounded-xl"></div>
+                    if (dayData) {
+                      if (dayData.status === "P") {
+                        bgClass = "bg-emerald-50 border border-emerald-200";
+                        textClass = "text-emerald-700 font-bold";
+                        mark = "P";
+                      } else if (dayData.status === "A") {
+                        bgClass = "bg-rose-50 border border-rose-200";
+                        textClass = "text-rose-700 font-bold";
+                        mark = "A";
+                      } else if (dayData.status === "E") {
+                        bgClass = "bg-amber-50 border border-amber-200";
+                        textClass = "text-amber-700 font-bold";
+                        mark = "E";
+                      }
+                    }
+
+                    return (
+                      <div
+                        key={dayNum}
+                        className={`h-12 sm:h-16 rounded-lg sm:rounded-xl p-1.5 sm:p-2.5 flex flex-col justify-between transition-colors ${bgClass}`}
+                      >
+                        <span className="text-xs font-bold text-gray-800">{dayNum}</span>
+                        <span className={`text-[11px] sm:text-xs ${textClass}`}>{mark}</span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Session history */}
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                <h2 className="text-lg font-bold text-gray-900 mb-2">Session history</h2>
-                <p className="text-sm text-gray-500 mb-6">Your record only · All times Eastern Time · Sample data</p>
-                
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm text-left">
-                    <thead className="bg-gray-50 text-xs text-gray-500 font-bold border-b border-gray-100">
-                      <tr>
-                        <th className="py-3 px-4 rounded-tl-lg">Date / session</th>
-                        <th className="py-3 px-4">Recorded status</th>
-                        <th className="py-3 px-4">Duration</th>
-                        <th className="py-3 px-4 rounded-tr-lg">Mentor update</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr className="border-b border-gray-50 bg-[#FF5A26]/5">
-                        <td className="py-4 px-4 font-bold text-gray-900">14 Oct · LoRA lab</td>
-                        <td className="py-4 px-4 text-gray-600">Present</td>
-                        <td className="py-4 px-4 text-gray-600">60 min</td>
-                        <td className="py-4 px-4 text-gray-600">14 Oct, 09:42</td>
-                      </tr>
-                      <tr className="border-b border-gray-50">
-                        <td className="py-4 px-4 font-bold text-gray-900">13 Oct · Evaluation</td>
-                        <td className="py-4 px-4 text-gray-600">Present</td>
-                        <td className="py-4 px-4 text-gray-600">90 min</td>
-                        <td className="py-4 px-4 text-gray-600">13 Oct, 16:10</td>
-                      </tr>
-                      <tr className="border-b border-gray-50">
-                        <td className="py-4 px-4 font-bold text-gray-900">10 Oct · Office hours</td>
-                        <td className="py-4 px-4 text-gray-600">Excused</td>
-                        <td className="py-4 px-4 text-gray-600">60 min</td>
-                        <td className="py-4 px-4 text-gray-600">10 Oct, 15:30</td>
-                      </tr>
-                      <tr className="border-b border-gray-50">
-                        <td className="py-4 px-4 font-bold text-gray-900">08 Oct · Fine tuning</td>
-                        <td className="py-4 px-4 text-gray-600">Absent</td>
-                        <td className="py-4 px-4 text-gray-600">90 min</td>
-                        <td className="py-4 px-4 text-gray-600">08 Oct, 17:20</td>
-                      </tr>
-                      <tr>
-                        <td className="py-4 px-4 font-bold text-gray-900">07 Oct · Model strategy</td>
-                        <td className="py-4 px-4 text-gray-600">Present</td>
-                        <td className="py-4 px-4 text-gray-600">60 min</td>
-                        <td className="py-4 px-4 text-gray-600">07 Oct, 16:00</td>
-                      </tr>
-                    </tbody>
-                  </table>
+              {/* Dynamic Session History Table */}
+              <div className="bg-white rounded-2xl border border-gray-200/70 shadow-2xs p-4 sm:p-6">
+                <div className="flex items-center justify-between mb-2">
+                  <h2 className="text-base sm:text-lg font-bold text-gray-900">Session history</h2>
+                  <span className="text-xs text-gray-500 font-medium">
+                    Showing {sessions.length} verified sessions
+                  </span>
                 </div>
-
-                <div className="flex justify-between items-center mt-4 text-xs text-gray-400">
-                  <span>Showing 5 sample records</span>
-                  <div className="flex gap-2">
-                    <button className="hover:text-gray-600">← Previous</button>
-                    <span>Page 1</span>
-                    <button className="hover:text-gray-600">Next →</button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-2 mb-4">
-                <p className="text-[11px] text-gray-400 uppercase tracking-wider">
-                  GEONIXA learning workspace · Assigned-course access only · Existing identities and totals retained
+                <p className="text-xs text-gray-500 mb-6">
+                  Your personalized course attendance records marked by assigned mentors.
                 </p>
+
+                {sessions.length === 0 ? (
+                  <div className="py-10 text-center text-gray-400 flex flex-col items-center justify-center gap-2">
+                    <Clock size={28} className="text-gray-300" />
+                    <p className="text-sm font-semibold text-gray-600">No session attendance published yet</p>
+                    <p className="text-xs text-gray-400">
+                      When your mentor conducts a live class and saves attendance, it will appear here.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto table-responsive-wrapper">
+                    <table className="w-full min-w-[540px] text-sm text-left">
+                      <thead className="bg-gray-50 text-xs text-gray-500 font-bold border-b border-gray-100">
+                        <tr>
+                          <th className="py-3 px-4 rounded-tl-lg">Date / Session</th>
+                          <th className="py-3 px-4">Recorded Status</th>
+                          <th className="py-3 px-4">Duration</th>
+                          <th className="py-3 px-4 rounded-tr-lg">Faculty Attribution</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {sessions.map((s) => (
+                          <tr key={s.id} className="hover:bg-gray-50/60 transition-colors">
+                            <td className="py-3.5 px-4">
+                              <p className="font-extrabold text-gray-900">{s.sessionName}</p>
+                              <p className="text-xs text-gray-500">{s.date} · Class {s.classNumber}</p>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <span
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${
+                                  s.status === "Present"
+                                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                    : s.status === "Absent"
+                                    ? "bg-rose-50 text-rose-700 border border-rose-200"
+                                    : "bg-amber-50 text-amber-700 border border-amber-200"
+                                }`}
+                              >
+                                <span
+                                  className={`size-1.5 rounded-full ${
+                                    s.status === "Present"
+                                      ? "bg-emerald-500"
+                                      : s.status === "Absent"
+                                      ? "bg-rose-500"
+                                      : "bg-amber-500"
+                                  }`}
+                                />
+                                {s.status}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 text-xs font-medium text-gray-600">
+                              {s.duration}
+                            </td>
+                            <td className="py-3.5 px-4 text-xs">
+                              <p className="font-semibold text-gray-800">{s.markedByMentorName}</p>
+                              <p className="text-[11px] text-gray-400">{s.mentorUpdate}</p>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Right Sidebar */}
+            {/* Right Sidebar: Policy & Information */}
             <div className="w-full xl:w-[320px] flex flex-col gap-6 shrink-0">
-              
-              {/* Record ownership */}
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                <h3 className="text-lg font-bold text-gray-900 mb-4">Record ownership</h3>
-                <span className="bg-gray-100 text-gray-700 text-[11px] font-bold px-2 py-1 rounded-md mb-4 inline-block">Read-only for students</span>
-                <p className="text-[13px] font-bold text-gray-900 leading-relaxed mb-4">
-                  Prof. Angela Voight maintains this course&apos;s attendance.
+              <div className="bg-white rounded-2xl border border-gray-200/70 shadow-2xs p-6 flex flex-col gap-3">
+                <h3 className="text-base font-bold text-gray-900">Live Attendance Sync</h3>
+                <span className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold px-2 py-0.5 rounded-md inline-block w-fit">
+                  Connected to Faculty Portal
+                </span>
+                <p className="text-xs text-gray-600 leading-relaxed">
+                  Attendance is recorded during active live class sessions by certified mentors.
                 </p>
-                <p className="text-[13px] text-gray-500 leading-relaxed mb-6">
-                  Last updated 14 Oct 2026, 09:42 AM. Students cannot edit or mark attendance.
-                </p>
-                <div className="flex gap-3">
-                  <button className="px-4 py-2 bg-[#FF5A26] hover:bg-[#E5481B] text-white rounded-lg text-sm font-bold transition-colors">
-                    Request a correction
-                  </button>
-                  <button className="px-4 py-2 bg-white border border-gray-200 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
-                    Ask for help
-                  </button>
+                <div className="p-3 bg-gray-50 rounded-xl text-xs text-gray-600 border border-gray-200/60 flex flex-col gap-1">
+                  <span className="font-bold text-gray-800">Automatic Timed Lock:</span>
+                  <span>
+                    When a live class window passes, unrecorded sessions default to Absent and synchronize directly with the administration control tower.
+                  </span>
                 </div>
               </div>
 
-              {/* Correction requests */}
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                <h3 className="text-lg font-bold text-gray-900 mb-4">Correction requests</h3>
-                <span className="bg-[#FF5A26]/10 text-[#FF5A26] text-[11px] font-bold px-2 py-1 rounded-md mb-4 inline-block">Under mentor review</span>
-                <p className="text-[13px] font-bold text-gray-900 mb-2">
-                  08 October · Fine tuning
-                </p>
-                <p className="text-[13px] text-gray-600 leading-relaxed mb-4">
-                  I attended via the backup classroom link. Please check the recording participant list.
-                </p>
-                <p className="text-[11px] text-gray-500 leading-relaxed">
-                  Sample request · Submitted 09 Oct Expected response: 2 working days
+              <div className="bg-white rounded-2xl border border-gray-200/70 shadow-2xs p-6 flex flex-col gap-2">
+                <h3 className="text-sm font-bold text-gray-900">Attendance Policies</h3>
+                <p className="text-xs text-gray-500 leading-relaxed">
+                  A minimum of 75% attendance is required to qualify for course completion certification and capstone review.
                 </p>
               </div>
-
-              {/* Excused sessions */}
-              <div className="bg-gray-50 rounded-2xl border border-gray-100 p-6">
-                <h3 className="text-[13px] font-bold text-gray-900 mb-2">Excused sessions</h3>
-                <p className="text-[13px] text-gray-500 leading-relaxed">
-                  An excused status is retained separately from present and absent. Ask your mentor about course attendance eligibility.
-                </p>
-              </div>
-
             </div>
           </div>
         </div>

@@ -3,129 +3,118 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Sidebar from "@/components/dashboard/Sidebar";
-import { getMentorCourses } from "@/lib/api";
+import { getMentorCourses, getMentorAnalytics } from "@/lib/api";
 import {
   Search,
-  Bell,
-  SlidersHorizontal,
-  ChevronDown,
   Menu,
-  Check,
-  Eye,
-  Edit,
-  ArrowRight,
   BookOpen,
+  Users,
+  CheckCircle2,
+  Star,
 } from "lucide-react";
 
 interface CourseRecord {
   id: string;
+  courseId: string;
   title: string;
-  status: "Published" | "In review" | "Draft";
-  students: string;
+  category: string;
+  status: string;
+  students: number;
+  rating?: number;
+  ratingsCount?: number;
   updated: string;
-  actionType: "edit-preview" | "view-review" | "continue-edit";
 }
-
-const COURSES_DATA: CourseRecord[] = [
-  {
-    id: "1",
-    title: "Ultimate TypeScript 5 Bootcamp",
-    status: "Published",
-    students: "1,142",
-    updated: "May 8",
-    actionType: "edit-preview",
-  },
-  {
-    id: "2",
-    title: "Responsive UI Architectures with CSS",
-    status: "Published",
-    students: "984",
-    updated: "May 7",
-    actionType: "edit-preview",
-  },
-  {
-    id: "3",
-    title: "Rust Programming for Web Devs",
-    status: "Published",
-    students: "721",
-    updated: "May 6",
-    actionType: "edit-preview",
-  },
-  {
-    id: "4",
-    title: "API Design with TypeScript · Sample",
-    status: "Published",
-    students: "—",
-    updated: "May 5",
-    actionType: "edit-preview",
-  },
-  {
-    id: "5",
-    title: "Testing Modern Web Apps · Sample",
-    status: "Published",
-    students: "—",
-    updated: "May 4",
-    actionType: "edit-preview",
-  },
-  {
-    id: "6",
-    title: "CSS Layout Systems · Sample",
-    status: "Published",
-    students: "—",
-    updated: "May 3",
-    actionType: "edit-preview",
-  },
-  {
-    id: "7",
-    title: "Advanced Type-Safe APIs · Sample",
-    status: "In review",
-    students: "—",
-    updated: "May 9",
-    actionType: "view-review",
-  },
-  {
-    id: "8",
-    title: "Building Rust Services · Sample",
-    status: "Draft",
-    students: "—",
-    updated: "May 10",
-    actionType: "continue-edit",
-  },
-];
 
 export default function MentorMyCourses() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [coursesList, setCoursesList] = useState<CourseRecord[]>(COURSES_DATA);
-  const [activeTab, setActiveTab] = useState<"all" | "published" | "drafts" | "review">("all");
+  const [coursesList, setCoursesList] = useState<CourseRecord[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
 
   useEffect(() => {
+    let isMounted = true;
     getMentorCourses()
       .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          const mapped: CourseRecord[] = data.map((item: { id: string; title: string; status?: string; students?: number | string; lastUpdated?: string }, idx: number) => ({
+        if (!isMounted) return;
+        if (Array.isArray(data)) {
+          const mapped: CourseRecord[] = data.map((item: {
+            id?: string;
+            courseId?: string;
+            title?: string;
+            name?: string;
+            category?: string;
+            status?: string;
+            students?: number | string;
+            rating?: number;
+            ratingsCount?: number;
+            lastUpdated?: string;
+          }, idx: number) => ({
             id: item.id || `${idx + 1}`,
-            title: item.title,
-            status: item.status === "Draft" ? "Draft" : item.status === "In review" ? "In review" : "Published",
-            students: item.students ? `${item.students}` : "1,142",
+            courseId: item.courseId || item.id || "",
+            title: item.title || item.name || "Assigned Course",
+            category: item.category || "General",
+            status: item.status || "Active",
+            students: typeof item.students === "number" ? item.students : parseInt(String(item.students || 0), 10) || 0,
+            rating: typeof item.rating === "number" ? item.rating : 0,
+            ratingsCount: typeof item.ratingsCount === "number" ? item.ratingsCount : 0,
             updated: item.lastUpdated || "Recently",
-            actionType: item.status === "Draft" ? "continue-edit" : item.status === "In review" ? "view-review" : "edit-preview",
           }));
           setCoursesList(mapped);
+        } else {
+          setCoursesList([]);
         }
       })
       .catch((err) => {
-        console.warn("Could not load backend courses, using default list:", err);
+        console.warn("Could not load backend courses:", err);
+        if (isMounted) setCoursesList([]);
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
       });
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
+  const [mentorAvgRating, setMentorAvgRating] = useState<number | null>(null);
+  const [totalReviewsCount, setTotalReviewsCount] = useState<number>(0);
+
+  useEffect(() => {
+    let isMounted = true;
+    getMentorAnalytics()
+      .then((analytics) => {
+        if (!isMounted || !analytics) return;
+        if (typeof analytics.avgOverallRating === "number" && analytics.avgOverallRating > 0) {
+          setMentorAvgRating(analytics.avgOverallRating);
+        } else if (typeof analytics.avgSessionRating === "number" && analytics.avgSessionRating > 0) {
+          setMentorAvgRating(analytics.avgSessionRating);
+        }
+        if (typeof analytics.totalReviews === "number") {
+          setTotalReviewsCount(analytics.totalReviews);
+        } else if (typeof analytics.reviewsCount === "number") {
+          setTotalReviewsCount(analytics.reviewsCount);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const totalCourses = coursesList.length;
+  const totalStudents = coursesList.reduce((sum, c) => sum + (c.students || 0), 0);
+
+  const ratedCourses = coursesList.filter((c) => typeof c.rating === "number" && c.rating > 0);
+  const averageRatingNum = mentorAvgRating !== null && mentorAvgRating > 0
+    ? mentorAvgRating
+    : (ratedCourses.length > 0
+        ? (ratedCourses.reduce((sum, c) => sum + (c.rating || 0), 0) / ratedCourses.length)
+        : 0);
+  const averageRatingDisplay = averageRatingNum > 0 ? averageRatingNum.toFixed(1) : "0.0";
+
   const filteredCourses = coursesList.filter((c) => {
-    if (activeTab === "published" && c.status !== "Published") return false;
-    if (activeTab === "drafts" && c.status !== "Draft") return false;
-    if (activeTab === "review" && c.status !== "In review") return false;
     if (searchQuery && !c.title.toLowerCase().includes(searchQuery.toLowerCase())) return false;
-    if (statusFilter !== "all" && c.status.toLowerCase() !== statusFilter.toLowerCase()) return false;
     return true;
   });
 
@@ -133,269 +122,169 @@ export default function MentorMyCourses() {
     <div className="min-h-screen bg-[#f8fafc] font-outfit flex">
       <Sidebar role="mentor" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col min-h-screen overflow-y-auto w-full">
+      <main className="flex-1 lg:ml-[260px] flex flex-col min-h-screen overflow-y-auto w-full min-w-0">
         {/* Page Header */}
-        <header className="px-5 sm:px-8 lg:px-10 py-6 sm:py-8 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white/80 backdrop-blur-md sticky top-0 z-20 border-b border-[#e9e9e9]">
-          <div className="flex items-center gap-3">
-            <button
-              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-              onClick={() => setIsSidebarOpen(true)}
-              aria-label="Toggle navigation menu"
-            >
-              <Menu size={24} />
-            </button>
-            <div>
-              <h1 className="text-2xl sm:text-3xl lg:text-[32px] font-bold text-[#0f172a] tracking-tight leading-tight">
-                My Courses
-              </h1>
-              <p className="text-xs sm:text-sm text-[#475569] mt-1">
-                Manage your course library, publishing status and learner experience.
-              </p>
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-[#E2E8F0] px-4 sm:px-8 lg:px-10 h-16 sm:h-20 shrink-0 flex items-center transition-all">
+          <div className="flex items-center justify-between gap-3 w-full min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+              <button
+                className="lg:hidden p-2 -ml-1 text-gray-600 hover:bg-gray-100 rounded-xl transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer shrink-0"
+                onClick={() => setIsSidebarOpen(true)}
+                aria-label="Toggle navigation menu"
+              >
+                <Menu size={22} />
+              </button>
+              <div className="min-w-0 flex-1">
+                <h1 className="text-lg sm:text-2xl font-extrabold text-[#0F172A] tracking-tight truncate">
+                  My Courses
+                </h1>
+                <p className="text-xs text-slate-500 font-medium hidden sm:block truncate">
+                  Only courses assigned to you by administration
+                </p>
+              </div>
             </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <Link
-              href="/mentor/course-content"
-              className="bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-[8px] transition-colors whitespace-nowrap shadow-sm"
-            >
-              Manage course content
-            </Link>
-            <button
-              className="size-10 bg-white border border-[#e9e9e9] rounded-[8px] flex items-center justify-center text-[#575757] hover:text-[#1b1b1b] hover:bg-gray-50 transition-colors shadow-sm shrink-0"
-              aria-label="Notifications"
-            >
-              <Bell size={18} />
-            </button>
           </div>
         </header>
 
         <div className="p-4 sm:p-6 lg:p-10 flex flex-col gap-6 max-w-[1400px]">
-          {/* Summary / Metric Cards */}
+          {/* Summary / Metric Cards - 100% Dynamic */}
           <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 flex flex-col justify-between shadow-sm">
-              <p className="text-sm text-[#475569]">Course library</p>
-              <p className="text-2xl sm:text-[30px] font-bold text-[#0f172a] my-1 leading-tight">8 Courses</p>
-              <p className="text-xs text-[#0f766e] font-medium">1 pending review</p>
+            <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-5 flex flex-col justify-between shadow-xs">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Assigned Courses</p>
+              <p className="text-2xl sm:text-[32px] font-bold text-[#0F172A] my-1 leading-tight">
+                {totalCourses}
+              </p>
+              <p className="text-xs text-slate-500 font-medium">
+                {totalCourses > 0 ? "Assigned by administration" : "0 courses assigned"}
+              </p>
             </div>
 
-            <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 flex flex-col justify-between shadow-sm">
-              <p className="text-sm text-[#475569]">Total Students</p>
-              <p className="text-2xl sm:text-[30px] font-bold text-[#0f172a] my-1 leading-tight">2,847</p>
-              <p className="text-xs text-[#0f766e] font-medium">Across your courses</p>
+            <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-5 flex flex-col justify-between shadow-xs">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Students</p>
+              <p className="text-2xl sm:text-[32px] font-bold text-[#0F172A] my-1 leading-tight">
+                {totalStudents.toLocaleString()}
+              </p>
+              <p className="text-xs text-slate-500 font-medium">
+                {totalCourses > 0 ? "Across your assigned courses" : "0 enrolled"}
+              </p>
             </div>
 
-            <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 flex flex-col justify-between shadow-sm">
-              <p className="text-sm text-[#475569]">Average Rating</p>
-              <p className="text-2xl sm:text-[30px] font-bold text-[#0f172a] my-1 leading-tight">4.9</p>
-              <p className="text-xs text-[#0f766e] font-medium">From 1.2k reviews</p>
+            <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-5 flex flex-col justify-between shadow-xs">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Average Rating</p>
+              <p className="text-2xl sm:text-[32px] font-bold text-[#0F172A] my-1 leading-tight">
+                {averageRatingDisplay}
+              </p>
+              <p className="text-xs text-slate-500 font-medium">
+                {averageRatingNum > 0
+                  ? (totalReviewsCount > 0 ? `From ${totalReviewsCount} student review${totalReviewsCount === 1 ? '' : 's'}` : "From student reviews")
+                  : "No ratings yet"}
+              </p>
             </div>
           </section>
 
-          {/* Navigation Tabs */}
-          <div className="border-b border-[#e9e9e9] flex gap-7 items-center overflow-x-auto text-sm">
-            <button
-              onClick={() => setActiveTab("all")}
-              className={`pb-3 font-semibold transition-colors whitespace-nowrap ${
-                activeTab === "all"
-                  ? "border-b-2 border-[#ff4d00] text-[#1f1f1f]"
-                  : "text-[#575757] hover:text-[#1b1b1b]"
-              }`}
-            >
-              All courses (8)
-            </button>
-            <button
-              onClick={() => setActiveTab("published")}
-              className={`pb-3 font-semibold transition-colors whitespace-nowrap ${
-                activeTab === "published"
-                  ? "border-b-2 border-[#ff4d00] text-[#1f1f1f]"
-                  : "text-[#575757] hover:text-[#1b1b1b]"
-              }`}
-            >
-              Published
-            </button>
-            <button
-              onClick={() => setActiveTab("drafts")}
-              className={`pb-3 font-semibold transition-colors whitespace-nowrap ${
-                activeTab === "drafts"
-                  ? "border-b-2 border-[#ff4d00] text-[#1f1f1f]"
-                  : "text-[#575757] hover:text-[#1b1b1b]"
-              }`}
-            >
-              Drafts
-            </button>
-            <button
-              onClick={() => setActiveTab("review")}
-              className={`pb-3 font-semibold transition-colors whitespace-nowrap ${
-                activeTab === "review"
-                  ? "border-b-2 border-[#ff4d00] text-[#1f1f1f]"
-                  : "text-[#575757] hover:text-[#1b1b1b]"
-              }`}
-            >
-              In review (1)
-            </button>
-          </div>
-
-          {/* Filters Bar */}
+          {/* Search Bar */}
           <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
-            <div className="flex-1 bg-white border border-[#e9e9e9] rounded-[8px] px-3.5 py-2.5 flex items-center gap-2.5 shadow-sm">
-              <Search size={16} className="text-[#888] shrink-0" />
+            <div className="flex-1 bg-white border border-[#E2E8F0] rounded-[10px] px-3.5 py-2.5 flex items-center gap-2.5 shadow-xs">
+              <Search size={16} className="text-slate-400 shrink-0" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search course titles..."
-                className="w-full text-xs sm:text-sm text-[#1b1b1b] placeholder-[#575757] bg-transparent outline-none"
+                placeholder="Search assigned course titles..."
+                className="w-full text-xs sm:text-sm text-slate-800 placeholder-slate-400 bg-transparent outline-none"
               />
-            </div>
-
-            <div className="flex items-center gap-2">
-              <div className="bg-white border border-[#e9e9e9] rounded-[8px] px-3.5 py-2.5 flex items-center gap-2 text-xs sm:text-sm text-[#575757] cursor-pointer shadow-sm">
-                <span>All statuses</span>
-                <ChevronDown size={14} className="text-[#888]" />
-              </div>
-
-              <div className="bg-white border border-[#e9e9e9] rounded-[8px] px-3.5 py-2.5 flex items-center gap-2 text-xs sm:text-sm text-[#575757] cursor-pointer shadow-sm">
-                <span>Last updated</span>
-                <ChevronDown size={14} className="text-[#888]" />
-              </div>
-
-              <button
-                className="size-[42px] bg-white border border-[#e9e9e9] rounded-[8px] flex items-center justify-center text-[#575757] hover:text-[#1b1b1b] shadow-sm shrink-0"
-                aria-label="Filter settings"
-              >
-                <SlidersHorizontal size={18} />
-              </button>
             </div>
           </div>
 
-          {/* Course Management Table Panel */}
-          <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 sm:p-6 flex flex-col gap-4 shadow-sm">
-            <div>
-              <h2 className="text-lg sm:text-xl font-bold text-[#0f172a]">Course management</h2>
-              <p className="text-xs sm:text-sm text-[#475569] mt-0.5">
-                Known courses retained; additional titles and operational details are sample records.
-              </p>
+          {/* Assigned Courses Table Panel */}
+          <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-5 sm:p-6 flex flex-col gap-4 shadow-xs">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg sm:text-xl font-bold text-[#0F172A]">Assigned Courses</h2>
+                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                  Only courses assigned to you by the administrator appear here.
+                </p>
+              </div>
+              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
+                {filteredCourses.length} Total
+              </span>
             </div>
 
             <div className="overflow-x-auto">
               <div className="min-w-[650px]">
                 {/* Column Headings */}
-                <div className="bg-[#f8fafc] rounded-[6px] p-3 flex text-xs font-semibold text-[#575757]">
+                <div className="bg-[#f8fafc] rounded-[8px] p-3 flex text-xs font-semibold text-slate-500">
                   <div className="flex-1">COURSE TITLE</div>
-                  <div className="w-[280px]">STATUS / STUDENTS / UPDATED</div>
+                  <div className="w-[140px]">CATEGORY</div>
+                  <div className="w-[120px]">STUDENTS</div>
+                  <div className="w-[120px]">RATING</div>
+                  <div className="w-[120px]">STATUS</div>
                   <div className="w-[120px] text-right">ACTIONS</div>
                 </div>
 
                 {/* Rows */}
-                <div className="divide-y divide-[#e9e9e9]">
-                  {filteredCourses.map((c) => (
-                    <div
-                      key={c.id}
-                      className="py-3.5 px-3 flex items-center justify-between hover:bg-gray-50/70 transition-colors"
-                    >
-                      <div className="flex-1 font-semibold text-xs sm:text-[13px] text-[#1b1b1b] pr-4">
-                        {c.title}
-                      </div>
-                      <div className="w-[280px] text-xs text-[#575757] leading-relaxed">
-                        <p>Status: {c.status}</p>
-                        <p>Students: {c.students}</p>
-                        <p>Updated: {c.updated}</p>
-                      </div>
-                      <div className="w-[120px] text-right font-semibold text-xs sm:text-[13px] text-[#1f1f1f]">
-                        {c.actionType === "edit-preview" ? (
-                          <div className="flex items-center justify-end gap-2 text-[#1b1b1b]">
-                            <Link href="/mentor/course-content" className="hover:text-[#ff4d00] transition-colors">
-                              Edit
-                            </Link>
-                            <span>·</span>
-                            <Link href="/student/courses/explore" className="hover:text-[#ff4d00] transition-colors">
-                              Preview
-                            </Link>
-                          </div>
-                        ) : c.actionType === "view-review" ? (
-                          <button className="hover:text-[#ff4d00] transition-colors">View review</button>
-                        ) : (
-                          <Link href="/mentor/course-content" className="hover:text-[#ff4d00] transition-colors">
-                            Continue edit
+                {loading ? (
+                  <div className="py-16 text-center text-slate-500 text-sm">
+                    Loading assigned courses...
+                  </div>
+                ) : filteredCourses.length === 0 ? (
+                  <div className="py-16 text-center space-y-2">
+                    <BookOpen className="w-10 h-10 text-slate-300 mx-auto" />
+                    <p className="text-sm font-bold text-slate-700">No assigned courses found</p>
+                    <p className="text-xs text-slate-500">
+                      You currently do not have any courses assigned by the administrator.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#E2E8F0]">
+                    {filteredCourses.map((c, idx) => (
+                      <div
+                        key={`${c.id}-${idx}`}
+                        className="py-3.5 px-3 flex items-center justify-between hover:bg-slate-50/70 transition-colors"
+                      >
+                        <div className="flex-1 font-semibold text-xs sm:text-[13px] text-slate-900 pr-4">
+                          <p className="font-bold text-slate-900">{c.title}</p>
+                          <p className="text-[11px] font-normal text-slate-400 mt-0.5">Updated: {c.updated}</p>
+                        </div>
+                        <div className="w-[140px] text-xs text-slate-600 font-medium">
+                          {c.category}
+                        </div>
+                        <div className="w-[120px] text-xs text-slate-700 font-semibold flex items-center gap-1.5">
+                          <Users size={14} className="text-slate-400" />
+                          <span>{c.students} students</span>
+                        </div>
+                        <div className="w-[120px] text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                          <Star size={13} className="text-[#FF5A26] fill-[#FF5A26]" />
+                          <span>{c.rating && c.rating > 0 ? c.rating.toFixed(1) : "0.0"}</span>
+                          {c.ratingsCount && c.ratingsCount > 0 ? (
+                            <span className="text-[10px] text-slate-400 font-normal">({c.ratingsCount})</span>
+                          ) : null}
+                        </div>
+                        <div className="w-[120px]">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <CheckCircle2 size={12} />
+                            {c.status}
+                          </span>
+                        </div>
+                        <div className="w-[120px] text-right">
+                          <Link
+                            href="/mentor/students"
+                            className="text-xs font-semibold text-[#FF5500] hover:text-[#e04818] transition-colors"
+                          >
+                            View Students →
                           </Link>
-                        )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
-            <div className="pt-3 border-t border-[#e9e9e9] text-xs text-[#575757] flex flex-col sm:flex-row items-center justify-between gap-2">
-              <p>Showing {filteredCourses.length} sample records</p>
-              <div className="flex items-center gap-3 font-semibold text-[#1b1b1b]">
-                <button className="text-[#888] hover:text-[#1b1b1b] cursor-pointer">← Previous</button>
-                <span className="bg-[#f0f0f0] px-2 py-0.5 rounded text-xs">Page 1</span>
-                <button className="text-[#888] hover:text-[#1b1b1b] cursor-pointer">Next →</button>
-              </div>
+            <div className="pt-3 border-t border-[#E2E8F0] text-xs text-slate-500 flex items-center justify-between">
+              <p>Showing {filteredCourses.length} assigned course{filteredCourses.length === 1 ? "" : "s"}</p>
             </div>
           </div>
-
-          {/* 2 Bottom Panels */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            {/* Pending Publication Review Card */}
-            <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-sm">
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="font-bold text-base sm:text-lg text-[#0f172a]">Pending publication review</h3>
-                  <span className="bg-[#fff0ea] text-[#ff4d00] text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5">
-                    <span className="size-1.5 rounded-full bg-[#ff4d00]" />
-                    <span>1 pending review</span>
-                  </span>
-                </div>
-                <h4 className="font-bold text-sm sm:text-base text-[#1b1b1b] mt-3">Advanced Type-Safe APIs</h4>
-                <p className="text-xs sm:text-sm text-[#575757] mt-1.5 leading-relaxed">
-                  Sample review record • Submitted May 9. Your course is being checked for learning outcomes, content quality and assessment alignment.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <button className="bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-[8px] transition-colors">
-                  View submission
-                </button>
-                <button className="bg-white border border-[#e9e9e9] hover:bg-gray-50 text-[#3a3a3a] text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-[8px] transition-colors">
-                  Preview course
-                </button>
-              </div>
-            </div>
-
-            {/* Before your next update Card */}
-            <div className="bg-white border border-[#e9e9e9] rounded-[12px] p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-sm">
-              <div>
-                <h3 className="font-bold text-base sm:text-lg text-[#0f172a] mb-3">Before your next update</h3>
-                <ul className="space-y-2.5 text-xs sm:text-sm text-[#475569]">
-                  <li className="flex items-start gap-2">
-                    <Check size={16} className="text-[#0f766e] mt-0.5 shrink-0" />
-                    <span>Review learner feedback and frequently asked questions.</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check size={16} className="text-[#0f766e] mt-0.5 shrink-0" />
-                    <span>Update lesson files and check video captions.</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check size={16} className="text-[#0f766e] mt-0.5 shrink-0" />
-                    <span>Preview curriculum changes before publishing.</span>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="pt-2">
-                <button className="bg-white border border-[#e9e9e9] hover:bg-gray-50 text-[#1b1b1b] text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-[8px] transition-colors">
-                  Open publishing guide
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <p className="text-xs text-[#888] text-center sm:text-left mt-2">
-            Illustrative workspace • New records and analytics are sample data; existing summary totals are retained.
-          </p>
         </div>
       </main>
     </div>

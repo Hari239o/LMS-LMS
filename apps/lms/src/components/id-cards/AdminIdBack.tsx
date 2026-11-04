@@ -13,11 +13,13 @@ interface AdminIdBackProps {
 export default function AdminIdBack({
   name = "Alexander Mercer",
   idNumber = "GNX-ADM-S001",
-  issueDate = "01 Jan 2024",
-  validThrough = "31 Dec 2026",
+  issueDate,
+  validThrough,
   scopeSummary = "Users, courses & finance",
   scopeSubtitle = "2FA protection · Privileged actions audited",
 }: AdminIdBackProps) {
+  const displayIssueDate = issueDate || new Date().toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  const displayValidThrough = validThrough || "Until Leaving GEONIXA";
   return (
     <div
       className="bg-[#fff8f2] border border-[#eacabc] border-solid overflow-clip relative rounded-[12px] w-[360px] h-[650px] font-outfit select-none shadow-xl"
@@ -58,13 +60,13 @@ export default function AdminIdBack({
 
       {/* Dates with Vertical Rule */}
       <div className="absolute left-[27px] top-[204px] w-[130px]">
-        <p className="text-[10px] font-semibold text-[#a36b5d] uppercase tracking-wider">Issued · Sample Date</p>
-        <p className="text-[15px] font-bold text-[#965c50] mt-1">{issueDate}</p>
+        <p className="text-[10px] font-semibold text-[#a36b5d] uppercase tracking-wider">Issued Date</p>
+        <p className="text-[14px] font-bold text-[#965c50] mt-1">{displayIssueDate}</p>
       </div>
-      <div className="absolute bg-[#eacabc] w-px h-[42px] left-[170px] top-[204px]" />
-      <div className="absolute left-[185px] top-[204px] w-[140px]">
-        <p className="text-[10px] font-semibold text-[#a36b5d] uppercase tracking-wider">Valid Through · Sample</p>
-        <p className="text-[15px] font-bold text-[#965c50] mt-1">{validThrough}</p>
+      <div className="absolute bg-[#eacabc] w-px h-[42px] left-[165px] top-[204px]" />
+      <div className="absolute left-[175px] top-[204px] w-[155px]">
+        <p className="text-[10px] font-semibold text-[#a36b5d] uppercase tracking-wider">Valid Through</p>
+        <p className="text-[12px] font-bold text-[#965c50] mt-1 leading-snug">{displayValidThrough}</p>
       </div>
 
       {/* Divider */}

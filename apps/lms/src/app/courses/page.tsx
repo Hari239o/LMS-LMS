@@ -13,6 +13,7 @@ import {
   CreditCard,
   Check
 } from "lucide-react";
+import PublicNavbar from "@/components/PublicNavbar";
 
 interface CourseItem {
   id: string;
@@ -312,41 +313,11 @@ export default function ExploreCoursesPage() {
         </div>
       )}
 
-      {/* Navigation Bar */}
-      <nav className="h-20 border-b border-[#E2E8F0] flex items-center justify-between px-6 md:px-12 bg-white sticky top-0 z-40">
-        <Link href="/" className="flex items-center gap-2 py-1">
-          <Image 
-            src="/WhatsApp_Image_2026-10-21_at_1.17.39_PM-removebg-preview.png" 
-            alt="GEONIXA" 
-            width={160}
-            height={34}
-            className="h-8 md:h-9 w-auto object-contain transition-transform duration-200" 
-            priority
-          />
-        </Link>
-
-        <div className="hidden lg:flex items-center gap-8 text-sm font-semibold text-[#64748B]">
-          <Link href="/courses" className="text-[#FF5500] font-bold transition-colors">Explore Courses</Link>
-          <Link href="/enterprise" className="hover:text-[#FF5500] transition-colors">Enterprise</Link>
-          <Link href="/about" className="hover:text-[#FF5500] transition-colors">About Us</Link>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Link href="/student/courses">
-            <button className="hidden sm:inline-flex px-4 py-2 text-xs font-bold text-[#0F172A] border border-[#CBD5E1] rounded-xl hover:bg-slate-50 transition-colors">
-              My Courses
-            </button>
-          </Link>
-          <Link href="/student">
-            <button className="px-4 py-2 text-xs font-bold text-white bg-[#0F172A] hover:bg-[#1E293B] rounded-xl shadow-sm transition-colors">
-              Student Dashboard
-            </button>
-          </Link>
-        </div>
-      </nav>
+      {/* Responsive Navigation Bar */}
+      <PublicNavbar />
 
       {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-6 md:px-12 py-10 space-y-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 md:px-12 py-6 sm:py-10 space-y-6 sm:space-y-8 min-w-0">
         {/* Header Title with Orange Book Icon matching Image 2 */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#E2E8F0] pb-6">
           <div className="flex items-center gap-3">

@@ -11,12 +11,13 @@ import {
   CheckCircle, 
   ArrowRight, 
   Send, 
-  Sparkles, 
   Zap, 
   HelpCircle,
   FileCheck2,
   Lock
 } from "lucide-react";
+
+import PublicNavbar from "@/components/PublicNavbar";
 
 export default function EnterprisePage() {
   const [teamSize, setTeamSize] = useState<number>(35);
@@ -41,66 +42,36 @@ export default function EnterprisePage() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-['Outfit',sans-serif]">
-      {/* Top Navbar */}
-      <nav className="h-20 border-b border-[#E2E8F0] flex items-center justify-between px-6 md:px-12 bg-white sticky top-0 z-40">
-        <Link href="/" className="flex items-center gap-2 py-1">
-          <Image 
-            src="/WhatsApp_Image_2026-10-21_at_1.17.39_PM-removebg-preview.png" 
-            alt="GEONIXA" 
-            width={160}
-            height={34}
-            className="h-8 md:h-9 w-auto object-contain transition-transform duration-200" 
-            priority
-          />
-        </Link>
-
-        <div className="hidden lg:flex items-center gap-8 text-sm font-semibold text-[#64748B]">
-          <Link href="/courses" className="hover:text-[#FE5007] transition-colors">Explore Courses</Link>
-          <Link href="/enterprise" className="text-[#FE5007] font-bold transition-colors">Enterprise</Link>
-          <Link href="/about" className="hover:text-[#FE5007] transition-colors">About Us</Link>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Link href="/login">
-            <button className="hidden sm:inline-flex px-4 py-2 text-xs font-bold text-[#0F172A] border border-[#CBD5E1] rounded-xl hover:bg-slate-50 transition-colors">
-              Sign In
-            </button>
-          </Link>
-          <a href="#enterprise-quote">
-            <button className="px-4 py-2 text-xs font-bold text-white bg-[#FE5007] hover:bg-[#E04604] rounded-xl shadow-sm transition-colors">
-              Get Enterprise Demo
-            </button>
-          </a>
-        </div>
-      </nav>
+      {/* Responsive Top Navbar */}
+      <PublicNavbar />
 
       {/* Hero Section */}
-      <section className="bg-gradient-to-b from-white to-[#F8FAFC] border-b border-[#E2E8F0] py-16 md:py-24 px-6 md:px-12">
-        <div className="max-w-5xl mx-auto text-center space-y-6">
+      <section className="bg-gradient-to-b from-white to-[#F8FAFC] border-b border-[#E2E8F0] py-10 sm:py-16 md:py-24 px-4 sm:px-6 md:px-12">
+        <div className="max-w-5xl mx-auto text-center space-y-4 sm:space-y-6">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-extrabold bg-[#FFF4ED] text-[#FE5007] border border-[#FFD8C7]">
             <Building2 className="w-4 h-4" />
             ENTERPRISE COHORT & WORKSPACE SUITE
           </div>
 
-          <h1 className="text-4xl md:text-6xl font-black text-[#0F172A] tracking-tight leading-[1.1]">
+          <h1 className="text-2xl sm:text-4xl md:text-6xl font-black text-[#0F172A] tracking-tight leading-[1.15]">
             Upskill Your Entire Engineering Team <br className="hidden md:inline" />
             with <span className="text-[#FE5007]">Verified Proof of Work.</span>
           </h1>
 
-          <p className="text-base md:text-lg text-[#64748B] max-w-3xl mx-auto leading-relaxed">
+          <p className="text-sm sm:text-base md:text-lg text-[#64748B] max-w-3xl mx-auto leading-relaxed">
             Equip your technical organization with role-based masterclasses, private live cohort mentoring, centralized seat management, and tamper-proof skill verifications.
           </p>
 
-          <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 pt-4">
             <a href="#enterprise-quote">
-              <button className="px-6 py-3.5 bg-[#FE5007] hover:bg-[#E04604] text-white text-sm font-bold rounded-xl shadow-md transition-all flex items-center gap-2">
-                <span>Calculate Team Quote & Demo</span>
+              <button className="px-5 sm:px-6 py-3 sm:py-3.5 bg-[#FE5007] hover:bg-[#E04604] text-white text-xs sm:text-sm font-bold rounded-xl shadow-md transition-all flex items-center gap-2">
+                <span>Configure Custom Plan</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </a>
             <Link href="/courses">
-              <button className="px-6 py-3.5 bg-white hover:bg-slate-50 border border-[#CBD5E1] text-[#0F172A] text-sm font-bold rounded-xl transition-all">
-                Browse Masterclass Catalog
+              <button className="px-5 sm:px-6 py-3 sm:py-3.5 bg-white border border-[#CBD5E1] hover:bg-slate-50 text-[#0F172A] text-xs sm:text-sm font-bold rounded-xl transition-all">
+                View Full Course Catalog
               </button>
             </Link>
           </div>
@@ -108,8 +79,8 @@ export default function EnterprisePage() {
       </section>
 
       {/* Dynamic Tier Calculator */}
-      <section id="enterprise-quote" className="max-w-7xl mx-auto px-6 md:px-12 py-16 w-full">
-        <div className="text-center max-w-2xl mx-auto mb-12">
+      <section id="enterprise-quote" className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 py-12 sm:py-16 w-full">
+        <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
           <h2 className="text-2xl md:text-3xl font-extrabold text-[#0F172A]">
             Interactive Enterprise Team Pricing
           </h2>
@@ -120,14 +91,14 @@ export default function EnterprisePage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
           {/* Interactive Calculator Left */}
-          <div className="lg:col-span-2 bg-white border border-[#E2E8F0] rounded-3xl p-8 shadow-sm space-y-8">
-            <div className="flex items-center justify-between">
+          <div className="lg:col-span-2 bg-white border border-[#E2E8F0] rounded-3xl p-5 sm:p-8 shadow-sm space-y-6 sm:space-y-8">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h3 className="text-lg font-bold text-[#0F172A]">Select Your Team Size</h3>
                 <p className="text-xs text-[#64748B]">Slide to estimate licensing & private mentor lab slots</p>
               </div>
 
-              <div className="flex items-center gap-2 bg-[#F1F5F9] p-1 rounded-xl text-xs font-bold">
+              <div className="flex items-center gap-2 bg-[#F1F5F9] p-1 rounded-xl text-xs font-bold self-start sm:self-auto">
                 <button
                   type="button"
                   onClick={() => setBillingCycle("annual")}

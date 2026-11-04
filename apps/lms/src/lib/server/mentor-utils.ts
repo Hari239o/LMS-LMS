@@ -56,11 +56,16 @@ export function calculateMentorProfileCompletion(profile?: MentorProfileInput | 
   const hasEmail = Boolean(profile.contactEmail || profile.email);
 
   // 2. Personal Information (25 points):
-  // displayName (10 pts) + phone (10 pts) + bio (5 pts)
+  // displayName (5 pts) + phone (5 pts) + photo (10 pts) + bio (5 pts)
   const hasName = Boolean(profile.displayName && profile.displayName.trim().length >= 2);
   const hasPhone = Boolean(profile.phone && profile.phone.trim().length >= 5);
+  const hasPhoto = Boolean(
+    (profile.avatarUrl && typeof profile.avatarUrl === 'string' && profile.avatarUrl.trim().length > 5) ||
+    (profile.photoUrl && typeof profile.photoUrl === 'string' && profile.photoUrl.trim().length > 5) ||
+    (profile.avatar && typeof profile.avatar === 'string' && profile.avatar.trim().length > 5)
+  );
   const hasBio = Boolean(profile.bio && profile.bio.trim().length >= 10);
-  const personalInfoComplete = hasName && hasPhone && hasBio;
+  const personalInfoComplete = hasName && hasPhone && hasPhoto && hasBio;
 
   // 3. Professional Expertise (25 points):
   // professionalTitle (10 pts) + expertise (10 pts) + experience/links (5 pts)
@@ -86,8 +91,12 @@ export function calculateMentorProfileCompletion(profile?: MentorProfileInput | 
   const kycIdentityComplete = hasIdType && hasIdNumber;
 
   // 5. Banking Information (20 points):
-  // bankName and accountNumber and ifscRouting
+  // bankName and accountHolderName and accountNumber and ifscRouting
   const hasBankName = Boolean(profile.bankName && profile.bankName.trim().length >= 2);
+  const hasAccountHolder = Boolean(
+    (profile.accountHolderName && typeof profile.accountHolderName === 'string' && profile.accountHolderName.trim().length >= 2) ||
+    (profile.displayName && profile.displayName.trim().length >= 2)
+  );
   const hasAccountNumber = Boolean(
     (profile.accountNumber && profile.accountNumber.trim().length >= 4) ||
     (profile.accountNumberMasked && profile.accountNumberMasked.trim().length >= 4)
@@ -96,12 +105,13 @@ export function calculateMentorProfileCompletion(profile?: MentorProfileInput | 
     (profile.ifscRouting && profile.ifscRouting.trim().length >= 3) ||
     (profile.ifscCode && profile.ifscCode.trim().length >= 3)
   );
-  const bankingDetailsComplete = hasBankName && hasAccountNumber && hasIfsc;
+  const bankingDetailsComplete = hasBankName && hasAccountHolder && hasAccountNumber && hasIfsc;
 
   let score = 0;
   if (hasEmail) score += 10;
-  if (hasName) score += 10;
-  if (hasPhone) score += 10;
+  if (hasName) score += 5;
+  if (hasPhone) score += 5;
+  if (hasPhoto) score += 10;
   if (hasBio) score += 5;
   if (hasTitle) score += 10;
   if (hasExpertise) score += 10;
@@ -111,18 +121,24 @@ export function calculateMentorProfileCompletion(profile?: MentorProfileInput | 
 
   // Clamp to 100
   const percentage = Math.min(100, Math.max(0, score));
-  const isComplete = percentage >= 100;
+  const isComplete = percentage >= 100 &&
+    hasEmail &&
+    personalInfoComplete &&
+    professionalExpertiseComplete &&
+    kycIdentityComplete &&
+    bankingDetailsComplete;
 
   const missingSections: string[] = [];
   if (!hasEmail) missingSections.push('Email Access');
   if (!hasName) missingSections.push('Full Name');
   if (!hasPhone) missingSections.push('Phone Number');
+  if (!hasPhoto) missingSections.push('Profile Photo');
   if (!hasBio) missingSections.push('Teaching Biography');
   if (!hasTitle) missingSections.push('Professional Title');
   if (!hasExpertise) missingSections.push('Technical Expertise & Skills');
   if (!hasExpOrLinks) missingSections.push('Experience or Professional Link');
   if (!kycIdentityComplete) missingSections.push('Government ID Proof (Aadhaar/PAN/Passport)');
-  if (!bankingDetailsComplete) missingSections.push('Banking & Payout Details');
+  if (!bankingDetailsComplete) missingSections.push('Banking & Payout Credentials');
 
   return {
     percentage,

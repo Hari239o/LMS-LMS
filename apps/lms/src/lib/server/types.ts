@@ -7,11 +7,26 @@ export interface User {
   role: 'STUDENT' | 'MENTOR' | 'ADMIN' | string;
   workspaceId?: string;
   status?: 'Active' | 'Suspended' | 'Pending' | string;
+  phone?: string;
   cohort?: string;
+  batch?: string;
+  batches?: string[];
+  mainCourses?: string[];
+  referenceCourses?: string[];
+  referenceCourse?: string;
+  studentIdNumber?: string;
+  studentId?: string;
+  mentorIdNumber?: string;
   learningHours?: number;
+  watchedHours?: number;
+  watchTimeHours?: number;
+  studyStreak?: number;
+  daysUsingLms?: number;
   enrolledCourses?: string[];
+  assignedCourses?: string[];
   createdAt?: number;
   updatedAt?: number;
+  [key: string]: unknown;
 }
 
 export interface MentorProfile {
@@ -20,9 +35,12 @@ export interface MentorProfile {
   userId: string;
   displayName: string;
   contactEmail: string;
+  mentorIdNumber?: string;
   professionalTitle?: string;
   expertise?: string;
   bio?: string;
+  avatarUrl?: string;
+  photoUrl?: string;
   hourlyRate?: number;
   kycStatus?: 'PENDING' | 'VERIFIED' | 'REJECTED' | string;
   totalEarnings?: number;
@@ -55,6 +73,9 @@ export interface CourseClass {
   videoUrl?: string;
   driveUrl?: string;
   driveFileId?: string;
+  notes?: string;
+  resourceUrl?: string;
+  order?: number;
   status?: 'Completed' | 'Upcoming' | 'Live' | string;
   date?: string;
   createdAt?: number;
@@ -66,12 +87,19 @@ export interface MentorFolder {
   mentorName?: string;
   mentorEmail?: string;
   month?: string;
+  price?: number;
+  category?: string;
+  description?: string;
+  thumbnail?: string;
+  level?: string;
   driveFolderUrl?: string;
   driveFolderId?: string;
   classes?: CourseClass[];
   assignedStudentEmails?: string[];
   assignedStudentIds?: string[];
+  enrolledStudents?: string[];
   createdAt?: number;
+  [key: string]: unknown;
 }
 
 export interface Course {
@@ -91,6 +119,9 @@ export interface Course {
   level?: string;
   price?: number;
   enrolledCount?: number;
+  enrolledStudents?: string[];
+  rating?: number;
+  curriculum?: Array<{ id?: string; title?: string; duration?: string; videoUrl?: string; type?: string }>;
   status?: string;
   mentorFolders?: MentorFolder[];
   createdAt?: number;
@@ -138,15 +169,7 @@ export interface Workspace {
   createdAt?: number;
 }
 
-export interface SystemSettings {
-  id?: string;
-  _id?: any;
-  driveRootFolderId?: string;
-  maxVideoSizeMb?: number;
-  allowPublicSharing?: boolean;
-  platformName?: string;
-  updatedAt?: number;
-}
+// SystemSettings is defined below with RBAC and adminPortalAccessList
 
 export interface LiveClass {
   id?: string;
@@ -286,3 +309,47 @@ export interface MentorTransaction {
   referenceId?: string;
   createdAt?: number;
 }
+
+export interface RbacPermissionRule {
+  id: string;
+  perm: string;
+  category?: string;
+  admin: boolean;
+  mentor: boolean;
+  student: boolean;
+}
+
+export interface AdminAuthorizedUser {
+  email: string;
+  name?: string;
+  role: 'SUPER_ADMIN' | 'ADMIN';
+  addedAt: number;
+  addedBy?: string;
+  isPrimary?: boolean;
+}
+
+export interface SystemSettings {
+  id?: string;
+  _id?: any;
+  platformName?: string;
+  supportEmail?: string;
+  supportPhone?: string;
+  defaultCurrency?: string;
+  maintenanceMode?: boolean;
+  maintenanceNotice?: string;
+  rbacMatrix?: RbacPermissionRule[];
+  adminPortalAccessList?: AdminAuthorizedUser[];
+  spinWheel?: {
+    enabled?: boolean;
+    autoSaturdayOnly?: boolean;
+    forceActiveToday?: boolean;
+    maxSpinsPerUser?: number;
+    offerValidityHours?: number;
+    bannerHeadline?: string;
+    bannerSubtext?: string;
+    slices?: any[];
+    [key: string]: any;
+  };
+  [key: string]: any;
+}
+

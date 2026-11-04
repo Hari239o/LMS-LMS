@@ -23,9 +23,14 @@ target/
 *client_secret*.json
 geonixa-loom-*.json
 *service_account*.json
+*credentials.json
+credentials.json
 *.pem
 *.key
 tokens/
+
+# Rollback and backup directories
+docs/rollback/
 
 # Debug and runtime logs
 npm-debug.log*
@@ -38,8 +43,20 @@ yarn-error.log*
 .DS_Store
 Thumbs.db
 .idea/
+.vscode/
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+
+# Temporary scratch files and test scripts
+scratch/
+base64.txt
+replace.py
+*.tmp
+
+# Uploads and user generated files
+uploads/
+public/uploads/
+src/app/uploads/
