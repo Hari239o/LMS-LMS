@@ -175,10 +175,10 @@ export default function StudentSupport() {
   });
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] font-outfit flex">
+    <div className="h-screen h-[100dvh] w-full max-w-full overflow-hidden bg-[#F8FAFC] font-outfit flex">
       <Sidebar role="student" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col h-screen overflow-y-auto w-full min-w-0 custom-scrollbar">
+      <main className="flex-1 lg:ml-[260px] flex flex-col h-full overflow-y-auto overflow-x-hidden custom-scrollbar w-full min-w-0 custom-scrollbar">
         {/* Top Header aligned to h-20 */}
         <header className="px-4 lg:px-8 h-20 shrink-0 flex justify-between items-center bg-white/90 backdrop-blur-md sticky top-0 z-20 border-b border-[#E2E8F0]">
           <div className="flex items-center gap-3">

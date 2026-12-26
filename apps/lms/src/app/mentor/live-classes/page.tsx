@@ -453,10 +453,10 @@ export default function MentorLiveClassesPage() {
   }, [sessions, selectedDateStr]);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] font-outfit flex text-[#0F172A]">
+    <div className="h-screen h-[100dvh] w-full max-w-full overflow-hidden bg-[#F8FAFC] font-outfit flex text-[#0F172A]">
       <Sidebar role="mentor" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col min-h-screen overflow-y-auto w-full min-w-0">
+      <main className="flex-1 lg:ml-[260px] flex flex-col h-full overflow-y-auto overflow-x-hidden custom-scrollbar w-full min-w-0">
         {/* Toast Alert */}
         {toastMessage && (
           <div className="fixed top-5 right-5 z-50 bg-[#0F172A] text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-gray-700 animate-in fade-in slide-in-from-top-4 duration-200">

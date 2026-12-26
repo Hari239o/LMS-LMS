@@ -389,7 +389,7 @@ export default function MyCoursesPage() {
   });
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] font-['Outfit',sans-serif] flex">
+    <div className="h-screen h-[100dvh] w-full max-w-full overflow-hidden bg-[#F9FAFB] font-['Outfit',sans-serif] flex">
       <Sidebar role="student" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
       {/* Toast Alert */}
@@ -405,7 +405,7 @@ export default function MyCoursesPage() {
         </div>
       )}
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col h-screen overflow-y-auto w-full min-w-0">
+      <main className="flex-1 lg:ml-[260px] flex flex-col h-full overflow-y-auto overflow-x-hidden custom-scrollbar w-full min-w-0">
         {/* Header */}
         <header className="px-4 lg:px-10 py-4 lg:py-6 flex flex-wrap gap-3 justify-between items-center bg-white lg:bg-[#F9FAFB] lg:sticky top-0 z-10 border-b border-gray-200 lg:border-none">
           <div className="flex items-center gap-3 sm:gap-4">
