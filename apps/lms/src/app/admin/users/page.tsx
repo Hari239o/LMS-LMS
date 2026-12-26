@@ -789,7 +789,7 @@ function AdminUsersContent() {
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-gradient-to-br from-[#F4F7FB] via-[#F8FAFC] to-[#FFF7F3]">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-gradient-to-br from-[#FFFFFF] via-[#FFFDFB] to-[#FFF6F0]">
         <AdminHeader
           onOpenMobile={() => setMobileOpen(true)}
         />
@@ -797,55 +797,55 @@ function AdminUsersContent() {
 
         <main className="p-4 sm:p-5 lg:p-6 space-y-5 max-w-[1600px] w-full mx-auto overflow-x-hidden min-w-0">
           {/* Unified Light-Morphism Directory Container */}
-          <div className="bg-white/75 backdrop-blur-xl border border-white/90 ring-1 ring-slate-200/75 rounded-3xl shadow-[0_20px_50px_-16px_rgba(15,23,42,0.08),inset_0_1px_1px_rgba(255,255,255,0.95)] overflow-hidden">
+          <div className="bg-white/85 backdrop-blur-xl border border-white ring-1 ring-slate-200/70 rounded-3xl shadow-[0_20px_50px_-16px_rgba(15,23,42,0.06),inset_0_1px_1px_rgba(255,255,255,0.95)] overflow-hidden">
             {/* Integrated Controls & Sub-Navigation Bar */}
-            <div className="p-4 sm:px-6 sm:py-4 border-b border-slate-200/60 bg-white/50 backdrop-blur-md flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
-              {/* View Switcher Segmented Control */}
-              <div className="flex items-center gap-3 flex-wrap">
-                <div className="flex items-center p-1 bg-[#F1F5F9] rounded-xl w-full sm:w-auto border border-[#E2E8F0]/60">
+            <div className="px-4 py-3 sm:px-5 sm:py-3.5 border-b border-slate-200/60 bg-white/80 backdrop-blur-md flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+              {/* Compact Light-Morphic View Toggle */}
+              <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+                <div className="inline-flex items-center p-0.5 bg-white border border-slate-200/80 rounded-xl shadow-[0_2px_8px_-2px_rgba(15,23,42,0.05)] w-full sm:w-auto">
                   <button
                     type="button"
                     onClick={() => setViewMode("individual")}
-                    className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                    className={`flex-1 sm:flex-none px-3 py-1.5 rounded-[10px] text-[11px] font-bold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
                       viewMode === "individual"
-                        ? "bg-white text-[#FF5500] shadow-xs ring-1 ring-slate-200/70"
-                        : "text-[#64748B] hover:text-[#0F172A]"
+                        ? "bg-gradient-to-r from-[#FFF5EF] to-[#FFECE0] text-[#FF5500] border border-[#FF5500]/20 shadow-2xs"
+                        : "text-slate-600 hover:text-slate-900 border border-transparent"
                     }`}
                   >
-                    <Users className="w-3.5 h-3.5" />
+                    <Users className="w-3.5 h-3.5 shrink-0" />
                     <span>Individual Students ({students.length})</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setViewMode("batches")}
-                    className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                    className={`flex-1 sm:flex-none px-3 py-1.5 rounded-[10px] text-[11px] font-bold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
                       viewMode === "batches"
-                        ? "bg-white text-indigo-600 shadow-xs ring-1 ring-slate-200/70"
-                        : "text-[#64748B] hover:text-[#0F172A]"
+                        ? "bg-gradient-to-r from-indigo-50/90 to-blue-50/80 text-indigo-600 border border-indigo-200/80 shadow-2xs"
+                        : "text-slate-600 hover:text-slate-900 border border-transparent"
                     }`}
                   >
-                    <Layers className="w-3.5 h-3.5" />
+                    <Layers className="w-3.5 h-3.5 shrink-0" />
                     <span>Course Batches & Cohorts ({batches.length})</span>
                   </button>
                 </div>
 
                 {viewMode === "individual" && (
-                  <span className="text-[11px] font-bold text-[#475569] bg-white border border-[#E2E8F0] px-2.5 py-1.5 rounded-xl whitespace-nowrap">
+                  <span className="text-[11px] font-bold text-slate-600 bg-white border border-slate-200/80 px-2.5 py-1.5 rounded-xl whitespace-nowrap shadow-2xs">
                     Showing {filteredStudents.length} {filteredStudents.length === 1 ? "Student" : "Students"}
                   </span>
                 )}
               </div>
 
-              {/* Right Tools: Search & Dropdowns */}
-              <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
-                <div className="relative flex-1 sm:flex-none sm:w-64 min-w-[200px]">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#94A3B8]" />
+              {/* Right Tools: Search, Dropdowns & Refresh aligned cleanly on one row */}
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:w-auto lg:justify-end">
+                <div className="relative flex-1 sm:flex-none sm:w-52 xl:w-60 min-w-[170px]">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
                   <input
                     type="text"
                     placeholder="Search student, course, batch..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-7 py-2 bg-white border border-[#E2E8F0] focus:border-[#FF5500] focus:ring-2 focus:ring-[#FF5500]/15 rounded-xl text-xs text-[#0F172A] outline-none transition-all"
+                    className="w-full h-8.5 pl-8.5 pr-7 py-1.5 bg-white border border-slate-200/80 focus:border-[#FF5500] focus:ring-2 focus:ring-[#FF5500]/15 rounded-xl text-xs text-[#0F172A] outline-none transition-all shadow-2xs"
                   />
                   {searchQuery && (
                     <button
@@ -863,7 +863,7 @@ function AdminUsersContent() {
                     <select
                       value={batchFilter}
                       onChange={(e) => setBatchFilter(e.target.value)}
-                      className="px-3 py-2 bg-white border border-[#E2E8F0] focus:border-[#FF5500] rounded-xl text-xs font-semibold text-[#475569] outline-none cursor-pointer"
+                      className="h-8.5 px-2.5 py-1.5 bg-white border border-slate-200/80 focus:border-[#FF5500] rounded-xl text-xs font-semibold text-slate-700 outline-none cursor-pointer shadow-2xs"
                     >
                       <option value="ALL">All Batches</option>
                       <option value="UNASSIGNED">Unassigned Batch</option>
@@ -875,7 +875,7 @@ function AdminUsersContent() {
                     <select
                       value={statusFilter}
                       onChange={(e) => setStatusFilter(e.target.value)}
-                      className="px-3 py-2 bg-white border border-[#E2E8F0] focus:border-[#FF5500] rounded-xl text-xs font-semibold text-[#475569] outline-none cursor-pointer"
+                      className="h-8.5 px-2.5 py-1.5 bg-white border border-slate-200/80 focus:border-[#FF5500] rounded-xl text-xs font-semibold text-slate-700 outline-none cursor-pointer shadow-2xs"
                     >
                       <option value="ALL">All Statuses</option>
                       <option value="Active">Active</option>
@@ -888,23 +888,9 @@ function AdminUsersContent() {
                   type="button"
                   onClick={() => loadData(true)}
                   title="Refresh student data"
-                  className="h-9 w-9 border border-[#E2E8F0] bg-white/80 hover:bg-white rounded-xl text-slate-600 transition-colors cursor-pointer flex items-center justify-center shadow-2xs"
+                  className="h-8.5 w-8.5 shrink-0 border border-slate-200/80 bg-white hover:bg-orange-50/40 rounded-xl text-slate-600 transition-colors cursor-pointer flex items-center justify-center shadow-2xs"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-[#FF5500]" : ""}`} />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    const defaultCourse = courses[0]?.name || courses[0]?.title || "web development";
-                    setNewBatchCourseName(defaultCourse);
-                    setNewBatchName(`${defaultCourse} - Batch Beta`);
-                    setCreateBatchModalOpen(true);
-                  }}
-                  className="h-9 px-4 bg-gradient-to-r from-[#FF5500] to-[#FF7433] hover:from-[#E64D00] hover:to-[#FF5500] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-[0_6px_16px_-4px_rgba(255,85,0,0.4)] active:scale-95 whitespace-nowrap cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Create Batch</span>
                 </button>
               </div>
             </div>
@@ -934,7 +920,7 @@ function AdminUsersContent() {
                   <div className="overflow-x-auto w-full">
                     <table className="w-full text-left text-xs min-w-[860px] border-collapse">
                       <thead>
-                        <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#64748B] font-bold text-[11px] uppercase tracking-wider">
+                        <tr className="bg-white/95 border-b border-slate-200/70 text-[#64748B] font-bold text-[11px] uppercase tracking-wider">
                           <th className="py-3.5 pl-6 pr-3">Student</th>
                           <th className="py-3.5 px-3">Registered Date</th>
                           <th className="py-3.5 px-3">Assigned Sub-Course</th>
@@ -944,7 +930,7 @@ function AdminUsersContent() {
                           <th className="py-3.5 pl-3 pr-6 text-right">Actions</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#F1F5F9]">
+                      <tbody className="divide-y divide-slate-100/80">
                         {filteredStudents.map((s) => {
                           const avatarSrc = getStudentAvatar(s);
                           const initials = getStudentInitials(s.name);
@@ -954,7 +940,7 @@ function AdminUsersContent() {
                           const subCourses = getStudentSubCourses(s, courses);
 
                           return (
-                            <tr key={s.id} className="hover:bg-[#F8FAFC]/90 transition-colors group">
+                            <tr key={s.id} className="hover:bg-orange-50/25 transition-colors group">
                               {/* Student Profile Photo & Basic Identity */}
                               <td className="py-4 pl-6 pr-3 align-middle">
                                 <div className="flex items-center gap-3">
@@ -981,7 +967,7 @@ function AdminUsersContent() {
                                       <p className="font-extrabold text-[#0F172A]">
                                         {s.name}
                                       </p>
-                                      <span className="px-1.5 py-0.5 bg-slate-100 text-slate-500 font-mono text-[10px] font-bold rounded-md">
+                                      <span className="px-1.5 py-0.5 bg-white border border-slate-200/80 text-slate-500 font-mono text-[10px] font-bold rounded-md">
                                         #{stuId}
                                       </span>
                                     </div>
@@ -994,7 +980,7 @@ function AdminUsersContent() {
 
                               {/* Registered Date */}
                               <td className="py-4 px-3 align-middle">
-                                <span className="px-2.5 py-1.5 bg-[#F8FAFC] border border-[#E2E8F0]/80 text-slate-700 font-semibold text-[11px] rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap">
+                                <span className="px-2.5 py-1.5 bg-white border border-slate-200/80 text-slate-700 font-semibold text-[11px] rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap shadow-2xs">
                                   <Calendar className="w-3 h-3 text-slate-400" />
                                   {formatRegistrationDate(s)}
                                 </span>
@@ -1007,14 +993,14 @@ function AdminUsersContent() {
                                     {subCourses.map((bName) => (
                                       <span 
                                         key={bName}
-                                        className="px-2.5 py-1 bg-[#F8FAFC] border border-[#E2E8F0] text-slate-700 font-semibold text-[11px] rounded-lg inline-block"
+                                        className="px-2.5 py-1 bg-white border border-slate-200/80 text-slate-700 font-semibold text-[11px] rounded-lg inline-block shadow-2xs"
                                       >
                                         {bName}
                                       </span>
                                     ))}
                                   </div>
                                 ) : (
-                                  <span className="px-2 py-0.5 bg-slate-100 border border-slate-200 text-slate-500 text-[10px] font-medium rounded-md inline-flex items-center gap-1">
+                                  <span className="px-2 py-0.5 bg-white border border-slate-200/80 text-slate-500 text-[10px] font-medium rounded-md inline-flex items-center gap-1">
                                     Unassigned
                                   </span>
                                 )}
@@ -1044,7 +1030,7 @@ function AdminUsersContent() {
                               <td className="py-4 px-3 align-middle">
                                 <div className="space-y-1.5">
                                   <span className="text-xs font-bold text-[#0F172A]">{s.learningHours || 0} hrs</span>
-                                  <div className="w-24 bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                                  <div className="w-24 bg-orange-100/60 h-1.5 rounded-full overflow-hidden">
                                     <div 
                                       className="bg-[#FF5500] h-full rounded-full transition-all"
                                       style={{ width: `${Math.min(100, Math.max(6, ((s.learningHours || 0) / 100) * 100))}%` }} 
@@ -1095,45 +1081,46 @@ function AdminUsersContent() {
             {/* VIEW 2: COURSE BATCHES & COHORTS */}
             {viewMode === "batches" && (
               <div className="p-4 sm:p-6 space-y-5">
-                <div className="flex items-center justify-end">
-                  <button
-                    onClick={() => {
-                      const defaultCourse = courses[0]?.name || courses[0]?.title || "web development";
-                      setNewBatchCourseName(defaultCourse);
-                      setNewBatchName(`${defaultCourse} - Batch Beta`);
-                      setCreateBatchModalOpen(true);
-                    }}
-                    className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Create New Batch</span>
-                  </button>
-                </div>
-
-                {/* Batch Cards Grid */}
                 {batches.length === 0 ? (
-                  <div className="p-14 bg-[#F8FAFC] border border-dashed border-[#E2E8F0] rounded-2xl text-center space-y-4">
-                    <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
+                  <div className="p-14 bg-white/85 backdrop-blur-md border border-dashed border-indigo-200/80 ring-1 ring-white rounded-2xl text-center space-y-4 shadow-[inset_0_1px_1px_rgba(255,255,255,0.9)]">
+                    <div className="w-12 h-12 rounded-2xl bg-indigo-50/90 border border-indigo-100 text-indigo-600 flex items-center justify-center mx-auto shadow-2xs">
                       <Layers className="w-6 h-6" />
                     </div>
                     <button
+                      type="button"
                       onClick={() => {
                         const defaultCourse = courses[0]?.name || courses[0]?.title || "web development";
                         setNewBatchCourseName(defaultCourse);
                         setNewBatchName(`${defaultCourse} - Batch 1`);
                         setCreateBatchModalOpen(true);
                       }}
-                      className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer"
+                      className="px-5 py-2.5 bg-gradient-to-r from-[#FF5500] to-[#FF7433] hover:from-[#E64D00] hover:to-[#FF5500] text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 transition-all shadow-[0_6px_16px_-4px_rgba(255,85,0,0.4)] active:scale-95 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>Create First Batch</span>
+                      <span>Create Batch</span>
                     </button>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const defaultCourse = courses[0]?.name || courses[0]?.title || "web development";
+                          setNewBatchCourseName(defaultCourse);
+                          setNewBatchName(`${defaultCourse} - Batch Beta`);
+                          setCreateBatchModalOpen(true);
+                        }}
+                        className="px-4 py-2 bg-gradient-to-r from-[#FF5500] to-[#FF7433] hover:from-[#E64D00] hover:to-[#FF5500] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-[0_6px_16px_-4px_rgba(255,85,0,0.4)] active:scale-95 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Create Batch</span>
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   {batches.map((b) => {
                     return (
-                      <div key={b.id || b.name} className="p-5 bg-[#FAFBFC]/60 border border-[#E2E8F0] rounded-2xl hover:border-indigo-200 hover:bg-white transition-all flex flex-col justify-between">
+                      <div key={b.id || b.name} className="p-5 bg-white/90 border border-slate-200/75 rounded-2xl hover:border-indigo-200 hover:bg-white transition-all flex flex-col justify-between shadow-2xs">
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <div>
@@ -1238,6 +1225,7 @@ function AdminUsersContent() {
                     </div>
                   );
                 })}
+                </div>
               </div>
               )}
             </div>
