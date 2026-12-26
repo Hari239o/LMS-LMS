@@ -113,48 +113,48 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen min-h-[100dvh] w-full flex flex-col items-center justify-center p-4 sm:p-6 md:p-10 bg-gradient-to-br from-[#F8FAFC] via-[#FFF7F3] to-[#F1F5F9] font-['Outfit',sans-serif] relative overflow-hidden">
-      {/* Subtle Light-Morphism Ambient Halos */}
+    <div className="min-h-screen min-h-[100dvh] w-full flex flex-col items-center justify-center p-4 sm:p-6 md:p-10 bg-[#F8FAFC] bg-dot-grid font-['Outfit',sans-serif] relative overflow-hidden">
+      {/* Subtle Light-Morphism Ambient Halos matching Admin theme */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[520px] sm:w-[680px] h-[340px] rounded-full blur-3xl opacity-45"
+        className="pointer-events-none absolute -top-28 left-1/2 -translate-x-1/2 w-[540px] sm:w-[720px] h-[360px] rounded-full blur-3xl opacity-50"
         style={{
           background:
-            "radial-gradient(circle, rgba(255, 90, 31, 0.22) 0%, rgba(255, 165, 120, 0.12) 55%, transparent 78%)",
+            "radial-gradient(circle, rgba(255, 85, 0, 0.22) 0%, rgba(255, 138, 76, 0.12) 52%, transparent 78%)",
         }}
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-28 right-1/4 w-[420px] h-[320px] rounded-full blur-3xl opacity-40"
+        className="pointer-events-none absolute -bottom-28 right-1/4 w-[440px] h-[320px] rounded-full blur-3xl opacity-45"
         style={{
           background:
-            "radial-gradient(circle, rgba(56, 189, 248, 0.16) 0%, rgba(148, 163, 184, 0.1) 60%, transparent 80%)",
+            "radial-gradient(circle, rgba(56, 189, 248, 0.15) 0%, rgba(203, 213, 225, 0.18) 60%, transparent 80%)",
         }}
       />
 
       <main className="w-full max-w-[430px] sm:max-w-[450px] relative z-10 my-auto">
-        {/* Centered Brand Logo Pill */}
-        <div className="text-center mb-5 sm:mb-7">
+        {/* Centered Brand Logo (Transparent — No Box Background) */}
+        <div className="text-center mb-6 sm:mb-7">
           <Link
             href="/"
-            className="inline-flex items-center justify-center px-5 py-2.5 rounded-2xl bg-white/70 backdrop-blur-md border border-white/90 shadow-[0_8px_24px_rgba(15,23,42,0.05),inset_0_1px_0_rgba(255,255,255,0.95)] transition-transform hover:scale-[1.02] duration-150"
+            className="inline-flex items-center justify-center transition-transform hover:scale-[1.03] duration-150 focus:outline-none"
           >
             <Image
               src="/WhatsApp_Image_2026-10-21_at_1.17.39_PM-removebg-preview.png"
               alt="GEONIXA"
-              width={180}
-              height={38}
+              width={200}
+              height={44}
               style={{ width: "auto", height: "auto" }}
-              className="h-8 sm:h-9 w-auto object-contain"
+              className="h-9 sm:h-11 w-auto object-contain drop-shadow-xs"
               priority
             />
           </Link>
         </div>
 
-        {/* Centered Light-Morphism Sign-In Card */}
-        <div className="w-full bg-white/65 backdrop-blur-2xl border border-white/90 ring-1 ring-slate-200/70 rounded-[26px] sm:rounded-[30px] p-6 sm:p-9 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.09),0_8px_24px_-8px_rgba(255,90,31,0.08),inset_0_1px_1px_rgba(255,255,255,0.95)]">
+        {/* Centered Light-Morphism Card matching Admin Portal */}
+        <div className="w-full bg-white/65 backdrop-blur-2xl border border-white/95 ring-1 ring-[#E2E8F0]/80 rounded-[26px] sm:rounded-[28px] p-6 sm:p-9 shadow-[0_24px_60px_-14px_rgba(15,23,42,0.09),0_8px_24px_-6px_rgba(255,85,0,0.08),inset_0_1px_1px_rgba(255,255,255,0.95)]">
           <div className="text-center mb-6">
-            <h1 className="text-2xl sm:text-[26px] font-black text-[#0F172A] tracking-tight">
+            <h1 className="text-2xl sm:text-[26px] font-extrabold text-[#0F172A] tracking-tight">
               Sign In to Your Account
             </h1>
             <p className="text-[#64748B] text-xs sm:text-[14px] mt-1.5 leading-relaxed">
@@ -182,7 +182,7 @@ export default function LoginPage() {
               onChange={(e) => setEmail(e.target.value)}
               required
               autoComplete="email"
-              className="!bg-white/75 backdrop-blur-sm !border-slate-200/80 focus:!bg-white shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)]"
+              className="!bg-white/75 backdrop-blur-sm !border-[#E2E8F0] focus:!border-[#FF5500] focus:!bg-white shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)]"
             />
 
             <div className="relative">
@@ -194,12 +194,12 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 autoComplete="current-password"
-                className="!bg-white/75 backdrop-blur-sm !border-slate-200/80 focus:!bg-white pr-11 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)]"
+                className="!bg-white/75 backdrop-blur-sm !border-[#E2E8F0] focus:!border-[#FF5500] focus:!bg-white pr-11 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)]"
               />
               <button
                 type="button"
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-1.5 top-[30px] text-slate-400 hover:text-slate-700 transition-colors cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl"
+                className="absolute right-1.5 top-[30px] text-[#64748B] hover:text-[#0F172A] transition-colors cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl"
                 onClick={() => setShowPassword(!showPassword)}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -211,13 +211,13 @@ export default function LoginPage() {
                 <input
                   type="checkbox"
                   defaultChecked
-                  className="rounded border-slate-300 text-[#FF5A1F] focus:ring-[#FF5A1F] w-4 h-4"
+                  className="rounded border-[#CBD5E1] text-[#FF5500] focus:ring-[#FF5500] w-4 h-4"
                 />
                 <span className="font-medium text-[#64748B]">Remember me</span>
               </label>
               <Link
                 href="/forgot-password"
-                className="font-bold text-[#0F172A] hover:text-[#FF5A1F] transition-colors"
+                className="font-bold text-[#0F172A] hover:text-[#FF5500] transition-colors"
               >
                 Forgot password?
               </Link>
@@ -227,7 +227,7 @@ export default function LoginPage() {
               type="submit"
               variant="primary"
               disabled={isSubmitting}
-              className="w-full h-12 text-sm sm:text-base font-bold bg-gradient-to-r from-[#FF5A1F] to-[#FF723E] hover:from-[#E84D14] hover:to-[#FF5A1F] text-white flex items-center justify-center gap-2 rounded-2xl shadow-[0_10px_24px_-6px_rgba(255,90,31,0.45),inset_0_1px_0_rgba(255,255,255,0.28)] transition-all cursor-pointer disabled:opacity-60"
+              className="w-full h-12 text-sm sm:text-base font-bold bg-gradient-to-r from-[#FF5500] to-[#FF7438] hover:from-[#E54D00] hover:to-[#FF5500] text-white flex items-center justify-center gap-2 rounded-2xl shadow-[0_10px_24px_-6px_rgba(255,85,0,0.45),inset_0_1px_0_rgba(255,255,255,0.28)] transition-all cursor-pointer disabled:opacity-60"
             >
               {isSubmitting ? (
                 <>
@@ -239,12 +239,12 @@ export default function LoginPage() {
               )}
             </Button>
 
-            <div className="text-center pt-4 border-t border-slate-200/60 space-y-1.5">
+            <div className="text-center pt-4 border-t border-[#E2E8F0]/70 space-y-1.5">
               <div>
                 <span className="text-[13px] sm:text-[14px] text-[#64748B]">New student? </span>
                 <Link
                   href="/signup"
-                  className="text-[13px] sm:text-[14px] font-bold text-[#FF5A1F] hover:underline transition-colors"
+                  className="text-[13px] sm:text-[14px] font-bold text-[#FF5500] hover:underline transition-colors"
                 >
                   Create student account
                 </Link>
