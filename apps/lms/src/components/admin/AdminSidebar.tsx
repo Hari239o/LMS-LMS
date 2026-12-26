@@ -12,8 +12,7 @@ import {
   MessageSquare, 
   Settings,
   X,
-  LogOut,
-  RotateCw
+  LogOut
 } from "lucide-react";
 
 interface AdminSidebarProps {
@@ -39,14 +38,12 @@ export default function AdminSidebar({ mobileOpen = false, onCloseMobile }: Admi
     { name: "Analytics", href: "/admin/analytics", icon: BarChart3 },
     { name: "Support", href: "/admin/support", icon: MessageSquare },
     { name: "Settings", href: "/admin/settings", icon: Settings },
-    { name: "Spin Results", href: "/admin/spin-results", icon: RotateCw, badge: "Leads" },
   ];
 
   const allNavHrefs = [
     "/admin/analytics",
     "/admin/support",
     "/admin/settings",
-    "/admin/spin-results",
     "/admin/users",
     "/admin/mentors",
     "/admin/courses",
@@ -89,12 +86,12 @@ export default function AdminSidebar({ mobileOpen = false, onCloseMobile }: Admi
         />
       )}
 
-      {/* Sidebar Container with Image 2 Dot-Grid Matrix */}
+      {/* Fixed Sidebar Container */}
       <aside className={`
         fixed top-0 bottom-0 left-0 z-50 w-[260px] h-screen h-[100dvh] bg-[#F8FAFC] border-r border-[#E2E8F0] flex flex-col font-['n8n_Baumer_Uniwidth','Geist','Outfit',sans-serif] shrink-0 select-none
         transition-transform duration-200 ease-in-out
         ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
-        lg:translate-x-0 lg:sticky lg:top-0
+        lg:translate-x-0 lg:static lg:h-full
       `}>
         {/* Brand Header */}
         <div className="h-20 shrink-0 px-4 sm:px-5 flex items-center justify-between border-b border-[#E2E8F0] bg-white/90 backdrop-blur-md">
@@ -200,13 +197,6 @@ export default function AdminSidebar({ mobileOpen = false, onCloseMobile }: Admi
                   >
                     <Icon className={`w-4 h-4 ${active ? "text-[#FF5500]" : "text-[#64748B]"}`} />
                     <span className="flex-1">{item.name}</span>
-                    {item.badge && (
-                      <span className={`px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider rounded-md ${
-                        active ? "bg-[#FF5500] text-white" : "bg-[#FF5500]/10 text-[#FF5500]"
-                      }`}>
-                        {item.badge}
-                      </span>
-                    )}
                   </Link>
                 );
               })}

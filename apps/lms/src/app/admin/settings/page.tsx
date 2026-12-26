@@ -2,8 +2,6 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
-import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import AdminHeader from "@/components/admin/AdminHeader";
 import { 
@@ -32,17 +30,11 @@ import {
   RefreshCw, 
   Edit2,
   Send,
-  Sparkles,
-  Gift,
-  Play,
   EyeOff,
-  Copy,
-  RotateCw,
   Calendar,
   Plus,
   RotateCcw,
   Server,
-  ExternalLink,
   Trash2,
   UserPlus,
   ShieldCheck,
@@ -82,7 +74,6 @@ export const DEFAULT_RBAC_PERMISSIONS: RbacPermissionRule[] = [
   { id: "p7", perm: "Resolve support & grievance tickets", description: "Respond to student inquiries and escalate technical issues", category: "Support Helpdesk", admin: true, mentor: true, student: false },
   { id: "p8", perm: "Enroll in courses & watch video lectures", description: "Access course materials, playback HD video streams, and download notes", category: "Learner Portal", admin: true, mentor: true, student: true },
   { id: "p9", perm: "Submit project deliverables & quizzes", description: "Upload assignment zip files, take online quizzes, and view results", category: "Learner Portal", admin: true, mentor: false, student: true },
-  { id: "p10", perm: "Manage Saturday Spin & Win lead grants", description: "Audit referrals, grant or revoke spins, and assign bonus coupons", category: "Promotions & Marketing", admin: true, mentor: false, student: false },
 ];
 
 export const DEFAULT_ADMIN_ACCESS_LIST: AdminAuthorizedUser[] = [
@@ -102,39 +93,6 @@ export const DEFAULT_ADMIN_ACCESS_LIST: AdminAuthorizedUser[] = [
     isPrimary: true,
     addedBy: "System (Root Master)",
   },
-];
-
-export interface SpinWheelSlice {
-  id: string;
-  label: string;
-  discount: number;
-  code: string;
-  color: string;
-  probabilityWeight: number;
-  type: 'DISCOUNT_PERCENT' | 'FIXED_AMOUNT' | 'FREE_SESSION' | 'SECRET_BUNDLE' | 'RETRY';
-  badge?: string;
-}
-
-export interface SpinWheelConfig {
-  enabled: boolean;
-  autoSaturdayOnly: boolean;
-  forceActiveToday: boolean;
-  maxSpinsPerUser: number;
-  offerValidityHours: number;
-  bannerHeadline: string;
-  bannerSubtext: string;
-  slices: SpinWheelSlice[];
-}
-
-const DEFAULT_SPIN_SLICES: SpinWheelSlice[] = [
-  { id: 's1', label: '20% OFF Any Course', discount: 20, code: 'SATSPIN20', color: '#FF5500', probabilityWeight: 25, type: 'DISCOUNT_PERCENT', badge: 'Popular' },
-  { id: 's2', label: '₹500 Instant Cash', discount: 500, code: 'SATCASH500', color: '#2563EB', probabilityWeight: 15, type: 'FIXED_AMOUNT', badge: 'Direct Credit' },
-  { id: 's3', label: '35% OFF Java Track', discount: 35, code: 'JAVA35SAT', color: '#10B981', probabilityWeight: 15, type: 'DISCOUNT_PERCENT', badge: 'Special' },
-  { id: 's4', label: 'Free Mock Interview', discount: 100, code: 'MENTORFREE', color: '#8B5CF6', probabilityWeight: 10, type: 'FREE_SESSION', badge: '1-on-1 Session' },
-  { id: 's5', label: '50% Saturday Bumper Deal', discount: 50, code: 'BUMPER50', color: '#EC4899', probabilityWeight: 5, type: 'DISCOUNT_PERCENT', badge: 'Mega Win' },
-  { id: 's6', label: '15% OFF Python Track', discount: 15, code: 'PYTHON15', color: '#06B6D4', probabilityWeight: 20, type: 'DISCOUNT_PERCENT', badge: 'Python Lab' },
-  { id: 's7', label: 'Secret Certification Pack', discount: 100, code: 'SECRETPACK', color: '#F59E0B', probabilityWeight: 5, type: 'SECRET_BUNDLE', badge: 'Bonus' },
-  { id: 's8', label: 'Try Next Saturday', discount: 0, code: 'RETRYSAT', color: '#64748B', probabilityWeight: 5, type: 'RETRY', badge: 'Next Week' },
 ];
 
 interface PlatformSettings {
@@ -187,9 +145,6 @@ interface PlatformSettings {
   notifyViaEmail?: boolean;
   notifyViaInApp?: boolean;
 
-  // Saturday Spin & Win Settings
-  spinWheel?: SpinWheelConfig;
-
   updatedAt?: number;
   [key: string]: unknown;
 }
@@ -205,7 +160,7 @@ interface AdminProfile {
   createdAt?: string | number;
 }
 
-export type SettingsTabType = "general" | "roles" | "security" | "integrations" | "notifications" | "spinwheel";
+export type SettingsTabType = "general" | "roles" | "security" | "integrations" | "notifications";
 
 export default function AdminSettingsPage() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -257,17 +212,6 @@ export default function AdminSettingsPage() {
     notifyWeeklyDigest: true,
     notifyViaEmail: true,
     notifyViaInApp: true,
-
-    spinWheel: {
-      enabled: true,
-      autoSaturdayOnly: true,
-      forceActiveToday: false,
-      maxSpinsPerUser: 1,
-      offerValidityHours: 24,
-      bannerHeadline: "🎡 Saturday Super Spin & Win!",
-      bannerSubtext: "Spin the wheel today to unlock exclusive up to 50% course discounts & bonuses!",
-      slices: DEFAULT_SPIN_SLICES,
-    },
   });
 
   const [adminUser, setAdminUser] = useState<AdminProfile>({
@@ -287,26 +231,6 @@ export default function AdminSettingsPage() {
   const [newAdminRole, setNewAdminRole] = useState<"SUPER_ADMIN" | "ADMIN">("ADMIN");
   const [grantingAdmin, setGrantingAdmin] = useState(false);
   const [adminSearchQuery, setAdminSearchQuery] = useState("");
-
-  // Saturday Spin Wheel Simulator State
-  const [wheelSpinning, setWheelSpinning] = useState(false);
-  const [wheelAngle, setWheelAngle] = useState(0);
-  const [testWin, setTestWin] = useState<SpinWheelSlice | null>(null);
-  const [copiedCoupon, setCopiedCoupon] = useState<string | null>(null);
-
-  // Slice Edit Modal State
-  const [editingSlice, setEditingSlice] = useState<SpinWheelSlice | null>(null);
-  const [isSliceModalOpen, setIsSliceModalOpen] = useState(false);
-  const [sliceForm, setSliceForm] = useState<SpinWheelSlice>({
-    id: "",
-    label: "",
-    discount: 20,
-    code: "",
-    color: "#FF5500",
-    probabilityWeight: 10,
-    type: "DISCOUNT_PERCENT",
-    badge: "",
-  });
 
   // Modals
   const [driveModalOpen, setDriveModalOpen] = useState(false);
@@ -335,163 +259,6 @@ export default function AdminSettingsPage() {
       setToast(null);
     }, 4000);
   }, []);
-
-  const openEditSlice = (slice: SpinWheelSlice) => {
-    setEditingSlice(slice);
-    setSliceForm({ ...slice });
-    setIsSliceModalOpen(true);
-  };
-
-  const openAddSlice = () => {
-    const newId = `s_${Date.now()}`;
-    setEditingSlice(null);
-    setSliceForm({
-      id: newId,
-      label: "New Special Reward",
-      discount: 25,
-      code: "SPECIAL25",
-      color: "#FF5500",
-      probabilityWeight: 10,
-      type: "DISCOUNT_PERCENT",
-      badge: "Exclusive",
-    });
-    setIsSliceModalOpen(true);
-  };
-
-  const handleSaveSlice = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const currentSlices = [...(settings.spinWheel?.slices || DEFAULT_SPIN_SLICES)];
-    let updatedSlices: SpinWheelSlice[] = [];
-
-    if (editingSlice) {
-      updatedSlices = currentSlices.map((s) => (s.id === editingSlice.id ? sliceForm : s));
-    } else {
-      updatedSlices = [...currentSlices, sliceForm];
-    }
-
-    const updatedSettings: PlatformSettings = {
-      ...settings,
-      spinWheel: {
-        ...(settings.spinWheel || {
-          enabled: true,
-          autoSaturdayOnly: true,
-          forceActiveToday: false,
-          maxSpinsPerUser: 1,
-          offerValidityHours: 24,
-          bannerHeadline: "🎡 Saturday Super Spin & Win!",
-          bannerSubtext: "Spin the wheel today to unlock exclusive up to 50% course discounts & bonuses!",
-          slices: DEFAULT_SPIN_SLICES,
-        }),
-        slices: updatedSlices,
-      },
-    };
-
-    setSettings(updatedSettings);
-    setIsSliceModalOpen(false);
-    showToast(`Slice "${sliceForm.label}" saved successfully!`, "success");
-
-    try {
-      await updateAdminPlatformSettings(updatedSettings);
-      showToast("Saved to MongoDB Atlas!", "success");
-    } catch (err) {
-      console.warn("Autosave error:", err);
-    }
-  };
-
-  const handleResetSlices = async () => {
-    if (!confirm("Reset all 8 wheel slices to default platform offers?")) return;
-    const updatedSettings: PlatformSettings = {
-      ...settings,
-      spinWheel: {
-        ...(settings.spinWheel || {
-          enabled: true,
-          autoSaturdayOnly: true,
-          forceActiveToday: false,
-          maxSpinsPerUser: 1,
-          offerValidityHours: 24,
-          bannerHeadline: "🎡 Saturday Super Spin & Win!",
-          bannerSubtext: "Spin the wheel today to unlock exclusive up to 50% course discounts & bonuses!",
-          slices: DEFAULT_SPIN_SLICES,
-        }),
-        slices: DEFAULT_SPIN_SLICES,
-      },
-    };
-    setSettings(updatedSettings);
-    showToast("Wheel slices reset to platform defaults!", "success");
-    try {
-      await updateAdminPlatformSettings(updatedSettings);
-    } catch (err) {
-      console.warn(err);
-    }
-  };
-
-  const handleActivateSpinWheel = () => {
-    const updated: PlatformSettings = {
-      ...settings,
-      spinWheel: {
-        ...(settings.spinWheel || {
-          enabled: true,
-          autoSaturdayOnly: true,
-          forceActiveToday: false,
-          maxSpinsPerUser: 1,
-          offerValidityHours: 24,
-          bannerHeadline: "🎡 Saturday Super Spin & Win!",
-          bannerSubtext: "Spin the wheel today to unlock exclusive up to 50% course discounts & bonuses!",
-          slices: DEFAULT_SPIN_SLICES,
-        }),
-        enabled: true,
-        forceActiveToday: true,
-      }
-    };
-    setSettings(updated);
-    showToast("Saturday Spin & Win is now LIVE for all students!", "success");
-  };
-
-  const handleHideSpinWheel = () => {
-    const updated: PlatformSettings = {
-      ...settings,
-      spinWheel: {
-        ...(settings.spinWheel || {
-          enabled: true,
-          autoSaturdayOnly: true,
-          forceActiveToday: false,
-          maxSpinsPerUser: 1,
-          offerValidityHours: 24,
-          bannerHeadline: "🎡 Saturday Super Spin & Win!",
-          bannerSubtext: "Spin the wheel today to unlock exclusive up to 50% course discounts & bonuses!",
-          slices: DEFAULT_SPIN_SLICES,
-        }),
-        enabled: false,
-        forceActiveToday: false,
-      }
-    };
-    setSettings(updated);
-    showToast("Saturday Spin & Win is now HIDDEN from students.", "success");
-  };
-
-  const handleTestSpin = () => {
-    if (wheelSpinning) return;
-    setWheelSpinning(true);
-    setTestWin(null);
-
-    const slices = settings.spinWheel?.slices || DEFAULT_SPIN_SLICES;
-    const cryptoVal = typeof window !== "undefined" && window.crypto && window.crypto.getRandomValues
-      ? window.crypto.getRandomValues(new Uint32Array(1))[0] / (0xffffffff + 1)
-      : 0.5;
-    const randomIndex = Math.floor(cryptoVal * slices.length);
-    const selectedSlice = slices[randomIndex];
-
-    const sliceAngle = 360 / slices.length;
-    const targetSliceDegree = 360 - (randomIndex * sliceAngle + sliceAngle / 2);
-    const newAngle = wheelAngle + 1800 + targetSliceDegree;
-    setWheelAngle(newAngle);
-
-    setTimeout(() => {
-      setWheelSpinning(false);
-      setTestWin(selectedSlice);
-      showToast(`🎉 Won: ${selectedSlice.label} (Code: ${selectedSlice.code})`, "success");
-    }, 3500);
-  };
 
   const loadData = useCallback(async () => {
     try {
@@ -721,10 +488,10 @@ export default function AdminSettingsPage() {
 
 
   return (
-    <div className="flex h-screen h-[100dvh] bg-[#F8FAFC] font-['Outfit',sans-serif] overflow-hidden">
+    <div className="flex h-screen h-[100dvh] w-full max-w-full bg-[#F8FAFC] font-['Outfit',sans-serif] overflow-hidden">
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-[#F8FAFC] custom-scrollbar">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-[#F8FAFC]">
         <AdminHeader
           title="Platform Settings"
           subtitle="Configure GEONIXA, manage role policies, security safeguards, and system integrations."
@@ -753,6 +520,7 @@ export default function AdminSettingsPage() {
             </div>
           }
         />
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar">
 
         {/* Floating Toast Notification */}
         {toast && (
@@ -802,8 +570,7 @@ export default function AdminSettingsPage() {
               { id: "roles", label: "Roles & permissions", icon: Users },
               { id: "security", label: "Security & compliance", icon: Shield },
               { id: "integrations", label: "Integrations & storage", icon: HardDrive },
-              { id: "notifications", label: "Notifications & alerts", icon: Bell },
-              { id: "spinwheel", label: "Saturday Spin & Win", icon: Sparkles }
+              { id: "notifications", label: "Notifications & alerts", icon: Bell }
             ].map((tab) => {
               const Icon = tab.icon;
               return (
@@ -1840,633 +1607,9 @@ export default function AdminSettingsPage() {
                 </div>
               )}
 
-              {/* TAB 6: SATURDAY SPIN & WIN FEATURE */}
-              {activeTab === "spinwheel" && (
-                <div className="space-y-6 animate-in fade-in duration-200">
-                  {/* Status & Control Hub */}
-                  <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-5">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="w-8 h-8 rounded-xl bg-orange-100 text-[#FF5500] flex items-center justify-center font-black">
-                            <Sparkles className="w-4 h-4" />
-                          </span>
-                          <h3 className="text-base font-extrabold text-[#0F172A]">
-                            Saturday Spin & Win — Student Offer Engine
-                          </h3>
-                        </div>
-                        <p className="text-xs text-[#64748B] mt-1">
-                          Reward every student with gamified weekly discounts, instant course cash, and special Saturday offers.
-                        </p>
-                      </div>
-
-                      {/* Live Status Pill */}
-                      {settings.spinWheel?.enabled && (settings.spinWheel?.forceActiveToday || (settings.spinWheel?.autoSaturdayOnly && new Date().getDay() === 6)) ? (
-                        <span className="px-3 py-1.5 bg-emerald-50 text-emerald-700 font-extrabold text-xs rounded-full border border-emerald-200 flex items-center gap-2 shadow-2xs self-start sm:self-auto">
-                          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                          <span>LIVE FOR STUDENTS</span>
-                        </span>
-                      ) : (
-                        <span className="px-3 py-1.5 bg-slate-100 text-slate-600 font-extrabold text-xs rounded-full border border-slate-200 flex items-center gap-2 shadow-2xs self-start sm:self-auto">
-                          <span className="w-2 h-2 rounded-full bg-slate-400" />
-                          <span>HIDDEN FROM STUDENTS</span>
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Quick Active and Hide Buttons */}
-                    <div>
-                      <label className="block text-xs font-bold text-[#64748B] mb-2 uppercase tracking-wider">
-                        Feature Visibility & Activation Controls
-                      </label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        {/* Active Button */}
-                        <button
-                          type="button"
-                          onClick={handleActivateSpinWheel}
-                          className={`p-4 rounded-2xl border-2 flex items-center justify-between transition-all cursor-pointer text-left ${
-                            settings.spinWheel?.enabled && settings.spinWheel?.forceActiveToday
-                              ? "bg-emerald-50/70 border-emerald-500 shadow-sm"
-                              : "bg-[#F8FAFC] border-[#E2E8F0] hover:border-emerald-400 hover:bg-emerald-50/20"
-                          }`}
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className={`w-11 h-11 rounded-xl flex items-center justify-center font-black ${
-                              settings.spinWheel?.enabled && settings.spinWheel?.forceActiveToday
-                                ? "bg-emerald-500 text-white shadow-xs"
-                                : "bg-white border border-slate-200 text-slate-500"
-                            }`}>
-                              <Play className="w-5 h-5 fill-current ml-0.5" />
-                            </div>
-                            <div>
-                              <p className="font-extrabold text-[#0F172A] text-sm">Activate Now</p>
-                              <p className="text-[11px] text-[#64748B] mt-0.5">Force active today & display wheel for students</p>
-                            </div>
-                          </div>
-                          {settings.spinWheel?.enabled && settings.spinWheel?.forceActiveToday && (
-                            <span className="px-2.5 py-1 bg-emerald-600 text-white text-[10px] font-extrabold rounded-lg shadow-2xs">
-                              ACTIVE
-                            </span>
-                          )}
-                        </button>
-
-                        {/* Hide Button */}
-                        <button
-                          type="button"
-                          onClick={handleHideSpinWheel}
-                          className={`p-4 rounded-2xl border-2 flex items-center justify-between transition-all cursor-pointer text-left ${
-                            !settings.spinWheel?.enabled || (!settings.spinWheel?.forceActiveToday && !(settings.spinWheel?.autoSaturdayOnly && new Date().getDay() === 6))
-                              ? "bg-slate-100/80 border-slate-400 shadow-sm"
-                              : "bg-[#F8FAFC] border-[#E2E8F0] hover:border-rose-400 hover:bg-rose-50/20"
-                          }`}
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className={`w-11 h-11 rounded-xl flex items-center justify-center font-black ${
-                              !settings.spinWheel?.enabled || (!settings.spinWheel?.forceActiveToday && !(settings.spinWheel?.autoSaturdayOnly && new Date().getDay() === 6))
-                                ? "bg-slate-700 text-white shadow-xs"
-                                : "bg-white border border-slate-200 text-slate-500"
-                            }`}>
-                              <EyeOff className="w-5 h-5" />
-                            </div>
-                            <div>
-                              <p className="font-extrabold text-[#0F172A] text-sm">Hide Feature</p>
-                              <p className="text-[11px] text-[#64748B] mt-0.5">Deactivate & make wheel invisible to students</p>
-                            </div>
-                          </div>
-                          {(!settings.spinWheel?.enabled || (!settings.spinWheel?.forceActiveToday && !(settings.spinWheel?.autoSaturdayOnly && new Date().getDay() === 6))) && (
-                            <span className="px-2.5 py-1 bg-slate-700 text-white text-[10px] font-extrabold rounded-lg shadow-2xs">
-                              HIDDEN
-                            </span>
-                          )}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Saturday Schedule Automation Toggle */}
-                    <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <Calendar className="w-4 h-4 text-[#FF5500]" />
-                          <p className="font-extrabold text-[#0F172A]">Automate for Saturdays Only</p>
-                        </div>
-                        <p className="text-[11px] text-[#64748B] mt-1">
-                          When checked, the wheel will automatically turn active every Saturday (00:00 - 23:59) and stay hidden on Sunday through Friday.
-                        </p>
-                        <p className="text-[10px] font-bold text-slate-400 mt-1">
-                          Today: <strong className="text-slate-700">{["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date().getDay()]}</strong> · {new Date().getDay() === 6 ? "🟢 Saturday is today! Auto-mode will keep it active." : "⏳ Not Saturday (Auto-mode waits until Saturday unless you press Activate Now)."}
-                        </p>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={settings.spinWheel?.autoSaturdayOnly ?? true}
-                        onChange={(e) => setSettings({
-                          ...settings,
-                          spinWheel: {
-                            ...(settings.spinWheel || {
-                              enabled: true,
-                              autoSaturdayOnly: true,
-                              forceActiveToday: false,
-                              maxSpinsPerUser: 1,
-                              offerValidityHours: 24,
-                              bannerHeadline: "🎡 Saturday Super Spin & Win!",
-                              bannerSubtext: "Spin the wheel today to unlock exclusive up to 50% course discounts & bonuses!",
-                              slices: DEFAULT_SPIN_SLICES,
-                            }),
-                            autoSaturdayOnly: e.target.checked
-                          }
-                        })}
-                        className="w-5 h-5 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
-                      />
-                    </div>
-
-                    {/* Campaign Configuration Inputs */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs pt-1">
-                      <div>
-                        <label className="block text-[#64748B] font-bold mb-1">Max Spins Per Student on Saturday</label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={5}
-                          value={settings.spinWheel?.maxSpinsPerUser ?? 1}
-                          onChange={(e) => setSettings({
-                            ...settings,
-                            spinWheel: {
-                              ...(settings.spinWheel || {
-                                enabled: true,
-                                autoSaturdayOnly: true,
-                                forceActiveToday: false,
-                                maxSpinsPerUser: 1,
-                                offerValidityHours: 24,
-                                bannerHeadline: "🎡 Saturday Super Spin & Win!",
-                                bannerSubtext: "Spin the wheel today to unlock exclusive up to 50% course discounts & bonuses!",
-                                slices: DEFAULT_SPIN_SLICES,
-                              }),
-                              maxSpinsPerUser: parseInt(e.target.value) || 1
-                            }
-                          })}
-                          className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-bold text-[#0F172A] focus:outline-[#FF5500]"
-                        />
-                        <p className="text-[10px] text-[#64748B] mt-1">Recommended: 1 spin per Saturday to build anticipation and habit.</p>
-                      </div>
-
-                      <div>
-                        <label className="block text-[#64748B] font-bold mb-1">Won Offer Expiry Window (Hours)</label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={72}
-                          value={settings.spinWheel?.offerValidityHours ?? 24}
-                          onChange={(e) => setSettings({
-                            ...settings,
-                            spinWheel: {
-                              ...(settings.spinWheel || {
-                                enabled: true,
-                                autoSaturdayOnly: true,
-                                forceActiveToday: false,
-                                maxSpinsPerUser: 1,
-                                offerValidityHours: 24,
-                                bannerHeadline: "🎡 Saturday Super Spin & Win!",
-                                bannerSubtext: "Spin the wheel today to unlock exclusive up to 50% course discounts & bonuses!",
-                                slices: DEFAULT_SPIN_SLICES,
-                              }),
-                              offerValidityHours: parseInt(e.target.value) || 24
-                            }
-                          })}
-                          className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-bold text-[#0F172A] focus:outline-[#FF5500]"
-                        />
-                        <p className="text-[10px] text-[#64748B] mt-1">Short validity (e.g. 24h) drives urgent course checkout decisions.</p>
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <label className="block text-[#64748B] font-bold mb-1">Student Dashboard Announcement Headline</label>
-                        <input
-                          type="text"
-                          value={settings.spinWheel?.bannerHeadline || "🎡 Saturday Super Spin & Win!"}
-                          onChange={(e) => setSettings({
-                            ...settings,
-                            spinWheel: {
-                              ...(settings.spinWheel || {
-                                enabled: true,
-                                autoSaturdayOnly: true,
-                                forceActiveToday: false,
-                                maxSpinsPerUser: 1,
-                                offerValidityHours: 24,
-                                bannerHeadline: "🎡 Saturday Super Spin & Win!",
-                                bannerSubtext: "Spin the wheel today to unlock exclusive up to 50% course discounts & bonuses!",
-                                slices: DEFAULT_SPIN_SLICES,
-                              }),
-                              bannerHeadline: e.target.value
-                            }
-                          })}
-                          className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-bold text-[#0F172A] focus:outline-[#FF5500]"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Interactive Live Wheel Simulator (Admin Preview) */}
-                  <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
-                          <RotateCw className={`w-4 h-4 text-[#FF5500] ${wheelSpinning ? "animate-spin" : ""}`} />
-                          <span>Interactive Wheel Simulator (Student Experience Preview)</span>
-                        </h3>
-                        <p className="text-xs text-[#64748B] mt-0.5">Test the physics, slice landing probabilities, and celebratory coupon generation.</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleTestSpin}
-                        disabled={wheelSpinning}
-                        className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5 active:scale-95 disabled:opacity-50 cursor-pointer"
-                      >
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>{wheelSpinning ? "Spinning..." : "Test Spin Wheel"}</span>
-                      </button>
-                    </div>
-
-                    {/* Unified Interactive Wheel & Mascot Arena */}
-                    <div className="py-6 flex flex-col xl:flex-row items-center justify-between gap-8 bg-gradient-to-b from-[#F8FAFC] via-white to-[#F1F5F9] border border-[#E2E8F0] rounded-3xl p-6 sm:p-8 shadow-sm">
-                      
-                      {/* Integrated Mascot + Wheel Stage */}
-                      <div className="relative flex-1 flex flex-col items-center justify-center min-h-[340px] w-full">
-                        
-                        {/* Dynamic Speech Bubble directly above Mascot */}
-                        <div className="relative z-30 mb-2">
-                          <AnimatePresence mode="wait">
-                            {wheelSpinning ? (
-                              <motion.div
-                                key="spin-bubble"
-                                initial={{ scale: 0.8, opacity: 0, y: 10 }}
-                                animate={{ scale: [1, 1.06, 1], opacity: 1, y: 0 }}
-                                exit={{ scale: 0.8, opacity: 0 }}
-                                transition={{ repeat: Infinity, duration: 0.8 }}
-                                className="px-4 py-2 bg-[#FF5500] text-white rounded-2xl shadow-xl text-xs font-black flex items-center gap-1.5"
-                              >
-                                <Sparkles className="w-3.5 h-3.5 fill-current animate-spin" />
-                                <span>⚡ WHOOSH! Full power spin!</span>
-                              </motion.div>
-                            ) : testWin ? (
-                              <motion.div
-                                key="win-bubble"
-                                initial={{ scale: 0.6, opacity: 0, y: 15 }}
-                                animate={{ scale: 1, opacity: 1, y: 0 }}
-                                transition={{ type: "spring", stiffness: 400, damping: 15 }}
-                                className="px-4 py-2 bg-emerald-600 text-white rounded-2xl shadow-xl text-xs font-black flex items-center gap-1.5"
-                              >
-                                <span>🎉 BOOM! Winner unlocked!</span>
-                              </motion.div>
-                            ) : (
-                              <motion.div
-                                key="idle-bubble"
-                                initial={{ opacity: 0, y: 5 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                className="px-3.5 py-1.5 bg-white border border-[#E2E8F0] shadow-sm text-slate-800 rounded-xl text-xs font-bold flex items-center gap-1.5"
-                              >
-                                <Sparkles className="w-3.5 h-3.5 text-[#FF5500]" />
-                                <span>Click Test Spin & watch me spin the wheel!</span>
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
-                        </div>
-
-                        {/* Combined Mascot & Wheel Arena */}
-                        <div className="relative flex items-center justify-center">
-                          {/* Floor Shadow beneath Avatar & Wheel */}
-                          <div className="absolute -bottom-4 w-[420px] h-8 bg-slate-900/10 rounded-full blur-xl pointer-events-none" />
-
-                          {/* 3D Student Boy Avatar animated with Framer Motion */}
-                          <motion.div
-                            animate={
-                              wheelSpinning
-                                ? {
-                                    x: [0, -22, 36, 18, 28, 12, 0],
-                                    y: [0, -8, 8, -6, 6, -2, 0],
-                                    rotate: [0, -14, 18, 10, -6, 4, 0],
-                                    scale: [1, 0.97, 1.09, 1.05, 1.02, 1],
-                                  }
-                                : testWin
-                                ? {
-                                    y: [0, -38, 0, -18, 0],
-                                    scale: [1, 1.24, 0.96, 1.1, 1],
-                                    rotate: [0, -8, 8, -4, 4, 0],
-                                  }
-                                : {
-                                    y: [0, -5, 0],
-                                    rotate: [0, 1.2, 0],
-                                  }
-                            }
-                            transition={
-                              wheelSpinning
-                                ? {
-                                    duration: 3.5,
-                                    times: [0, 0.15, 0.35, 0.55, 0.75, 0.9, 1],
-                                    ease: "easeInOut",
-                                  }
-                                : testWin
-                                ? {
-                                    duration: 0.9,
-                                    ease: "easeOut",
-                                  }
-                                : {
-                                    repeat: Infinity,
-                                    duration: 2.8,
-                                    ease: "easeInOut",
-                                  }
-                            }
-                            className="relative z-20 w-44 sm:w-56 h-60 sm:h-72 -mr-12 sm:-mr-16 shrink-0 flex items-end justify-center select-none pointer-events-none"
-                          >
-                            <div className="relative w-full h-full">
-                              <Image
-                                src={
-                                  testWin
-                                    ? "/images/geonixa_boy_win.png"
-                                    : wheelSpinning
-                                    ? "/images/geonixa_boy_spin_action.png"
-                                    : "/images/geonixa_boy_idle.png"
-                                }
-                                alt="Geonixa Student Mascot"
-                                fill
-                                unoptimized
-                                className="object-contain object-bottom filter drop-shadow-xl"
-                              />
-                            </div>
-                          </motion.div>
-
-                          {/* The Rotating Wheel with Framer Motion */}
-                          <div className="relative z-10 flex flex-col items-center justify-center shrink-0">
-                            {/* Pointer Arrow at Top with Framer Motion Ticker */}
-                            <motion.div
-                              animate={wheelSpinning ? { rotate: [-18, 18, -18] } : { rotate: 0 }}
-                              transition={wheelSpinning ? { repeat: Infinity, duration: 0.12, ease: "linear" } : {}}
-                              className="absolute -top-4 z-30 w-0 h-0 border-l-[14px] border-l-transparent border-r-[14px] border-r-transparent border-t-[24px] border-t-slate-900 drop-shadow-md origin-top"
-                            />
-
-                            {/* Spinning Disk */}
-                            <motion.div
-                              animate={{ rotate: wheelAngle }}
-                              transition={{
-                                duration: 3.5,
-                                ease: [0.12, 0.85, 0.25, 1],
-                              }}
-                              className="w-64 h-64 sm:w-72 sm:h-72 rounded-full relative overflow-hidden shadow-2xl border-4 border-slate-900 bg-white"
-                            >
-                              <svg viewBox="0 0 100 100" className="w-full h-full">
-                                {(settings.spinWheel?.slices || DEFAULT_SPIN_SLICES).map((slice, i, arr) => {
-                                  const anglePerSlice = 360 / arr.length;
-                                  const startAngle = (i * anglePerSlice * Math.PI) / 180;
-                                  const endAngle = ((i + 1) * anglePerSlice * Math.PI) / 180;
-                                  const x1 = 50 + 50 * Math.cos(startAngle);
-                                  const y1 = 50 + 50 * Math.sin(startAngle);
-                                  const x2 = 50 + 50 * Math.cos(endAngle);
-                                  const y2 = 50 + 50 * Math.sin(endAngle);
-                                  const pathData = `M 50 50 L ${x1} ${y1} A 50 50 0 0 1 ${x2} ${y2} Z`;
-
-                                  const midAngle = ((i + 0.5) * anglePerSlice * Math.PI) / 180;
-                                  const textX = 50 + 32 * Math.cos(midAngle);
-                                  const textY = 50 + 32 * Math.sin(midAngle);
-                                  const rotation = (i + 0.5) * anglePerSlice;
-
-                                  return (
-                                    <g key={slice.id}>
-                                      <path d={pathData} fill={slice.color} stroke="#FFFFFF" strokeWidth="0.8" />
-                                      <text
-                                        x={textX}
-                                        y={textY}
-                                        fill="#FFFFFF"
-                                        fontSize="3.8"
-                                        fontWeight="bold"
-                                        textAnchor="middle"
-                                        dominantBaseline="central"
-                                        transform={`rotate(${rotation + 90}, ${textX}, ${textY})`}
-                                      >
-                                        {slice.discount > 0 ? (slice.type === "FIXED_AMOUNT" ? `₹${slice.discount}` : `${slice.discount}%`) : "TRY"}
-                                      </text>
-                                    </g>
-                                  );
-                                })}
-                              </svg>
-
-                              {/* Center Hub */}
-                              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                                <div className="w-14 h-14 rounded-full bg-slate-900 border-2 border-white shadow-xl flex flex-col items-center justify-center text-white">
-                                  <span className="text-[9px] font-black tracking-widest text-[#FF5500]">GEONIXA</span>
-                                  <span className="text-[7px] font-extrabold text-slate-300">SPIN</span>
-                                </div>
-                              </div>
-                            </motion.div>
-                          </div>
-                        </div>
-
-                        {/* Mascot Subtitle */}
-                        <div className="text-center mt-3">
-                          <p className="text-xs font-black text-[#0F172A] flex items-center justify-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-[#FF5500] animate-ping" />
-                            <span>Geonixa Student Mascot</span>
-                          </p>
-                          <p className="text-[10px] text-[#64748B]">Spins live with Framer Motion physics</p>
-                        </div>
-                      </div>
-
-                      {/* Right: Resulting Win Card */}
-                      <div className="w-full xl:max-w-sm shrink-0">
-                        {testWin ? (
-                          <motion.div
-                            initial={{ scale: 0.9, opacity: 0, y: 10 }}
-                            animate={{ scale: 1, opacity: 1, y: 0 }}
-                            className="p-5 bg-white border-2 border-[#FF5500] rounded-2xl shadow-lg space-y-3"
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="px-2.5 py-0.5 bg-orange-100 text-[#FF5500] font-extrabold text-[10px] rounded-full uppercase">
-                                Winner Offer Unlocked!
-                              </span>
-                              <span className="text-[11px] font-bold text-slate-400">Valid for 24h</span>
-                            </div>
-
-                            <div>
-                              <h4 className="text-lg font-black text-[#0F172A]">{testWin.label}</h4>
-                              <p className="text-xs text-[#64748B]">Applicable on all Geonixa course tracks & bundles.</p>
-                            </div>
-
-                            <div className="p-3 bg-[#FFF4ED] border border-dashed border-[#FF5500] rounded-xl flex items-center justify-between">
-                              <div>
-                                <p className="text-[10px] uppercase font-bold text-[#FF5500]">Coupon Code</p>
-                                <p className="text-base font-black text-[#0F172A] tracking-wider font-mono">{testWin.code}</p>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  navigator.clipboard.writeText(testWin.code);
-                                  setCopiedCoupon(testWin.code);
-                                  setTimeout(() => setCopiedCoupon(null), 2000);
-                                  showToast(`Coupon ${testWin.code} copied!`, "success");
-                                }}
-                                className="px-3 py-1.5 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
-                              >
-                                {copiedCoupon === testWin.code ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                                <span>{copiedCoupon === testWin.code ? "Copied!" : "Copy"}</span>
-                              </button>
-                            </div>
-
-                            <p className="text-[10px] text-center text-[#64748B]">
-                              Students can immediately click &ldquo;Apply to Course&rdquo; at checkout to claim this special offer.
-                            </p>
-                          </motion.div>
-                        ) : (
-                          <div className="p-8 bg-white border border-[#E2E8F0] rounded-2xl text-center space-y-2">
-                            <div className="w-12 h-12 rounded-2xl bg-orange-50 text-[#FF5500] flex items-center justify-center mx-auto">
-                              <Gift className="w-6 h-6" />
-                            </div>
-                            <h4 className="text-xs font-bold text-[#0F172A]">Simulator Ready</h4>
-                            <p className="text-[11px] text-[#64748B] max-w-xs mx-auto">
-                              Click &ldquo;Test Spin Wheel&rdquo; above to watch the mascot spin the wheel with Framer Motion and award a coupon!
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Slices & Rewards Configuration Table */}
-                  <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                      <div>
-                        <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
-                          <Gift className="w-4 h-4 text-[#FF5500]" />
-                          <span>Configured Wheel Rewards & Discount Slices</span>
-                        </h3>
-                        <p className="text-xs text-[#64748B] mt-0.5">Edit slices, coupon codes, and winning probabilities presented to students.</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={handleResetSlices}
-                          className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-[#475569] font-bold text-xs rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
-                          title="Reset to 8 default platform offers"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <span>Reset Defaults</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={openAddSlice}
-                          className="px-3.5 py-1.5 bg-[#FF5500] hover:bg-[#E64D00] text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Add Slice</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="overflow-x-auto w-full">
-                      <table className="w-full text-left text-xs min-w-[650px]">
-                        <thead>
-                          <tr className="border-b border-[#F1F5F9] text-[#64748B] font-bold text-[11px] uppercase tracking-wider">
-                            <th className="pb-3">Slice / Offer Label</th>
-                            <th className="pb-3">Coupon Code</th>
-                            <th className="pb-3">Discount</th>
-                            <th className="pb-3">Type</th>
-                            <th className="pb-3">Weight</th>
-                            <th className="pb-3">Color</th>
-                            <th className="pb-3 text-right">Action</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#F8FAFC]">
-                          {(settings.spinWheel?.slices || DEFAULT_SPIN_SLICES).map((slice: SpinWheelSlice, idx: number) => (
-                            <tr key={slice.id || idx} className="hover:bg-[#F8FAFC]">
-                              <td className="py-3 font-bold text-[#0F172A] flex items-center gap-2">
-                                <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: slice.color }} />
-                                <span>{slice.label}</span>
-                                {slice.badge && (
-                                  <span className="px-1.5 py-0.5 rounded bg-orange-100 text-[#FF5500] text-[9px] font-black uppercase">
-                                    {slice.badge}
-                                  </span>
-                                )}
-                              </td>
-                              <td className="py-3 font-mono font-bold text-[#FF5500]">{slice.code}</td>
-                              <td className="py-3 font-bold text-[#0F172A]">
-                                {slice.type === "FIXED_AMOUNT" ? `₹${slice.discount}` : slice.discount > 0 ? `${slice.discount}% OFF` : "—"}
-                              </td>
-                              <td className="py-3 text-[11px] text-[#64748B]">
-                                <span className="px-2 py-0.5 rounded bg-slate-100 font-semibold text-slate-700">
-                                  {slice.type.replace("_", " ")}
-                                </span>
-                              </td>
-                              <td className="py-3 font-semibold text-[#64748B]">{slice.probabilityWeight}%</td>
-                              <td className="py-3 font-mono text-[11px] text-slate-400">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: slice.color }} />
-                                  <span>{slice.color}</span>
-                                </div>
-                              </td>
-                              <td className="py-3 text-right">
-                                <button
-                                  type="button"
-                                  onClick={() => openEditSlice(slice)}
-                                  className="px-2.5 py-1 bg-slate-100 hover:bg-orange-50 hover:text-[#FF5500] hover:border-orange-200 border border-slate-200 rounded-lg text-xs font-bold transition-all inline-flex items-center gap-1 cursor-pointer"
-                                >
-                                  <Edit2 className="w-3 h-3 text-[#FF5500]" />
-                                  <span>Edit</span>
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                  {/* Spin Results & Lead Generation Pipeline Section */}
-                  <div className="p-6 bg-gradient-to-br from-white via-slate-50 to-[#FFF4ED] border-2 border-[#FF5500]/20 rounded-2xl shadow-sm space-y-4">
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#FF5500]/10 text-[#FF5500] text-[10px] font-black uppercase tracking-wider">
-                            Lead Generation CRM
-                          </span>
-                          <span className="text-xs text-slate-400">• Student Spin Results & Viral Referrals</span>
-                        </div>
-                        <h3 className="text-base font-black text-[#0F172A] flex items-center gap-2">
-                          <RotateCw className="w-4 h-4 text-[#FF5500]" />
-                          <span>Live Spin Results & Referral Leads Pipeline</span>
-                        </h3>
-                        <p className="text-xs text-[#64748B] mt-0.5">
-                          Every student gets 2 free spins and unlocks bonus spins by referring friends who get 50% course fee discounts.
-                        </p>
-                      </div>
-                      <Link
-                        href="/admin/spin-results"
-                        className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-2 active:scale-95 cursor-pointer shrink-0"
-                      >
-                        <span>Open Spin Results CRM</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </Link>
-                    </div>
-
-                    {/* Quick Metric Policy Badges */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                      <div className="p-3 bg-white border border-[#E2E8F0] rounded-xl text-center">
-                        <p className="text-[10px] font-bold text-slate-500 uppercase">Spin Policy</p>
-                        <p className="text-sm font-black text-[#0F172A] mt-0.5">2 Free / Student</p>
-                      </div>
-                      <div className="p-3 bg-white border border-[#E2E8F0] rounded-xl text-center">
-                        <p className="text-[10px] font-bold text-slate-500 uppercase">Referral Benefit</p>
-                        <p className="text-sm font-black text-emerald-600 mt-0.5">50% Course Discount</p>
-                      </div>
-                      <div className="p-3 bg-white border border-[#E2E8F0] rounded-xl text-center">
-                        <p className="text-[10px] font-bold text-slate-500 uppercase">Bonus Incentive</p>
-                        <p className="text-sm font-black text-[#FF5500] mt-0.5">+1 Spin / Referral</p>
-                      </div>
-                      <div className="p-3 bg-white border border-[#E2E8F0] rounded-xl text-center">
-                        <p className="text-[10px] font-bold text-slate-500 uppercase">Sidebar Access</p>
-                        <p className="text-sm font-black text-blue-600 mt-0.5">Spin Results (Leads)</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
           </div>
         </main>
+        </div>
       </div>
 
       {/* MODAL 1: Edit Profile */}
@@ -2609,159 +1752,6 @@ export default function AdminSettingsPage() {
                   className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white font-bold rounded-xl disabled:opacity-50"
                 >
                   {passwordSaving ? "Updating..." : "Update Password"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 3: Edit Spin Wheel Slice */}
-      {isSliceModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl border border-slate-100 overflow-hidden font-['Outfit',sans-serif]">
-            <div className="p-6 border-b border-slate-100 flex items-start justify-between">
-              <div>
-                <h3 className="text-base font-extrabold text-[#0F172A]">
-                  {editingSlice ? "Edit Spin Wheel Slice" : "Add Spin Wheel Slice"}
-                </h3>
-                <p className="text-xs text-[#64748B] mt-0.5">
-                  Configure discount amount, coupon code, probability weight and visual theme.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsSliceModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveSlice} className="p-6 space-y-4 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[#64748B] font-bold mb-1">Slice / Offer Label</label>
-                  <input
-                    type="text"
-                    value={sliceForm.label}
-                    onChange={(e) => setSliceForm({ ...sliceForm, label: e.target.value })}
-                    required
-                    className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-bold text-[#0F172A]"
-                    placeholder="e.g. 25% OFF Any Course"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[#64748B] font-bold mb-1">Coupon Code</label>
-                  <input
-                    type="text"
-                    value={sliceForm.code}
-                    onChange={(e) => setSliceForm({ ...sliceForm, code: e.target.value.toUpperCase() })}
-                    required
-                    className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-mono font-bold text-[#FF5500]"
-                    placeholder="e.g. SATSPIN25"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[#64748B] font-bold mb-1">Discount Value</label>
-                  <input
-                    type="number"
-                    value={sliceForm.discount}
-                    onChange={(e) => setSliceForm({ ...sliceForm, discount: Number(e.target.value) })}
-                    min={0}
-                    className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-bold text-[#0F172A]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[#64748B] font-bold mb-1">Reward Type</label>
-                  <select
-                    value={sliceForm.type}
-                    onChange={(e) => setSliceForm({ ...sliceForm, type: e.target.value as SpinWheelSlice["type"] })}
-                    className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-bold text-[#0F172A]"
-                  >
-                    <option value="DISCOUNT_PERCENT">Percentage OFF (%)</option>
-                    <option value="FIXED_AMOUNT">Fixed Cash (₹)</option>
-                    <option value="FREE_SESSION">Free Mentor Session</option>
-                    <option value="SECRET_BUNDLE">Secret Bundle</option>
-                    <option value="RETRY">Retry Next Week</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[#64748B] font-bold mb-1">Probability Weight (%)</label>
-                  <input
-                    type="number"
-                    value={sliceForm.probabilityWeight}
-                    onChange={(e) => setSliceForm({ ...sliceForm, probabilityWeight: Number(e.target.value) })}
-                    min={1}
-                    max={100}
-                    className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-bold text-[#0F172A]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[#64748B] font-bold mb-1">Badge Tag</label>
-                  <input
-                    type="text"
-                    value={sliceForm.badge || ""}
-                    onChange={(e) => setSliceForm({ ...sliceForm, badge: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-semibold text-[#0F172A]"
-                    placeholder="e.g. Mega Win, Popular"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[#64748B] font-bold mb-1">Slice Color (Hex)</label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="color"
-                      value={sliceForm.color}
-                      onChange={(e) => setSliceForm({ ...sliceForm, color: e.target.value })}
-                      className="w-10 h-10 rounded-lg cursor-pointer border border-[#E2E8F0] p-0.5 bg-white"
-                    />
-                    <input
-                      type="text"
-                      value={sliceForm.color}
-                      onChange={(e) => setSliceForm({ ...sliceForm, color: e.target.value })}
-                      className="flex-1 px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-mono text-[#0F172A]"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Color Preset Palette */}
-              <div>
-                <label className="block text-[#64748B] font-bold mb-1.5">Preset Palettes</label>
-                <div className="flex items-center gap-2">
-                  {["#FF5500", "#2563EB", "#10B981", "#8B5CF6", "#EC4899", "#06B6D4", "#F59E0B", "#64748B"].map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setSliceForm({ ...sliceForm, color: c })}
-                      className={`w-6 h-6 rounded-full transition-transform hover:scale-110 cursor-pointer ${sliceForm.color === c ? "ring-2 ring-slate-900 ring-offset-1" : ""}`}
-                      style={{ backgroundColor: c }}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsSliceModalOpen(false)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-[#475569] font-bold rounded-xl transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white font-bold rounded-xl shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>Save Slice Offer</span>
                 </button>
               </div>
             </form>

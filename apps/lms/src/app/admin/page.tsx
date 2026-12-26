@@ -387,12 +387,13 @@ export default function AdminDashboardPage() {
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
       {/* Main Content Area - strictly locked horizontal width */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto overflow-x-hidden relative bg-[#F8FAFC] custom-scrollbar">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-[#F8FAFC]">
         <AdminHeader
           title="Platform Operations Dashboard"
           subtitle="Real-time control tower for courses, mentors, payouts and MongoDB storage."
           onOpenMobile={() => setMobileOpen(true)}
         />
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar">
 
         <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto overflow-x-hidden min-w-0">
           {/* Quick Header Bar with Live Sync - Hidden from overview per user instruction without deleting */}
@@ -1319,6 +1320,7 @@ export default function AdminDashboardPage() {
             </>
           )}
         </main>
+        </div>
       </div>
 
       {/* Mentor Profile Details & KYC Verification Modal */}

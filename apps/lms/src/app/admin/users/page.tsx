@@ -789,7 +789,7 @@ function AdminUsersContent() {
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto overflow-x-hidden relative bg-[#F8FAFC] custom-scrollbar">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-[#F8FAFC]">
         <AdminHeader
           title="Student & Batch Management"
           subtitle="Signed-up students, live course allocations, cohorts, and batch assignments synced with MongoDB."
@@ -811,6 +811,7 @@ function AdminUsersContent() {
             </div>
           }
         />
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar">
 
         <main className="p-4 sm:p-6 lg:p-8 space-y-5 max-w-[1600px] w-full mx-auto overflow-x-hidden min-w-0">
           {/* Unified Directory Container (Toolbar + Table / Batches) */}
@@ -1263,6 +1264,7 @@ function AdminUsersContent() {
           )}
           </div>
         </main>
+        </div>
       </div>
 
       {/* ASSIGN COURSE & REVOKE MODAL (PLAIN & SIMPLE THEME) */}

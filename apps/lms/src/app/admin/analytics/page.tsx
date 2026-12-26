@@ -71,10 +71,10 @@ export default function AdminAnalyticsPage() {
   const CATEGORY_COLORS = ["#FF5500", "#0F172A", "#3B82F6", "#10B981", "#8B5CF6", "#F59E0B"];
 
   return (
-    <div className="flex h-screen h-[100dvh] bg-[#F8FAFC] font-['Outfit',sans-serif] overflow-hidden">
+    <div className="flex h-screen h-[100dvh] w-full max-w-full bg-[#F8FAFC] font-['Outfit',sans-serif] overflow-hidden">
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-[#F8FAFC] custom-scrollbar">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-[#F8FAFC]">
         <AdminHeader
           title="Platform Analytics"
           subtitle="Real-time control tower for attendance tracking, course performance and mentor audits."
@@ -89,6 +89,7 @@ export default function AdminAnalyticsPage() {
             </button>
           }
         />
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar">
 
         <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto min-w-0">
           {/* Top Metrics Cards - 100% Real Database Grounding */}
@@ -342,6 +343,7 @@ export default function AdminAnalyticsPage() {
             </div>
           </div>
         </main>
+        </div>
       </div>
     </div>
   );

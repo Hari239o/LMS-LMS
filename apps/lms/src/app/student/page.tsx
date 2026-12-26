@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import SaturdaySpinBanner from "@/components/student/SaturdaySpinBanner";
 
 interface EnrolledCourse {
   id: string;
@@ -240,12 +239,12 @@ export default function StudentDashboard() {
   const currentDayNum = today.getDate();
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] font-outfit flex">
+    <div className="h-screen h-[100dvh] w-full max-w-full bg-[#F9FAFB] font-outfit flex overflow-hidden">
       <Sidebar role="student" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col h-screen overflow-y-auto min-w-0">
-        {/* Top Header */}
-        <header className="px-4 lg:px-8 py-4 lg:py-6 flex justify-between items-center bg-[#F9FAFB] sticky top-0 z-10 border-b lg:border-none border-gray-200">
+      <main className="flex-1 lg:ml-[260px] flex flex-col h-full overflow-hidden min-w-0">
+        {/* Top Fixed Header */}
+        <header className="px-4 lg:px-8 py-4 lg:py-5 flex justify-between items-center bg-[#F9FAFB] shrink-0 z-10 border-b border-gray-200/80">
           <div className="flex items-center gap-3">
             <button
               className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg min-touch-target flex items-center justify-center cursor-pointer"
@@ -295,8 +294,10 @@ export default function StudentDashboard() {
           </div>
         </header>
 
+        {/* Scrollable Dashboard Content */}
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar">
         {/* Dashboard Main Grid Layout */}
-        <div className="p-4 lg:p-8 pt-4 lg:pt-0 flex flex-col xl:flex-row gap-6 lg:gap-8">
+        <div className="p-4 lg:p-8 flex flex-col xl:flex-row gap-6 lg:gap-8">
           
           {/* Main Left Content: Stats & Enrolled Courses */}
           <div className="flex-1 flex flex-col gap-6 lg:gap-8 w-full min-w-0">
@@ -331,9 +332,6 @@ export default function StudentDashboard() {
                 </Link>
               </div>
             )}
-
-            {/* Saturday Spin & Win Banner */}
-            <SaturdaySpinBanner />
 
             {/* 3 Dynamic Stats Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -647,6 +645,7 @@ export default function StudentDashboard() {
 
           </div>
 
+        </div>
         </div>
       </main>
     </div>

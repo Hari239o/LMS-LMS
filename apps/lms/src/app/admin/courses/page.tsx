@@ -851,10 +851,10 @@ export default function AdminCoursesPage() {
   };
 
   return (
-    <div className="flex h-screen h-[100dvh] bg-[#F8FAFC] font-['n8n_Baumer_Uniwidth','Geist','Outfit',sans-serif] overflow-hidden w-full max-w-full">
+    <div className="flex h-screen h-[100dvh] w-full max-w-full bg-[#F8FAFC] font-['n8n_Baumer_Uniwidth','Geist','Outfit',sans-serif] overflow-hidden w-full max-w-full">
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-[#F8FAFC] custom-scrollbar">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-[#F8FAFC]">
         <AdminHeader
           title={
             activeSubCourse
@@ -878,6 +878,7 @@ export default function AdminCoursesPage() {
             </div>
           }
         />
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar">
 
         <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto min-w-0">
           {/* =========================================================================
@@ -1393,6 +1394,7 @@ export default function AdminCoursesPage() {
             </div>
           )}
         </main>
+        </div>
       </div>
 
       {/* =========================================================================

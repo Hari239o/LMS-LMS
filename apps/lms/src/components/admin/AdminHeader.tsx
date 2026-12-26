@@ -34,7 +34,6 @@ const ADMIN_QUICK_LINKS = [
   { label: "All Courses & Classes", href: "/admin/courses", keywords: "courses classes videos drive" },
   { label: "Analytics & Reports", href: "/admin/analytics", keywords: "analytics charts growth" },
   { label: "Support Tickets", href: "/admin/support", keywords: "support tickets issues help" },
-  { label: "Spin Results & Leads", href: "/admin/spin-results", keywords: "spin leads wheel referrals" },
   { label: "Platform Settings", href: "/admin/settings", keywords: "settings config" },
 ];
 
@@ -122,7 +121,7 @@ export default function AdminHeader({
   };
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#E2E8F0] px-4 sm:px-6 lg:px-8 h-16 sm:h-20 shrink-0 flex items-center transition-all">
+    <header className="relative z-30 bg-white/95 backdrop-blur-md border-b border-[#E2E8F0] px-4 sm:px-6 lg:px-8 h-16 sm:h-20 shrink-0 flex items-center transition-all">
       <div className="flex items-center justify-between gap-3 w-full min-w-0">
         {/* Left Title Area */}
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">

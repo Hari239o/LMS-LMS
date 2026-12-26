@@ -224,10 +224,10 @@ export default function AdminSupportPage() {
   ).length;
 
   return (
-    <div className="flex h-screen h-[100dvh] bg-[#F8FAFC] font-['Outfit',sans-serif] overflow-hidden">
+    <div className="flex h-screen h-[100dvh] w-full max-w-full bg-[#F8FAFC] font-['Outfit',sans-serif] overflow-hidden">
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-[#F8FAFC] custom-scrollbar">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-[#F8FAFC]">
         <AdminHeader
           title="Support & Escalations Center"
           subtitle="Real-time learner inquiries, technical issues and mentor escalation tickets from MongoDB Atlas."
@@ -244,6 +244,7 @@ export default function AdminSupportPage() {
             </div>
           }
         />
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar">
 
         {/* Floating Toast Alert */}
         {toastMessage && (
@@ -548,6 +549,7 @@ export default function AdminSupportPage() {
             </div>
           )}
         </main>
+        </div>
       </div>
     </div>
   );

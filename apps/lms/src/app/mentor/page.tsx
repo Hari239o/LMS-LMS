@@ -73,12 +73,12 @@ export default function MentorDashboard() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] font-outfit flex">
+    <div className="h-screen h-[100dvh] w-full max-w-full bg-[#F9FAFB] font-outfit flex overflow-hidden">
       <Sidebar role="mentor" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col min-h-screen overflow-y-auto w-full min-w-0">
-        {/* Header Bar */}
-        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-[#E2E8F0] px-5 sm:px-8 lg:px-10 h-20 shrink-0 flex items-center transition-all">
+      <main className="flex-1 lg:ml-[260px] flex flex-col h-full overflow-hidden w-full min-w-0">
+        {/* Fixed Header Bar */}
+        <header className="relative z-20 bg-white/95 backdrop-blur-sm border-b border-[#E2E8F0] px-5 sm:px-8 lg:px-10 h-20 shrink-0 flex items-center transition-all">
           <div className="flex items-center justify-between gap-4 w-full">
             <div className="flex items-center gap-3 shrink-0">
               <button
@@ -112,7 +112,8 @@ export default function MentorDashboard() {
           </div>
         </header>
 
-        {/* Dashboard Content */}
+        {/* Scrollable Dashboard Content */}
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar">
         <div className="p-5 sm:p-8 lg:p-10 flex flex-col gap-8 max-w-[1600px] w-full mx-auto">
           {/* Profile Completion / Official ID Card Banner */}
           {profileCompletion !== null && (
@@ -253,6 +254,7 @@ export default function MentorDashboard() {
               </div>
             </div>
           </div>
+        </div>
         </div>
       </main>
     </div>

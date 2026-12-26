@@ -339,17 +339,6 @@ export interface SystemSettings {
   maintenanceNotice?: string;
   rbacMatrix?: RbacPermissionRule[];
   adminPortalAccessList?: AdminAuthorizedUser[];
-  spinWheel?: {
-    enabled?: boolean;
-    autoSaturdayOnly?: boolean;
-    forceActiveToday?: boolean;
-    maxSpinsPerUser?: number;
-    offerValidityHours?: number;
-    bannerHeadline?: string;
-    bannerSubtext?: string;
-    slices?: any[];
-    [key: string]: any;
-  };
   [key: string]: any;
 }
 
