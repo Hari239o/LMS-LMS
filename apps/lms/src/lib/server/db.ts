@@ -18,6 +18,9 @@ function resolveMongoUri(): string {
   if (cleaned.startsWith('MONGODB_URI=')) {
     cleaned = cleaned.slice('MONGODB_URI='.length).trim();
   }
+  if (cleaned.startsWith('=')) {
+    cleaned = cleaned.slice(1).trim();
+  }
   if (
     (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
     (cleaned.startsWith("'") && cleaned.endsWith("'"))
