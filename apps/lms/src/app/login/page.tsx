@@ -113,7 +113,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen min-h-[100dvh] w-full flex flex-col items-center justify-center p-4 sm:p-6 md:p-10 bg-[#F3F6FB] bg-dot-grid font-['Outfit',sans-serif] relative overflow-hidden">
+    <div className="min-h-screen min-h-[100dvh] w-full flex flex-col items-center justify-center p-4 sm:p-6 md:p-10 bg-[#F3F6FB] font-['Outfit',sans-serif] relative overflow-hidden">
       {/* Layered Light-Morphism Ambient Orbs (refracted cleanly through the glass card) */}
       <div
         aria-hidden="true"

@@ -51,8 +51,6 @@ body {
   min-height: 100%;
   overflow-x: clip;
   background-color: #F8FAFC;
-  background-image: radial-gradient(#CBD5E1 1.25px, transparent 1.25px);
-  background-size: 20px 20px;
   color: var(--foreground);
   font-family: var(--font-sans);
   margin: 0;
@@ -137,12 +135,10 @@ img, svg, video, canvas, audio, iframe, embed, object {
   overscroll-behavior-x: contain;
 }
 
-/* Background Dot Grid Pattern - Unified size & appearance across all sections */
+/* Clean solid surface background across all sections (dot grid removed) */
 .bg-dot-grid,
 .bg-dot-grid-subtle {
   background-color: #F8FAFC;
-  background-image: radial-gradient(#CBD5E1 1.25px, transparent 1.25px);
-  background-size: 20px 20px;
 }
 
 /* Recessed Segmented Pill Control (Image 1 Feature) */
