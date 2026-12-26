@@ -88,7 +88,7 @@ export default function AdminSidebar({ mobileOpen = false, onCloseMobile }: Admi
 
       {/* Fixed Sidebar Container */}
       <aside className={`
-        fixed top-0 bottom-0 left-0 z-50 w-[260px] h-screen h-[100dvh] bg-[#F8FAFC] border-r border-[#E2E8F0] flex flex-col font-['n8n_Baumer_Uniwidth','Geist','Outfit',sans-serif] shrink-0 select-none
+        fixed top-0 bottom-0 left-0 z-50 w-[260px] h-screen h-[100dvh] bg-white/75 backdrop-blur-xl border-r border-slate-200/80 shadow-[4px_0_24px_-12px_rgba(15,23,42,0.06)] flex flex-col font-['n8n_Baumer_Uniwidth','Geist','Outfit',sans-serif] shrink-0 select-none
         transition-transform duration-200 ease-in-out
         ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
         lg:translate-x-0 lg:static lg:h-full

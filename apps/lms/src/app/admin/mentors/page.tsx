@@ -398,48 +398,13 @@ function AdminMentorsContent() {
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-[#F8FAFC]">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-gradient-to-br from-[#F4F7FB] via-[#F8FAFC] to-[#FFF7F3]">
         <AdminHeader
-          title="Mentor Access & KYC Verification"
-          subtitle="Provide mentor email access, track 100% profile completion, and review verified credentials."
           onOpenMobile={() => setMobileOpen(true)}
-          actions={
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => {
-                  setAttendanceMentor(mentors[0] || null);
-                  setAttendanceModalOpen(true);
-                }}
-                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-sm hover:shadow active:scale-95 whitespace-nowrap cursor-pointer"
-              >
-                <UserCheck className="w-3.5 h-3.5" />
-                <span>Mark Mentor Attendance</span>
-              </button>
-              <button
-                onClick={() => {
-                  setMentorEmail("");
-                  setMentorName("");
-                  setMentorTitle("");
-                  setMentorPassword("");
-                  setShowMentorPassword(false);
-                  setGrantedCredentials(null);
-                  setGeneratedAccessUrl("");
-                  setCopiedLink(false);
-                  setCopiedCredentials(false);
-                  setAccessModalOpen(true);
-                }}
-                className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-sm hover:shadow active:scale-95 whitespace-nowrap cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Give Mentor Access</span>
-              </button>
-            </div>
-          }
-
         />
         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar">
 
-        <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto overflow-x-hidden min-w-0">
+        <main className="p-4 sm:p-5 lg:p-6 space-y-5 max-w-[1600px] w-full mx-auto overflow-x-hidden min-w-0">
           {/* Top 4 Metrics Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="p-5 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm hover:border-slate-300 transition-all">
@@ -479,24 +444,24 @@ function AdminMentorsContent() {
             </div>
           </div>
 
-          {/* Search & Status Filter Bar */}
-          <div className="p-4 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
-            <div className="relative w-full md:w-80">
+          {/* Search & Status Filter Bar + Actions */}
+          <div className="p-4 bg-white/75 backdrop-blur-xl border border-white/90 ring-1 ring-slate-200/75 rounded-2xl shadow-[0_14px_34px_-12px_rgba(15,23,42,0.07),inset_0_1px_0_rgba(255,255,255,0.95)] flex flex-col xl:flex-row items-center justify-between gap-3">
+            <div className="relative w-full xl:w-80">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#94A3B8]" />
               <input
                 type="text"
                 placeholder="Search mentor by name, email, ID..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#FF5500] focus:bg-white rounded-xl text-xs text-[#0F172A] outline-none transition-colors"
+                className="w-full pl-9 pr-3 py-2 bg-white/80 border border-[#E2E8F0] focus:border-[#FF5500] focus:bg-white rounded-xl text-xs text-[#0F172A] outline-none transition-colors"
               />
             </div>
 
-            <div className="flex items-center gap-2 w-full md:w-auto justify-end">
+            <div className="flex flex-wrap items-center gap-2 w-full xl:w-auto justify-end">
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#475569] outline-none"
+                className="px-3 py-2 bg-white/80 border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#475569] outline-none cursor-pointer"
               >
                 <option value="ALL">All KYC Statuses</option>
                 <option value="PENDING">Pending Review</option>
@@ -507,16 +472,46 @@ function AdminMentorsContent() {
               <button
                 onClick={() => loadData(true)}
                 disabled={refreshing || loading}
-                className="px-3 py-2 bg-white hover:bg-slate-50 border border-[#CBD5E1] text-[#0F172A] text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 active:scale-95 cursor-pointer"
+                className="px-3 py-2 bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[#0F172A] text-xs font-bold rounded-xl shadow-2xs transition-colors flex items-center gap-1.5 active:scale-95 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 text-[#FF5500] ${refreshing || loading ? "animate-spin" : ""}`} />
                 <span>Refresh</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setAttendanceMentor(mentors[0] || null);
+                  setAttendanceModalOpen(true);
+                }}
+                className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-xs active:scale-95 whitespace-nowrap cursor-pointer"
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                <span>Mark Mentor Attendance</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMentorEmail("");
+                  setMentorName("");
+                  setMentorTitle("");
+                  setMentorPassword("");
+                  setShowMentorPassword(false);
+                  setGrantedCredentials(null);
+                  setGeneratedAccessUrl("");
+                  setCopiedLink(false);
+                  setCopiedCredentials(false);
+                  setAccessModalOpen(true);
+                }}
+                className="px-3.5 py-2 bg-gradient-to-r from-[#FF5500] to-[#FF7433] hover:from-[#E64D00] hover:to-[#FF5500] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-[0_6px_16px_-4px_rgba(255,85,0,0.4)] active:scale-95 whitespace-nowrap cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Give Mentor Access</span>
               </button>
             </div>
           </div>
 
           {/* Mentors Table */}
-          <div className="bg-white border border-[#E2E8F0] rounded-2xl shadow-sm overflow-hidden">
+          <div className="bg-white/75 backdrop-blur-xl border border-white/90 ring-1 ring-slate-200/75 rounded-3xl shadow-[0_18px_46px_-15px_rgba(15,23,42,0.08),inset_0_1px_1px_rgba(255,255,255,0.95)] overflow-hidden">
             <div className="px-5 py-3.5 border-b border-[#F1F5F9] flex items-center justify-end">
               <span className="text-xs text-slate-500 font-semibold">
                 Showing {filteredMentors.length} of {mentors.length}

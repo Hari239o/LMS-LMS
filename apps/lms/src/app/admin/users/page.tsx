@@ -789,35 +789,17 @@ function AdminUsersContent() {
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-[#F8FAFC]">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-gradient-to-br from-[#F4F7FB] via-[#F8FAFC] to-[#FFF7F3]">
         <AdminHeader
-          title="Student & Batch Management"
-          subtitle="Signed-up students, live course allocations, cohorts, and batch assignments synced with MongoDB."
           onOpenMobile={() => setMobileOpen(true)}
-          actions={
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => {
-                  const defaultCourse = courses[0]?.name || courses[0]?.title || "web development";
-                  setNewBatchCourseName(defaultCourse);
-                  setNewBatchName(`${defaultCourse} - Batch Beta`);
-                  setCreateBatchModalOpen(true);
-                }}
-                className="h-10 px-4 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-sm hover:shadow active:scale-95 whitespace-nowrap cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Create Batch</span>
-              </button>
-            </div>
-          }
         />
         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar">
 
-        <main className="p-4 sm:p-6 lg:p-8 space-y-5 max-w-[1600px] w-full mx-auto overflow-x-hidden min-w-0">
-          {/* Unified Directory Container (Toolbar + Table / Batches) */}
-          <div className="bg-white border border-[#E2E8F0] rounded-2xl shadow-sm overflow-hidden">
+        <main className="p-4 sm:p-5 lg:p-6 space-y-5 max-w-[1600px] w-full mx-auto overflow-x-hidden min-w-0">
+          {/* Unified Light-Morphism Directory Container */}
+          <div className="bg-white/75 backdrop-blur-xl border border-white/90 ring-1 ring-slate-200/75 rounded-3xl shadow-[0_20px_50px_-16px_rgba(15,23,42,0.08),inset_0_1px_1px_rgba(255,255,255,0.95)] overflow-hidden">
             {/* Integrated Controls & Sub-Navigation Bar */}
-            <div className="p-4 sm:px-6 sm:py-4 border-b border-[#E2E8F0]/80 bg-[#FAFBFC]/60 flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
+            <div className="p-4 sm:px-6 sm:py-4 border-b border-slate-200/60 bg-white/50 backdrop-blur-md flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
               {/* View Switcher Segmented Control */}
               <div className="flex items-center gap-3 flex-wrap">
                 <div className="flex items-center p-1 bg-[#F1F5F9] rounded-xl w-full sm:w-auto border border-[#E2E8F0]/60">
@@ -906,9 +888,23 @@ function AdminUsersContent() {
                   type="button"
                   onClick={() => loadData(true)}
                   title="Refresh student data"
-                  className="p-2 border border-[#E2E8F0] bg-white hover:bg-slate-50 rounded-xl text-slate-600 transition-colors cursor-pointer"
+                  className="h-9 w-9 border border-[#E2E8F0] bg-white/80 hover:bg-white rounded-xl text-slate-600 transition-colors cursor-pointer flex items-center justify-center shadow-2xs"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-[#FF5500]" : ""}`} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const defaultCourse = courses[0]?.name || courses[0]?.title || "web development";
+                    setNewBatchCourseName(defaultCourse);
+                    setNewBatchName(`${defaultCourse} - Batch Beta`);
+                    setCreateBatchModalOpen(true);
+                  }}
+                  className="h-9 px-4 bg-gradient-to-r from-[#FF5500] to-[#FF7433] hover:from-[#E64D00] hover:to-[#FF5500] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-[0_6px_16px_-4px_rgba(255,85,0,0.4)] active:scale-95 whitespace-nowrap cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Create Batch</span>
                 </button>
               </div>
             </div>

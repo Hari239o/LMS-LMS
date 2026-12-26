@@ -227,22 +227,9 @@ export default function AdminSupportPage() {
     <div className="flex h-screen h-[100dvh] w-full max-w-full bg-[#F8FAFC] font-['Outfit',sans-serif] overflow-hidden">
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-[#F8FAFC]">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-gradient-to-br from-[#F4F7FB] via-[#F8FAFC] to-[#FFF7F3]">
         <AdminHeader
-          title="Support & Escalations Center"
-          subtitle="Real-time learner inquiries, technical issues and mentor escalation tickets from MongoDB Atlas."
           onOpenMobile={() => setMobileOpen(true)}
-          actions={
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => loadTickets(true)}
-                title="Refresh support tickets from MongoDB"
-                className="p-2 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-slate-700 rounded-xl transition-colors cursor-pointer"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-[#FF5500]" : ""}`} />
-              </button>
-            </div>
-          }
         />
         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar">
 
@@ -254,30 +241,39 @@ export default function AdminSupportPage() {
           </div>
         )}
 
-        <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto min-w-0">
-          {/* Navigation Tabs */}
-          <div className="flex items-center gap-2 border-b border-[#E2E8F0] overflow-x-auto pb-1">
-            {[
-              { id: "all", label: `All Tickets (${tickets.length})` },
-              { id: "open", label: `Open Tickets (${openTicketsCount})` },
-              { id: "resolved", label: `Resolved (${resolvedTicketsCount})` },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as "all" | "open" | "resolved")}
-                className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
-                  activeTab === tab.id
-                    ? "bg-[#FFF4ED] text-[#FF5500] border-b-2 border-[#FF5500]"
-                    : "text-[#64748B] hover:text-[#0F172A] hover:bg-slate-100"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+        <main className="p-4 sm:p-5 lg:p-6 space-y-5 max-w-[1600px] w-full mx-auto min-w-0">
+          {/* Navigation Tabs + Refresh */}
+          <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 overflow-x-auto pb-1">
+            <div className="flex items-center gap-2">
+              {[
+                { id: "all", label: `All Tickets (${tickets.length})` },
+                { id: "open", label: `Open Tickets (${openTicketsCount})` },
+                { id: "resolved", label: `Resolved (${resolvedTicketsCount})` },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id as "all" | "open" | "resolved")}
+                  className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                    activeTab === tab.id
+                      ? "bg-white/85 text-[#FF5500] shadow-xs ring-1 ring-[#FFD0B8]"
+                      : "text-[#64748B] hover:text-[#0F172A] hover:bg-white/60"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => loadTickets(true)}
+              title="Refresh support tickets"
+              className="p-2 bg-white/80 border border-[#E2E8F0] hover:bg-white text-slate-700 rounded-xl transition-colors cursor-pointer shrink-0 shadow-2xs"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-[#FF5500]" : ""}`} />
+            </button>
           </div>
 
           {/* Search & Filters */}
-          <div className="p-4 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
+          <div className="p-4 bg-white/75 backdrop-blur-xl border border-white/90 ring-1 ring-slate-200/75 rounded-2xl shadow-[0_14px_34px_-12px_rgba(15,23,42,0.07),inset_0_1px_0_rgba(255,255,255,0.95)] flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
             <div className="relative w-full md:w-96">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#94A3B8]" />
               <input

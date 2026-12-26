@@ -491,34 +491,9 @@ export default function AdminSettingsPage() {
     <div className="flex h-screen h-[100dvh] w-full max-w-full bg-[#F8FAFC] font-['Outfit',sans-serif] overflow-hidden">
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-[#F8FAFC]">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-gradient-to-br from-[#F4F7FB] via-[#F8FAFC] to-[#FFF7F3]">
         <AdminHeader
-          title="Platform Settings"
-          subtitle="Configure GEONIXA, manage role policies, security safeguards, and system integrations."
           onOpenMobile={() => setMobileOpen(true)}
-          actions={
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => {
-                  setLoading(true);
-                  loadData();
-                }}
-                disabled={loading}
-                title="Refresh settings"
-                className="p-2 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-[#64748B] rounded-xl shadow-xs transition-colors disabled:opacity-50"
-              >
-                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-              </button>
-              <button
-                onClick={handleSaveSettings}
-                disabled={saving || loading}
-                className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-sm transition-colors flex items-center gap-1.5 disabled:opacity-50"
-              >
-                <Save className="w-3.5 h-3.5" />
-                <span>{saving ? "Saving..." : "Save changes"}</span>
-              </button>
-            </div>
-          }
         />
         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar">
 
@@ -562,32 +537,56 @@ export default function AdminSettingsPage() {
           </div>
         )}
 
-        <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto min-w-0">
-          {/* Navigation Tabs */}
-          <div className="flex items-center gap-2 border-b border-[#E2E8F0] overflow-x-auto pb-1">
-            {[
-              { id: "general", label: "General", icon: Sliders },
-              { id: "roles", label: "Roles & permissions", icon: Users },
-              { id: "security", label: "Security & compliance", icon: Shield },
-              { id: "integrations", label: "Integrations & storage", icon: HardDrive },
-              { id: "notifications", label: "Notifications & alerts", icon: Bell }
-            ].map((tab) => {
-              const Icon = tab.icon;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                  className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors flex items-center gap-2 ${
-                    activeTab === tab.id
-                      ? "bg-[#FFF4ED] text-[#FF5500] border-b-2 border-[#FF5500]"
-                      : "text-[#64748B] hover:text-[#0F172A] hover:bg-slate-100"
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
+        <main className="p-4 sm:p-5 lg:p-6 space-y-6 max-w-[1600px] w-full mx-auto min-w-0">
+          {/* Navigation Tabs + Actions */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/70 pb-2">
+            <div className="flex items-center gap-2 overflow-x-auto">
+              {[
+                { id: "general", label: "General", icon: Sliders },
+                { id: "roles", label: "Roles & permissions", icon: Users },
+                { id: "security", label: "Security & compliance", icon: Shield },
+                { id: "integrations", label: "Integrations & storage", icon: HardDrive },
+                { id: "notifications", label: "Notifications & alerts", icon: Bell }
+              ].map((tab) => {
+                const Icon = tab.icon;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id as typeof activeTab)}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-2 cursor-pointer ${
+                      activeTab === tab.id
+                        ? "bg-white/85 text-[#FF5500] shadow-xs ring-1 ring-[#FFD0B8]"
+                        : "text-[#64748B] hover:text-[#0F172A] hover:bg-white/60"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+              <button
+                onClick={() => {
+                  setLoading(true);
+                  loadData();
+                }}
+                disabled={loading}
+                title="Refresh settings"
+                className="p-2 bg-white/80 border border-[#E2E8F0] hover:bg-white text-[#64748B] rounded-xl shadow-2xs transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              </button>
+              <button
+                onClick={handleSaveSettings}
+                disabled={saving || loading}
+                className="px-4 py-2 bg-gradient-to-r from-[#FF5500] to-[#FF7433] hover:from-[#E64D00] hover:to-[#FF5500] text-white text-xs font-bold rounded-xl shadow-[0_6px_16px_-4px_rgba(255,85,0,0.4)] transition-all flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{saving ? "Saving..." : "Save changes"}</span>
+              </button>
+            </div>
           </div>
 
           {/* Settings Content Driven by activeTab */}

@@ -854,33 +854,13 @@ export default function AdminCoursesPage() {
     <div className="flex h-screen h-[100dvh] w-full max-w-full bg-[#F8FAFC] font-['n8n_Baumer_Uniwidth','Geist','Outfit',sans-serif] overflow-hidden w-full max-w-full">
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-[#F8FAFC]">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-gradient-to-br from-[#F4F7FB] via-[#F8FAFC] to-[#FFF7F3]">
         <AdminHeader
-          title={
-            activeSubCourse
-              ? "Edit Course"
-              : activeDrillDownCourse
-              ? `${activeDrillDownCourse.title || activeDrillDownCourse.name} Sub-Courses`
-              : "Course Tracks"
-          }
           onOpenMobile={() => setMobileOpen(true)}
-          actions={
-            <div className="flex items-center gap-2">
-              {!activeDrillDownCourse && !activeSubCourse && (
-                <button
-                  onClick={handleOpenCreateModal}
-                  className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Create Track</span>
-                </button>
-              )}
-            </div>
-          }
         />
         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar">
 
-        <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto min-w-0">
+        <main className="p-4 sm:p-5 lg:p-6 space-y-6 max-w-[1600px] w-full mx-auto min-w-0">
           {/* =========================================================================
               VIEW LEVEL 3: ACTIVE SUB-COURSE WORKSPACE (EXACTLY IMAGE 3)
               Left Side: Course Details (Title, Description, Category, Price, Thumbnail URL + Upload Photo + preview, Save Changes)
@@ -1280,8 +1260,8 @@ export default function AdminCoursesPage() {
                 Clean, modern, minimalist cards without bulky e-commerce price/badges clutter.
             ========================================================================= */
             <div className="space-y-6">
-              {/* Search & Category Filter */}
-              <div className="bg-white p-4 rounded-2xl border border-[#E2E8F0] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              {/* Search & Category Filter + Create Track */}
+              <div className="bg-white/75 backdrop-blur-xl p-4 rounded-2xl border border-white/90 ring-1 ring-slate-200/75 shadow-[0_14px_34px_-12px_rgba(15,23,42,0.07),inset_0_1px_0_rgba(255,255,255,0.95)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="relative w-full max-w-md">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
@@ -1289,17 +1269,26 @@ export default function AdminCoursesPage() {
                     placeholder="Search courses (e.g. Java, Python)..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500] font-semibold"
+                    className="w-full pl-10 pr-4 py-2 bg-white/80 border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500] font-semibold"
                   />
                 </div>
 
-                <div className="pill-track">
+                <div className="flex items-center gap-2.5 self-end sm:self-auto">
+                  <div className="pill-track">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategory("All")}
+                      className="pill-item-active cursor-pointer"
+                    >
+                      All types
+                    </button>
+                  </div>
                   <button
-                    type="button"
-                    onClick={() => setSelectedCategory("All")}
-                    className="pill-item-active cursor-pointer"
+                    onClick={handleOpenCreateModal}
+                    className="h-9 px-4 bg-gradient-to-r from-[#FF5500] to-[#FF7433] hover:from-[#E64D00] hover:to-[#FF5500] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-[0_6px_16px_-4px_rgba(255,85,0,0.4)] cursor-pointer whitespace-nowrap"
                   >
-                    All types
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Create Track</span>
                   </button>
                 </div>
               </div>
