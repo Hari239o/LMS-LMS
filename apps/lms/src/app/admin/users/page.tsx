@@ -803,7 +803,7 @@ function AdminUsersContent() {
                   setNewBatchName(`${defaultCourse} - Batch Beta`);
                   setCreateBatchModalOpen(true);
                 }}
-                className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-sm hover:shadow active:scale-95 whitespace-nowrap"
+                className="h-10 px-4 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-sm hover:shadow active:scale-95 whitespace-nowrap cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Create Batch</span>
