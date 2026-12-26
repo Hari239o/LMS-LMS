@@ -923,12 +923,6 @@ function AdminUsersContent() {
                     <div className="w-12 h-12 rounded-2xl bg-orange-50 text-[#FF5500] flex items-center justify-center mx-auto">
                       <GraduationCap className="w-6 h-6" />
                     </div>
-                    <div>
-                      <h4 className="text-sm font-extrabold text-[#0F172A]">No Registered Students Yet</h4>
-                      <p className="text-xs text-[#64748B] mt-1 max-w-md mx-auto">
-                        Learners who sign up through the registration portal will appear here automatically in real-time. You can then assign them live catalog courses and organize them into learning batches.
-                      </p>
-                    </div>
                   </div>
                 ) : filteredStudents.length === 0 ? (
                   <div className="py-16 text-center text-xs text-slate-400 space-y-2">
@@ -1105,11 +1099,7 @@ function AdminUsersContent() {
             {/* VIEW 2: COURSE BATCHES & COHORTS */}
             {viewMode === "batches" && (
               <div className="p-4 sm:p-6 space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#F1F5F9]">
-                  <div>
-                    <h3 className="text-sm font-extrabold text-[#0F172A]">Course Batches & Learning Cohorts</h3>
-                    <p className="text-xs text-[#64748B]">Group students who take the same course into collaborative learning cohorts.</p>
-                  </div>
+                <div className="flex items-center justify-end">
                   <button
                     onClick={() => {
                       const defaultCourse = courses[0]?.name || courses[0]?.title || "web development";
@@ -1117,7 +1107,7 @@ function AdminUsersContent() {
                       setNewBatchName(`${defaultCourse} - Batch Beta`);
                       setCreateBatchModalOpen(true);
                     }}
-                    className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-xs self-start sm:self-auto cursor-pointer"
+                    className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Create New Batch</span>
@@ -1129,12 +1119,6 @@ function AdminUsersContent() {
                   <div className="p-14 bg-[#F8FAFC] border border-dashed border-[#E2E8F0] rounded-2xl text-center space-y-4">
                     <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
                       <Layers className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-extrabold text-[#0F172A]">No Course Batches Created Yet</h4>
-                      <p className="text-xs text-[#64748B] mt-1 max-w-md mx-auto">
-                        Organize your students into collaborative learning cohorts and batches. Click below to configure your first batch.
-                      </p>
                     </div>
                     <button
                       onClick={() => {

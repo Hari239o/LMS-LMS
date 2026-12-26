@@ -270,14 +270,11 @@ export default function MentorStudents() {
             {/* Learner Directory Table Card */}
             <div className={`flex-1 w-full bg-white border border-[#e9e9e9] rounded-[12px] p-5 sm:p-6 flex flex-col gap-4 shadow-sm transition-all`}>
               <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-lg sm:text-xl font-bold text-[#0f172a]">Learner directory</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {loading
-                      ? "Loading enrolled students..."
-                      : `Showing ${filteredStudents.length} student${filteredStudents.length === 1 ? "" : "s"} assigned by administration`}
-                  </p>
-                </div>
+                <p className="text-xs text-slate-500 font-semibold">
+                  {loading
+                    ? "Loading..."
+                    : `Showing ${filteredStudents.length} ${filteredStudents.length === 1 ? "student" : "students"}`}
+                </p>
                 {selectedStudentId && (
                   <span className="text-xs text-[#FF5500] font-semibold bg-[#fff0ea] px-2.5 py-1 rounded-full">
                     1 selected (click again or close to hide detail)

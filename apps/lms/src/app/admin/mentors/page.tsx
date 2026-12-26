@@ -517,13 +517,7 @@ function AdminMentorsContent() {
 
           {/* Mentors Table */}
           <div className="bg-white border border-[#E2E8F0] rounded-2xl shadow-sm overflow-hidden">
-            <div className="p-5 border-b border-[#F1F5F9] flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-extrabold text-[#0F172A]">Educator Access Directory</h3>
-                <p className="text-xs text-[#64748B]">
-                  Mentors receive email access, manually complete their profile to 100%, and unlock their official ID Card.
-                </p>
-              </div>
+            <div className="px-5 py-3.5 border-b border-[#F1F5F9] flex items-center justify-end">
               <span className="text-xs text-slate-500 font-semibold">
                 Showing {filteredMentors.length} of {mentors.length}
               </span>
@@ -532,19 +526,12 @@ function AdminMentorsContent() {
             {loading ? (
               <div className="p-12 text-center">
                 <RefreshCw className="w-6 h-6 text-[#FF5500] animate-spin mx-auto mb-2" />
-                <p className="text-xs text-[#64748B] font-semibold">Loading mentor directory from MongoDB Atlas...</p>
               </div>
             ) : filteredMentors.length === 0 ? (
-              <div className="p-16 text-center space-y-3">
+              <div className="p-14 text-center">
                 <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
                   <UserCheck className="w-6 h-6" />
                 </div>
-                <h4 className="text-sm font-bold text-[#0F172A]">No Mentor Records Found</h4>
-                <p className="text-xs text-[#64748B] max-w-sm mx-auto">
-                  {searchQuery || statusFilter !== "ALL"
-                    ? "No mentors match your active search or filter criteria."
-                    : "No mentors found. Click '+ Give Mentor Access' to add a mentor by email."}
-                </p>
               </div>
             ) : (
               <div className="overflow-x-auto w-full text-xs">

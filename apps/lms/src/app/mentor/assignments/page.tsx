@@ -415,13 +415,9 @@ export default function MentorAssignmentsPage() {
                   <div className="size-16 rounded-full bg-orange-50 flex items-center justify-center text-[#ff4d00] mb-1">
                     <FileText size={32} />
                   </div>
-                  <h3 className="text-lg font-bold text-[#0f172a]">No Assignments Uploaded Yet</h3>
-                  <p className="text-sm text-[#64748b] max-w-md">
-                    Upload a PDF assignment for an entire course batch or assign it directly to an individual student.
-                  </p>
                   <button
                     onClick={() => setIsUploadModalOpen(true)}
-                    className="mt-3 bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-lg flex items-center gap-2 transition-all shadow-xs"
+                    className="mt-2 bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-lg flex items-center gap-2 transition-all shadow-xs cursor-pointer"
                   >
                     <Upload size={16} />
                     <span>Upload First PDF Assignment</span>
