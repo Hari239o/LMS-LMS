@@ -141,7 +141,7 @@ export default function WelcomePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#FAFBFC] bg-dot-grid-subtle flex flex-col font-['Outfit',sans-serif] selection:bg-[#FF5500]/20 selection:text-[#FF5500] overflow-x-hidden">
+    <div className="min-h-screen bg-[#FAFBFC] flex flex-col font-['Outfit',sans-serif] selection:bg-[#FF5500]/20 selection:text-[#FF5500] overflow-x-hidden">
       {/* Enlarged Responsive Navbar */}
       <PublicNavbar />
 

@@ -31,7 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body className="h-full min-h-full flex flex-col font-['n8n_Baumer_Uniwidth','Geist','Outfit',sans-serif] bg-[#F8FAFC] bg-dot-grid" suppressHydrationWarning>{children}</body>
+      <body className="h-full min-h-full flex flex-col font-['n8n_Baumer_Uniwidth','Geist','Outfit',sans-serif] bg-[#F8FAFC]" suppressHydrationWarning>{children}</body>
     </html>
   );
 }

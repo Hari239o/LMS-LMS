@@ -27,7 +27,7 @@ export default function GeonixaAuthBanner({ pageType = "signup" }: GeonixaAuthBa
       />
       
       {/* Dot pattern */}
-      <div className="pointer-events-none absolute inset-0 bg-dot-grid-subtle opacity-50" />
+      <div className="pointer-events-none absolute inset-0 opacity-50" />
 
       {/* Main Content */}
       <div className="relative z-10">

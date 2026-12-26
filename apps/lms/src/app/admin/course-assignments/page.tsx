@@ -130,10 +130,10 @@ export default function AdminCourseAssignmentsPage() {
   };
 
   return (
-    <div className="flex h-screen h-[100dvh] bg-[#F8FAFC] bg-dot-grid font-['Outfit',sans-serif] overflow-hidden">
+    <div className="flex h-screen h-[100dvh] bg-[#F8FAFC] font-['Outfit',sans-serif] overflow-hidden">
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-[#F8FAFC] bg-dot-grid custom-scrollbar">
+      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-[#F8FAFC] custom-scrollbar">
         <AdminHeader
           title="Course Assignments & Allocations"
           subtitle="Grant isolated course access to verified mentors or enrolled students."

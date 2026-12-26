@@ -51,6 +51,7 @@ body {
   min-height: 100%;
   overflow-x: clip;
   background-color: #F8FAFC;
+  background-image: none;
   color: var(--foreground);
   font-family: var(--font-sans);
   margin: 0;
@@ -135,11 +136,6 @@ img, svg, video, canvas, audio, iframe, embed, object {
   overscroll-behavior-x: contain;
 }
 
-/* Clean solid surface background across all sections (dot grid removed) */
-.bg-dot-grid,
-.bg-dot-grid-subtle {
-  background-color: #F8FAFC;
-}
 
 /* Recessed Segmented Pill Control (Image 1 Feature) */
 .pill-track {

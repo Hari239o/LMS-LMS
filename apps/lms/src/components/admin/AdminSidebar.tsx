@@ -91,7 +91,7 @@ export default function AdminSidebar({ mobileOpen = false, onCloseMobile }: Admi
 
       {/* Sidebar Container with Image 2 Dot-Grid Matrix */}
       <aside className={`
-        fixed top-0 bottom-0 left-0 z-50 w-[260px] h-screen h-[100dvh] bg-[#F8FAFC] bg-dot-grid border-r border-[#E2E8F0] flex flex-col font-['n8n_Baumer_Uniwidth','Geist','Outfit',sans-serif] shrink-0 select-none
+        fixed top-0 bottom-0 left-0 z-50 w-[260px] h-screen h-[100dvh] bg-[#F8FAFC] border-r border-[#E2E8F0] flex flex-col font-['n8n_Baumer_Uniwidth','Geist','Outfit',sans-serif] shrink-0 select-none
         transition-transform duration-200 ease-in-out
         ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
         lg:translate-x-0 lg:sticky lg:top-0

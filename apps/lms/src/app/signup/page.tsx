@@ -102,7 +102,7 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="min-h-screen min-h-[100dvh] w-full flex flex-col items-center justify-center p-4 sm:p-6 md:p-10 bg-[#FAFBFC] bg-dot-grid-subtle font-['Outfit',sans-serif] relative overflow-x-hidden">
+    <div className="min-h-screen min-h-[100dvh] w-full flex flex-col items-center justify-center p-4 sm:p-6 md:p-10 bg-[#FAFBFC] font-['Outfit',sans-serif] relative overflow-x-hidden">
       {/* Ambient background glows */}
       <div 
         className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-4xl h-80 rounded-full blur-3xl opacity-20"

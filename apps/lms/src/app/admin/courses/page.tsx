@@ -851,10 +851,10 @@ export default function AdminCoursesPage() {
   };
 
   return (
-    <div className="flex h-screen h-[100dvh] bg-[#F8FAFC] bg-dot-grid font-['n8n_Baumer_Uniwidth','Geist','Outfit',sans-serif] overflow-hidden w-full max-w-full">
+    <div className="flex h-screen h-[100dvh] bg-[#F8FAFC] font-['n8n_Baumer_Uniwidth','Geist','Outfit',sans-serif] overflow-hidden w-full max-w-full">
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-[#F8FAFC] bg-dot-grid custom-scrollbar">
+      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-[#F8FAFC] custom-scrollbar">
         <AdminHeader
           title={
             activeSubCourse

@@ -133,7 +133,7 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
       )}
       
       {/* Sidebar with Image 2 Dot-Grid Matrix */}
-      <div className={`w-[260px] h-screen h-[100dvh] border-r border-[#E2E8F0] bg-[#F8FAFC] bg-dot-grid flex flex-col fixed left-0 top-0 z-50 overflow-hidden shrink-0 select-none transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
+      <div className={`w-[260px] h-screen h-[100dvh] border-r border-[#E2E8F0] bg-[#F8FAFC] flex flex-col fixed left-0 top-0 z-50 overflow-hidden shrink-0 select-none transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
         {/* Logo */}
         <div className="h-20 px-4 sm:px-5 shrink-0 border-b border-[#E2E8F0] flex justify-between items-center bg-white/90 backdrop-blur-md">
           <Link href={`/${role}`} className="flex items-center">

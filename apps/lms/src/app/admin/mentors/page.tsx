@@ -382,7 +382,7 @@ function AdminMentorsContent() {
   const incompleteMentors = mentors.filter((m) => (m.profileCompletion || 0) < 100);
 
   return (
-    <div className="flex h-screen h-[100dvh] w-full max-w-full bg-[#F8FAFC] bg-dot-grid font-['Outfit',sans-serif] overflow-hidden">
+    <div className="flex h-screen h-[100dvh] w-full max-w-full bg-[#F8FAFC] font-['Outfit',sans-serif] overflow-hidden">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed top-5 right-5 z-50 flex items-center gap-2 bg-[#0F172A] text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 animate-in fade-in slide-in-from-top-2 duration-200">
@@ -398,7 +398,7 @@ function AdminMentorsContent() {
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto overflow-x-hidden relative bg-[#F8FAFC] bg-dot-grid custom-scrollbar">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto overflow-x-hidden relative bg-[#F8FAFC] custom-scrollbar">
         <AdminHeader
           title="Mentor Access & KYC Verification"
           subtitle="Provide mentor email access, track 100% profile completion, and review verified credentials."

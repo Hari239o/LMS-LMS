@@ -175,7 +175,7 @@ export default function StudentSupport() {
   });
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] bg-dot-grid font-outfit flex">
+    <div className="min-h-screen bg-[#F8FAFC] font-outfit flex">
       <Sidebar role="student" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
       <main className="flex-1 lg:ml-[260px] flex flex-col h-screen overflow-y-auto w-full min-w-0 custom-scrollbar">

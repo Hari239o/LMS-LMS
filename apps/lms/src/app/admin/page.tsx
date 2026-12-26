@@ -382,12 +382,12 @@ export default function AdminDashboardPage() {
   );
 
   return (
-    <div className="flex h-screen h-[100dvh] w-full max-w-full bg-[#F8FAFC] bg-dot-grid font-['Outfit',sans-serif] overflow-hidden">
+    <div className="flex h-screen h-[100dvh] w-full max-w-full bg-[#F8FAFC] font-['Outfit',sans-serif] overflow-hidden">
       {/* Sidebar - fixed and non-wobbling */}
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
       {/* Main Content Area - strictly locked horizontal width */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto overflow-x-hidden relative bg-[#F8FAFC] bg-dot-grid custom-scrollbar">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto overflow-x-hidden relative bg-[#F8FAFC] custom-scrollbar">
         <AdminHeader
           title="Platform Operations Dashboard"
           subtitle="Real-time control tower for courses, mentors, payouts and MongoDB storage."
