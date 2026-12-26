@@ -812,347 +812,347 @@ function AdminUsersContent() {
           }
         />
 
-        <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto overflow-x-hidden min-w-0">
-          {/* Unified Controls & Sub-Navigation Bar */}
-          <div className="p-4 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm flex flex-col lg:flex-row items-center justify-between gap-4">
-            {/* View Switcher Segmented Control */}
-            <div className="flex items-center p-1 bg-[#F1F5F9] rounded-xl w-full lg:w-auto">
-              <button
-                type="button"
-                onClick={() => setViewMode("individual")}
-                className={`flex-1 lg:flex-none px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 ${
-                  viewMode === "individual"
-                    ? "bg-white text-[#FF5500] shadow-sm"
-                    : "text-[#64748B] hover:text-[#0F172A]"
-                }`}
-              >
-                <Users className="w-3.5 h-3.5" />
-                <span>Individual Students ({students.length})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("batches")}
-                className={`flex-1 lg:flex-none px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 ${
-                  viewMode === "batches"
-                    ? "bg-white text-indigo-600 shadow-sm"
-                    : "text-[#64748B] hover:text-[#0F172A]"
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>Course Batches & Cohorts ({batches.length})</span>
-              </button>
-            </div>
-
-            {/* Right Tools: Search & Dropdowns */}
-            <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto justify-end">
-              <div className="relative flex-1 sm:w-64 min-w-[200px]">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#94A3B8]" />
-                <input
-                  type="text"
-                  placeholder="Search student, course, batch..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-7 py-2 bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#FF5500] focus:bg-white rounded-xl text-xs text-[#0F172A] outline-none transition-colors"
-                />
-                {searchQuery && (
+        <main className="p-4 sm:p-6 lg:p-8 space-y-5 max-w-[1600px] w-full mx-auto overflow-x-hidden min-w-0">
+          {/* Unified Directory Container (Toolbar + Table / Batches) */}
+          <div className="bg-white border border-[#E2E8F0] rounded-2xl shadow-sm overflow-hidden">
+            {/* Integrated Controls & Sub-Navigation Bar */}
+            <div className="p-4 sm:px-6 sm:py-4 border-b border-[#E2E8F0]/80 bg-[#FAFBFC]/60 flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
+              {/* View Switcher Segmented Control */}
+              <div className="flex items-center gap-3 flex-wrap">
+                <div className="flex items-center p-1 bg-[#F1F5F9] rounded-xl w-full sm:w-auto border border-[#E2E8F0]/60">
                   <button
-                    onClick={() => setSearchQuery("")}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    type="button"
+                    onClick={() => setViewMode("individual")}
+                    className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                      viewMode === "individual"
+                        ? "bg-white text-[#FF5500] shadow-xs ring-1 ring-slate-200/70"
+                        : "text-[#64748B] hover:text-[#0F172A]"
+                    }`}
                   >
-                    <X className="w-3 h-3" />
+                    <Users className="w-3.5 h-3.5" />
+                    <span>Individual Students ({students.length})</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("batches")}
+                    className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                      viewMode === "batches"
+                        ? "bg-white text-indigo-600 shadow-xs ring-1 ring-slate-200/70"
+                        : "text-[#64748B] hover:text-[#0F172A]"
+                    }`}
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>Course Batches & Cohorts ({batches.length})</span>
+                  </button>
+                </div>
+
+                {viewMode === "individual" && (
+                  <span className="text-[11px] font-bold text-[#475569] bg-white border border-[#E2E8F0] px-2.5 py-1.5 rounded-xl whitespace-nowrap">
+                    Showing {filteredStudents.length} {filteredStudents.length === 1 ? "Student" : "Students"}
+                  </span>
                 )}
               </div>
 
-              {viewMode === "individual" && (
-                <>
-                  <select
-                    value={batchFilter}
-                    onChange={(e) => setBatchFilter(e.target.value)}
-                    className="px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#475569] outline-none"
-                  >
-                    <option value="ALL">All Batches</option>
-                    <option value="UNASSIGNED">Unassigned Batch</option>
-                    {existingBatchNames.map((b) => (
-                      <option key={b} value={b}>{b}</option>
-                    ))}
-                  </select>
-
-                  <select
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                    className="px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#475569] outline-none"
-                  >
-                    <option value="ALL">All Statuses</option>
-                    <option value="Active">Active</option>
-                    <option value="Suspended">Suspended</option>
-                  </select>
-                </>
-              )}
-
-              <button
-                type="button"
-                onClick={() => loadData(true)}
-                title="Refresh student data"
-                className="p-2 border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-slate-100 rounded-xl text-slate-600 transition-colors"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-[#FF5500]" : ""}`} />
-              </button>
-            </div>
-          </div>
-
-          {/* VIEW 1: INDIVIDUAL STUDENTS DIRECTORY */}
-          {viewMode === "individual" && (
-            <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                <div>
-                  <h3 className="text-sm font-extrabold text-[#0F172A]">Enrolled Student Directory</h3>
-                  <p className="text-xs text-[#64748B]">Active students who have registered. Assign live courses and organize them into learning batches.</p>
+              {/* Right Tools: Search & Dropdowns */}
+              <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
+                <div className="relative flex-1 sm:flex-none sm:w-64 min-w-[200px]">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#94A3B8]" />
+                  <input
+                    type="text"
+                    placeholder="Search student, course, batch..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-7 py-2 bg-white border border-[#E2E8F0] focus:border-[#FF5500] focus:ring-2 focus:ring-[#FF5500]/15 rounded-xl text-xs text-[#0F172A] outline-none transition-all"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
                 </div>
-                <span className="text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-xl self-start sm:self-auto">
-                  Showing {filteredStudents.length} Students
-                </span>
-              </div>
 
-              {loading ? (
-                <div className="py-16 text-center text-xs text-slate-400">Loading student directory from MongoDB Atlas...</div>
-              ) : students.length === 0 ? (
-                <div className="py-16 text-center space-y-3 bg-[#F8FAFC] rounded-2xl border border-dashed border-[#E2E8F0]">
-                  <div className="w-12 h-12 rounded-2xl bg-orange-50 text-[#FF5500] flex items-center justify-center mx-auto">
-                    <GraduationCap className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-extrabold text-[#0F172A]">No Registered Students Yet</h4>
-                    <p className="text-xs text-[#64748B] mt-1 max-w-md mx-auto">
-                      Learners who sign up through the registration portal will appear here automatically in real-time. You can then assign them live catalog courses and organize them into learning batches.
-                    </p>
-                  </div>
-                </div>
-              ) : filteredStudents.length === 0 ? (
-                <div className="py-16 text-center text-xs text-slate-400 space-y-2">
-                  <p>No students found matching your filters.</p>
-                  <button
-                    onClick={() => { setSearchQuery(""); setStatusFilter("ALL"); setBatchFilter("ALL"); }}
-                    className="text-[#FF5500] font-bold hover:underline"
-                  >
-                    Reset all filters
-                  </button>
-                </div>
-              ) : (
-                <div className="overflow-x-auto w-full">
-                  <table className="w-full text-left text-xs min-w-[820px]">
-                    <thead>
-                      <tr className="border-b border-[#F1F5F9] text-[#64748B] font-bold text-[11px] uppercase tracking-wider">
-                        <th className="pb-3 pl-2">Student</th>
-                        <th className="pb-3">Registered Date</th>
-                        <th className="pb-3">Assigned Sub-Course</th>
-                        <th className="pb-3">Main Course</th>
-                        <th className="pb-3">Learning Meter</th>
-                        <th className="pb-3">Status</th>
-                        <th className="pb-3 text-right pr-2">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#F8FAFC]">
-                      {filteredStudents.map((s) => {
-                        const avatarSrc = getStudentAvatar(s);
-                        const initials = getStudentInitials(s.name);
-                        const gradient = getAvatarGradient(s.name || s.email);
-                        const stuId = (s.studentIdNumber || s.id.slice(-5)).toUpperCase();
-                        const mainCourses = getStudentMainCourses(s, courses);
-                        const subCourses = getStudentSubCourses(s, courses);
+                {viewMode === "individual" && (
+                  <>
+                    <select
+                      value={batchFilter}
+                      onChange={(e) => setBatchFilter(e.target.value)}
+                      className="px-3 py-2 bg-white border border-[#E2E8F0] focus:border-[#FF5500] rounded-xl text-xs font-semibold text-[#475569] outline-none cursor-pointer"
+                    >
+                      <option value="ALL">All Batches</option>
+                      <option value="UNASSIGNED">Unassigned Batch</option>
+                      {existingBatchNames.map((b) => (
+                        <option key={b} value={b}>{b}</option>
+                      ))}
+                    </select>
 
-                        return (
-                          <tr key={s.id} className="hover:bg-[#F8FAFC] transition-colors group">
-                            {/* Student Profile Photo & Basic Identity */}
-                            <td className="py-3.5 pl-2">
-                              <div className="flex items-center gap-3">
-                                <div className="relative shrink-0">
-                                  {avatarSrc ? (
-                                    /* eslint-disable-next-line @next/next/no-img-element */
-                                    <img 
-                                      src={avatarSrc} 
-                                      alt={s.name} 
-                                      className="w-10 h-10 rounded-full object-cover border-2 border-white shadow-xs ring-1 ring-slate-200"
-                                      onError={(e) => {
-                                        (e.target as HTMLElement).style.display = 'none';
-                                      }}
-                                    />
-                                  ) : (
-                                    <div className={`w-10 h-10 rounded-full bg-gradient-to-br ${gradient} text-white font-extrabold text-xs flex items-center justify-center shadow-xs ring-1 ring-white`}>
-                                      {initials}
-                                    </div>
-                                  )}
-                                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full" title="Active Student" />
-                                </div>
-                                <div className="space-y-0.5">
-                                  <div className="flex items-center gap-1.5">
-                                    <p className="font-extrabold text-[#0F172A]">
-                                      {s.name}
-                                    </p>
-                                    <span className="px-1.5 py-0.2 bg-slate-100 text-slate-500 font-mono text-[9px] font-bold rounded">
-                                      #{stuId}
-                                    </span>
-                                  </div>
-                                  <p className="text-[11px] text-[#64748B]">
-                                    {s.email}
-                                  </p>
-                                </div>
-                              </div>
-                            </td>
+                    <select
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value)}
+                      className="px-3 py-2 bg-white border border-[#E2E8F0] focus:border-[#FF5500] rounded-xl text-xs font-semibold text-[#475569] outline-none cursor-pointer"
+                    >
+                      <option value="ALL">All Statuses</option>
+                      <option value="Active">Active</option>
+                      <option value="Suspended">Suspended</option>
+                    </select>
+                  </>
+                )}
 
-                            {/* Registered Date */}
-                            <td className="py-3.5">
-                              <span className="px-2.5 py-1 bg-slate-100 text-slate-700 font-semibold text-[11px] rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap">
-                                <Calendar className="w-3 h-3 text-slate-400" />
-                                {formatRegistrationDate(s)}
-                              </span>
-                            </td>
-
-                            {/* Assigned Sub-Course */}
-                            <td className="py-3.5">
-                              {subCourses.length > 0 ? (
-                                <div className="flex flex-wrap gap-1.5 max-w-xs">
-                                  {subCourses.map((bName) => (
-                                    <span 
-                                      key={bName}
-                                      className="px-2.5 py-1 bg-slate-100 border border-slate-200 text-slate-700 font-medium text-[11px] rounded-lg inline-block"
-                                    >
-                                      {bName}
-                                    </span>
-                                  ))}
-                                </div>
-                              ) : (
-                                <span className="px-2 py-0.5 bg-slate-100 border border-slate-200 text-slate-500 text-[10px] font-medium rounded-md inline-flex items-center gap-1">
-                                  Unassigned
-                                </span>
-                              )}
-                            </td>
-
-                            {/* Main Course */}
-                            <td className="py-3.5">
-                              <div className="flex flex-wrap gap-1.5 max-w-xs">
-                                {mainCourses.length > 0 ? (
-                                  mainCourses.map((cName) => (
-                                    <span 
-                                      key={cName} 
-                                      className="px-2.5 py-1 bg-slate-100 border border-slate-200 text-slate-700 font-medium text-[11px] rounded-lg inline-block"
-                                    >
-                                      {cName}
-                                    </span>
-                                  ))
-                                ) : (
-                                  <span className="text-[11px] text-slate-400 italic font-medium">
-                                    No course assigned
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-
-                            {/* Learning Meter */}
-                            <td className="py-3.5">
-                              <div className="space-y-1">
-                                <span className="text-xs font-bold text-[#0F172A]">{s.learningHours || 0} hrs</span>
-                                <div className="w-20 bg-slate-100 h-1.5 rounded-full overflow-hidden">
-                                  <div 
-                                    className="bg-slate-400 h-full rounded-full transition-all"
-                                    style={{ width: `${Math.min(100, Math.max(5, ((s.learningHours || 0) / 100) * 100))}%` }} 
-                                  />
-                                </div>
-                              </div>
-                            </td>
-
-                            {/* Status */}
-                            <td className="py-3.5">
-                              <button
-                                onClick={() => handleToggleStudentStatus(s.id, s.status || "Active")}
-                                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all inline-flex items-center gap-1.5 ${
-                                  s.status === "Active" 
-                                    ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200" 
-                                    : "bg-red-100 text-red-700 hover:bg-red-200"
-                                }`}
-                                title="Click to toggle status"
-                              >
-                                <span className={`w-1.5 h-1.5 rounded-full ${s.status === "Active" ? "bg-emerald-500" : "bg-red-500"}`} />
-                                {s.status || "Active"}
-                              </button>
-                            </td>
-
-                            {/* Action Buttons */}
-                            <td className="py-3.5 text-right pr-2">
-                              <div className="flex items-center justify-end">
-                                <button
-                                  onClick={() => openAssignModal(s)}
-                                  className="px-3.5 py-1.5 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow-sm hover:shadow active:scale-95 transition-all whitespace-nowrap"
-                                  title="Add or assign courses without disturbing existing enrollments"
-                                >
-                                  <Plus className="w-3.5 h-3.5" />
-                                  <span>{mainCourses.length > 0 ? "Add Course" : "Assign Course"}</span>
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* VIEW 2: COURSE BATCHES & COHORTS */}
-          {viewMode === "batches" && (
-            <div className="space-y-6">
-              {/* Batches Header */}
-              <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h3 className="text-sm font-extrabold text-[#0F172A]">Course Batches & Learning Cohorts</h3>
-                  <p className="text-xs text-[#64748B]">Group students who take the same course into collaborative learning cohorts.</p>
-                </div>
                 <button
-                  onClick={() => {
-                    const defaultCourse = courses[0]?.name || courses[0]?.title || "web development";
-                    setNewBatchCourseName(defaultCourse);
-                    setNewBatchName(`${defaultCourse} - Batch Beta`);
-                    setCreateBatchModalOpen(true);
-                  }}
-                  className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-sm self-start sm:self-auto"
+                  type="button"
+                  onClick={() => loadData(true)}
+                  title="Refresh student data"
+                  className="p-2 border border-[#E2E8F0] bg-white hover:bg-slate-50 rounded-xl text-slate-600 transition-colors cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Create New Batch</span>
+                  <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-[#FF5500]" : ""}`} />
                 </button>
               </div>
+            </div>
 
-              {/* Batch Cards Grid */}
-              {batches.length === 0 ? (
-                <div className="p-16 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm text-center space-y-4">
-                  <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
-                    <Layers className="w-6 h-6" />
+            {/* VIEW 1: INDIVIDUAL STUDENTS TABLE */}
+            {viewMode === "individual" && (
+              <div>
+                {loading ? (
+                  <div className="py-16 text-center text-xs text-slate-400">Loading student directory from MongoDB Atlas...</div>
+                ) : students.length === 0 ? (
+                  <div className="m-6 py-16 text-center space-y-3 bg-[#F8FAFC] rounded-2xl border border-dashed border-[#E2E8F0]">
+                    <div className="w-12 h-12 rounded-2xl bg-orange-50 text-[#FF5500] flex items-center justify-center mx-auto">
+                      <GraduationCap className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-extrabold text-[#0F172A]">No Registered Students Yet</h4>
+                      <p className="text-xs text-[#64748B] mt-1 max-w-md mx-auto">
+                        Learners who sign up through the registration portal will appear here automatically in real-time. You can then assign them live catalog courses and organize them into learning batches.
+                      </p>
+                    </div>
                   </div>
+                ) : filteredStudents.length === 0 ? (
+                  <div className="py-16 text-center text-xs text-slate-400 space-y-2">
+                    <p>No students found matching your filters.</p>
+                    <button
+                      onClick={() => { setSearchQuery(""); setStatusFilter("ALL"); setBatchFilter("ALL"); }}
+                      className="text-[#FF5500] font-bold hover:underline cursor-pointer"
+                    >
+                      Reset all filters
+                    </button>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto w-full">
+                    <table className="w-full text-left text-xs min-w-[860px] border-collapse">
+                      <thead>
+                        <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#64748B] font-bold text-[11px] uppercase tracking-wider">
+                          <th className="py-3.5 pl-6 pr-3">Student</th>
+                          <th className="py-3.5 px-3">Registered Date</th>
+                          <th className="py-3.5 px-3">Assigned Sub-Course</th>
+                          <th className="py-3.5 px-3">Main Course</th>
+                          <th className="py-3.5 px-3">Learning Meter</th>
+                          <th className="py-3.5 px-3">Status</th>
+                          <th className="py-3.5 pl-3 pr-6 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#F1F5F9]">
+                        {filteredStudents.map((s) => {
+                          const avatarSrc = getStudentAvatar(s);
+                          const initials = getStudentInitials(s.name);
+                          const gradient = getAvatarGradient(s.name || s.email);
+                          const stuId = (s.studentIdNumber || s.id.slice(-5)).toUpperCase();
+                          const mainCourses = getStudentMainCourses(s, courses);
+                          const subCourses = getStudentSubCourses(s, courses);
+
+                          return (
+                            <tr key={s.id} className="hover:bg-[#F8FAFC]/90 transition-colors group">
+                              {/* Student Profile Photo & Basic Identity */}
+                              <td className="py-4 pl-6 pr-3 align-middle">
+                                <div className="flex items-center gap-3">
+                                  <div className="relative shrink-0">
+                                    {avatarSrc ? (
+                                      /* eslint-disable-next-line @next/next/no-img-element */
+                                      <img 
+                                        src={avatarSrc} 
+                                        alt={s.name} 
+                                        className="w-10 h-10 rounded-full object-cover border-2 border-white shadow-xs ring-1 ring-slate-200"
+                                        onError={(e) => {
+                                          (e.target as HTMLElement).style.display = 'none';
+                                        }}
+                                      />
+                                    ) : (
+                                      <div className={`w-10 h-10 rounded-full bg-gradient-to-br ${gradient} text-white font-extrabold text-xs flex items-center justify-center shadow-xs ring-1 ring-white`}>
+                                        {initials}
+                                      </div>
+                                    )}
+                                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full" title="Active Student" />
+                                  </div>
+                                  <div className="space-y-0.5">
+                                    <div className="flex items-center gap-1.5">
+                                      <p className="font-extrabold text-[#0F172A]">
+                                        {s.name}
+                                      </p>
+                                      <span className="px-1.5 py-0.5 bg-slate-100 text-slate-500 font-mono text-[10px] font-bold rounded-md">
+                                        #{stuId}
+                                      </span>
+                                    </div>
+                                    <p className="text-[11px] text-[#64748B]">
+                                      {s.email}
+                                    </p>
+                                  </div>
+                                </div>
+                              </td>
+
+                              {/* Registered Date */}
+                              <td className="py-4 px-3 align-middle">
+                                <span className="px-2.5 py-1.5 bg-[#F8FAFC] border border-[#E2E8F0]/80 text-slate-700 font-semibold text-[11px] rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap">
+                                  <Calendar className="w-3 h-3 text-slate-400" />
+                                  {formatRegistrationDate(s)}
+                                </span>
+                              </td>
+
+                              {/* Assigned Sub-Course */}
+                              <td className="py-4 px-3 align-middle">
+                                {subCourses.length > 0 ? (
+                                  <div className="flex flex-wrap gap-1.5 max-w-xs">
+                                    {subCourses.map((bName) => (
+                                      <span 
+                                        key={bName}
+                                        className="px-2.5 py-1 bg-[#F8FAFC] border border-[#E2E8F0] text-slate-700 font-semibold text-[11px] rounded-lg inline-block"
+                                      >
+                                        {bName}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span className="px-2 py-0.5 bg-slate-100 border border-slate-200 text-slate-500 text-[10px] font-medium rounded-md inline-flex items-center gap-1">
+                                    Unassigned
+                                  </span>
+                                )}
+                              </td>
+
+                              {/* Main Course */}
+                              <td className="py-4 px-3 align-middle">
+                                <div className="flex flex-wrap gap-1.5 max-w-xs">
+                                  {mainCourses.length > 0 ? (
+                                    mainCourses.map((cName) => (
+                                      <span 
+                                        key={cName} 
+                                        className="px-2.5 py-1 bg-orange-50/70 border border-orange-200/70 text-[#C2410C] font-semibold text-[11px] rounded-lg inline-block"
+                                      >
+                                        {cName}
+                                      </span>
+                                    ))
+                                  ) : (
+                                    <span className="text-[11px] text-slate-400 italic font-medium">
+                                      No course assigned
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+
+                              {/* Learning Meter */}
+                              <td className="py-4 px-3 align-middle">
+                                <div className="space-y-1.5">
+                                  <span className="text-xs font-bold text-[#0F172A]">{s.learningHours || 0} hrs</span>
+                                  <div className="w-24 bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                                    <div 
+                                      className="bg-[#FF5500] h-full rounded-full transition-all"
+                                      style={{ width: `${Math.min(100, Math.max(6, ((s.learningHours || 0) / 100) * 100))}%` }} 
+                                    />
+                                  </div>
+                                </div>
+                              </td>
+
+                              {/* Status */}
+                              <td className="py-4 px-3 align-middle">
+                                <button
+                                  onClick={() => handleToggleStudentStatus(s.id, s.status || "Active")}
+                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+                                    s.status === "Active" 
+                                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200/70 hover:bg-emerald-100" 
+                                      : "bg-red-50 text-red-700 border border-red-200/70 hover:bg-red-100"
+                                  }`}
+                                  title="Click to toggle status"
+                                >
+                                  <span className={`w-1.5 h-1.5 rounded-full ${s.status === "Active" ? "bg-emerald-500" : "bg-red-500"}`} />
+                                  {s.status || "Active"}
+                                </button>
+                              </td>
+
+                              {/* Action Buttons */}
+                              <td className="py-4 pl-3 pr-6 text-right align-middle">
+                                <div className="flex items-center justify-end">
+                                  <button
+                                    onClick={() => openAssignModal(s)}
+                                    className="px-3.5 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow-xs hover:shadow active:scale-95 transition-all whitespace-nowrap cursor-pointer"
+                                    title="Add or assign courses without disturbing existing enrollments"
+                                  >
+                                    <Plus className="w-3.5 h-3.5" />
+                                    <span>{mainCourses.length > 0 ? "Add Course" : "Assign Course"}</span>
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* VIEW 2: COURSE BATCHES & COHORTS */}
+            {viewMode === "batches" && (
+              <div className="p-4 sm:p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#F1F5F9]">
                   <div>
-                    <h4 className="text-sm font-extrabold text-[#0F172A]">No Course Batches Created Yet</h4>
-                    <p className="text-xs text-[#64748B] mt-1 max-w-md mx-auto">
-                      Organize your students into collaborative learning cohorts and batches. Click below to configure your first batch.
-                    </p>
+                    <h3 className="text-sm font-extrabold text-[#0F172A]">Course Batches & Learning Cohorts</h3>
+                    <p className="text-xs text-[#64748B]">Group students who take the same course into collaborative learning cohorts.</p>
                   </div>
                   <button
                     onClick={() => {
                       const defaultCourse = courses[0]?.name || courses[0]?.title || "web development";
                       setNewBatchCourseName(defaultCourse);
-                      setNewBatchName(`${defaultCourse} - Batch 1`);
+                      setNewBatchName(`${defaultCourse} - Batch Beta`);
                       setCreateBatchModalOpen(true);
                     }}
-                    className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 transition-all shadow-sm active:scale-95"
+                    className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-xs self-start sm:self-auto cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Create First Batch</span>
+                    <span>Create New Batch</span>
                   </button>
                 </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {batches.map((b) => {
-                  return (
-                    <div key={b.id || b.name} className="p-5 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm hover:border-indigo-200 transition-all flex flex-col justify-between">
+
+                {/* Batch Cards Grid */}
+                {batches.length === 0 ? (
+                  <div className="p-14 bg-[#F8FAFC] border border-dashed border-[#E2E8F0] rounded-2xl text-center space-y-4">
+                    <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
+                      <Layers className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-extrabold text-[#0F172A]">No Course Batches Created Yet</h4>
+                      <p className="text-xs text-[#64748B] mt-1 max-w-md mx-auto">
+                        Organize your students into collaborative learning cohorts and batches. Click below to configure your first batch.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => {
+                        const defaultCourse = courses[0]?.name || courses[0]?.title || "web development";
+                        setNewBatchCourseName(defaultCourse);
+                        setNewBatchName(`${defaultCourse} - Batch 1`);
+                        setCreateBatchModalOpen(true);
+                      }}
+                      className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Create First Batch</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  {batches.map((b) => {
+                    return (
+                      <div key={b.id || b.name} className="p-5 bg-[#FAFBFC]/60 border border-[#E2E8F0] rounded-2xl hover:border-indigo-200 hover:bg-white transition-all flex flex-col justify-between">
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <div>
@@ -1261,6 +1261,7 @@ function AdminUsersContent() {
               )}
             </div>
           )}
+          </div>
         </main>
       </div>
 
