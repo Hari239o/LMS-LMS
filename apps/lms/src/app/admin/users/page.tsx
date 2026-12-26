@@ -30,7 +30,8 @@ import {
   AlertCircle,
   GraduationCap,
   Calendar,
-  Trash2
+  Trash2,
+  Check
 } from "lucide-react";
 
 interface StudentUser {
@@ -122,7 +123,7 @@ function AdminUsersContent() {
   const [selectedCourseName, setSelectedCourseName] = useState("");
   const [selectedCourseId, setSelectedCourseId] = useState("");
   const [selectedBatches, setSelectedBatches] = useState<Array<{ name: string; folderId?: string }>>([]);
-  const [showSubCoursePopup, setShowSubCoursePopup] = useState(false);
+  const [assignCourseSearch, setAssignCourseSearch] = useState("");
   const [isCustomBatch, setIsCustomBatch] = useState(false);
   const [customBatchInput, setCustomBatchInput] = useState("");
   const [assigningLoading, setAssigningLoading] = useState(false);
@@ -458,9 +459,6 @@ function AdminUsersContent() {
     } else {
       setSelectedBatches([]);
     }
-
-    // Automatically trigger the sub-courses popup when course is selected!
-    setShowSubCoursePopup(true);
   };
 
   const toggleSubCourseBatch = (batchName: string, folderId?: string) => {
@@ -491,7 +489,7 @@ function AdminUsersContent() {
     setSelectedCourseId(cId);
     setIsCustomBatch(false);
     setCustomBatchInput("");
-    setShowSubCoursePopup(false);
+    setAssignCourseSearch("");
 
     // Look up initial subcourses for this candidate
     const subList: Array<{ name: string; folderId?: string }> = [];
@@ -620,7 +618,6 @@ function AdminUsersContent() {
     }
     if (batchesToAssign.length === 0) {
       alert("Please select at least one Sub-Course / Batch.");
-      setShowSubCoursePopup(true);
       return;
     }
 
@@ -655,7 +652,6 @@ function AdminUsersContent() {
 
       showToast(`Successfully assigned "${selectedCourseName}" (${batchesToAssign.map((b) => b.name).join(", ")}) to ${targetStudent.name}!`);
       setAssignModalOpen(false);
-      setShowSubCoursePopup(false);
       await loadData();
     } catch (err: unknown) {
       console.error(err);
@@ -1235,44 +1231,75 @@ function AdminUsersContent() {
         </div>
       </div>
 
-      {/* ASSIGN COURSE & REVOKE MODAL (PLAIN & SIMPLE THEME) */}
+      {/* ADVANCED COURSE & SUB-COURSE ENROLLMENT WORKSPACE MODAL */}
       {assignModalOpen && targetStudent && (() => {
         const activeMainCourses = getStudentMainCourses(targetStudent, courses);
         const activeSubCourses = getStudentSubCourses(targetStudent, courses);
+        const avatarSrc = getStudentAvatar(targetStudent);
+        const initials = getStudentInitials(targetStudent.name);
+        const avatarGrad = getAvatarGradient(targetStudent.name || targetStudent.email);
+        const stuId = (targetStudent.studentIdNumber || targetStudent.id.slice(-5)).toUpperCase();
+        const filteredAssignCourses = courses.filter((c) => {
+          const label = (c.name || c.title || "").toLowerCase();
+          return !assignCourseSearch.trim() || label.includes(assignCourseSearch.toLowerCase());
+        });
+        const totalSelectedCount =
+          selectedBatches.length +
+          (isCustomBatch && customBatchInput.trim() && !selectedBatches.some((b) => b.name.toLowerCase() === customBatchInput.trim().toLowerCase()) ? 1 : 0);
 
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
-            <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
-              
-              {/* Modal Header (Plain) */}
-              <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Assign &amp; Manage Courses
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Student: <span className="font-semibold text-slate-700">{targetStudent.name}</span> ({targetStudent.email})
-                  </p>
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/35 backdrop-blur-sm animate-in fade-in duration-150">
+            <div className="bg-white/95 backdrop-blur-xl rounded-3xl shadow-[0_28px_70px_-15px_rgba(15,23,42,0.2)] border border-white ring-1 ring-slate-200/80 max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
+
+              {/* Modal Header */}
+              <div className="px-5 py-4 sm:px-6 border-b border-slate-200/70 bg-white flex items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  {avatarSrc ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img src={avatarSrc} alt={targetStudent.name} className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0" />
+                  ) : (
+                    <div className={`w-10 h-10 rounded-full bg-gradient-to-br ${avatarGrad} text-white font-extrabold text-xs flex items-center justify-center shrink-0`}>
+                      {initials}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A] truncate">
+                        Manage Course Enrollment
+                      </h3>
+                      <span className="px-2 py-0.5 bg-[#FFF4ED] text-[#FF5500] border border-[#FFE0CC] rounded-full text-[10px] font-bold">
+                        {activeMainCourses.length} Active
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 truncate mt-0.5">
+                      <span className="font-bold text-slate-700">{targetStudent.name}</span> · #{stuId} · {targetStudent.email}
+                    </p>
+                  </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setAssignModalOpen(false)}
-                  className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              {/* Modal Scrollable Body */}
-              <div className="p-5 space-y-4 overflow-y-auto flex-1">
-                {/* ACTIVE ENROLLED COURSES (NO OUTER BOX, WITH DELETE ICON) */}
+              {/* Scrollable Workspace Body */}
+              <div className="p-5 sm:p-6 space-y-5 overflow-y-auto flex-1 bg-[#FAFBFD] custom-scrollbar">
+                {/* Active Enrolled Courses Bar */}
                 {activeMainCourses.length > 0 && (
-                  <div className="space-y-1.5 pb-3 border-b border-slate-100">
-                    <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-                      Active Enrolled Courses
-                    </span>
-
-                    <div className="divide-y divide-slate-100">
+                  <div className="p-4 bg-white border border-slate-200/80 rounded-2xl space-y-2.5 shadow-2xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                        <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
+                        <span>Active Enrolled Courses</span>
+                      </span>
+                      <span className="text-[11px] font-semibold text-slate-400">
+                        Click trash to revoke access
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
                       {activeMainCourses.map((cName, idx) => {
                         const batchDisplay = activeSubCourses[idx] || activeSubCourses[0] || "Standard Batch";
                         const isRevoking = revokingCourse === cName;
@@ -1280,13 +1307,12 @@ function AdminUsersContent() {
                         return (
                           <div
                             key={cName}
-                            className="flex items-center justify-between py-2 text-xs"
+                            className="inline-flex items-center gap-2 pl-3 pr-1.5 py-1.5 bg-[#FFFBF8] border border-[#FFD6BF] rounded-xl text-xs"
                           >
-                            <div className="flex items-center gap-2">
-                              <span className="font-semibold text-slate-900">{cName}</span>
-                              <span className="text-slate-500 text-[11px]">({batchDisplay})</span>
-                            </div>
-
+                            <span className="font-extrabold text-[#0F172A]">{cName}</span>
+                            <span className="px-2 py-0.5 bg-white border border-slate-200 rounded-md text-[10px] font-bold text-slate-600">
+                              {batchDisplay}
+                            </span>
                             <button
                               type="button"
                               onClick={(e) => {
@@ -1295,13 +1321,13 @@ function AdminUsersContent() {
                                 handleRevokeCourse(cName);
                               }}
                               disabled={isRevoking}
-                              className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors disabled:opacity-50 cursor-pointer"
-                              title={`Delete / Revoke ${cName}`}
+                              className="p-1 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
+                              title={`Revoke ${cName}`}
                             >
                               {isRevoking ? (
-                                <RefreshCw className="w-4 h-4 animate-spin text-red-500" />
+                                <RefreshCw className="w-3.5 h-3.5 animate-spin text-red-500" />
                               ) : (
-                                <Trash2 className="w-4 h-4" />
+                                <Trash2 className="w-3.5 h-3.5" />
                               )}
                             </button>
                           </div>
@@ -1311,108 +1337,101 @@ function AdminUsersContent() {
                   </div>
                 )}
 
-                {/* SINGLE COURSE SELECTION FORM */}
-                <form onSubmit={handleAssignCourseSubmit} id="subcourse-assign-form" className="space-y-3.5">
-                  <div className="pb-1 border-b border-slate-100">
-                    <span className="text-xs font-semibold text-slate-900 block">
-                      Assign Course &amp; Sub-Course
-                    </span>
-                  </div>
+                {/* Unified Two-Pane Interactive Course & Sub-Course Selector */}
+                <form onSubmit={handleAssignCourseSubmit} id="subcourse-assign-form" className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+                  {/* LEFT PANE: Course Track Selection */}
+                  <div className="md:col-span-5 bg-white border border-slate-200/80 rounded-2xl p-4 flex flex-col gap-3 shadow-2xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-[#0F172A] flex items-center gap-1.5">
+                        <BookOpen className="w-3.5 h-3.5 text-[#FF5500]" />
+                        <span>1. Select Course Track</span>
+                      </span>
+                      <span className="text-[10px] font-bold text-slate-400">{courses.length} Tracks</span>
+                    </div>
 
-                  {/* 1. Course Name Dropdown */}
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Course Name
-                    </label>
-                    <select
-                      value={selectedCourseName}
-                      onChange={(e) => handleCourseChange(e.target.value)}
-                      required
-                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-xs font-medium text-slate-900 outline-none focus:border-slate-500"
-                    >
-                      {courses.map((c) => {
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="Filter courses..."
+                        value={assignCourseSearch}
+                        onChange={(e) => setAssignCourseSearch(e.target.value)}
+                        className="w-full pl-8.5 pr-3 py-2 bg-[#FAFBFD] border border-slate-200 rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5 max-h-[250px] overflow-y-auto pr-1 custom-scrollbar">
+                      {filteredAssignCourses.map((c) => {
                         const cName = c.name || c.title || "Course";
+                        const isSelected = selectedCourseName.toLowerCase() === cName.toLowerCase();
                         const isAlready = activeMainCourses.some((amc) => amc.toLowerCase() === cName.toLowerCase());
+                        const folderCount = c.mentorFolders?.length || 0;
+
                         return (
-                          <option key={c.id || c._id || cName} value={cName}>
-                            {cName} {isAlready ? "(Enrolled)" : ""}
-                          </option>
+                          <button
+                            key={c.id || c._id || cName}
+                            type="button"
+                            onClick={() => handleCourseChange(cName)}
+                            className={`w-full text-left p-3 rounded-xl border transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                              isSelected
+                                ? "bg-[#FFF4ED] border-[#FF5500] shadow-2xs"
+                                : "bg-white hover:bg-slate-50/70 border-slate-200/80"
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <p className={`text-xs font-extrabold truncate ${isSelected ? "text-[#FF5500]" : "text-[#0F172A]"}`}>
+                                {cName}
+                              </p>
+                              <p className="text-[10px] text-slate-500 mt-0.5">
+                                {folderCount} {folderCount === 1 ? "Sub-Course" : "Sub-Courses"}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {isAlready && (
+                                <span className="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[9px] font-bold">
+                                  Enrolled
+                                </span>
+                              )}
+                              {isSelected && (
+                                <span className="w-5 h-5 rounded-full bg-[#FF5500] text-white flex items-center justify-center">
+                                  <Check className="w-3 h-3 stroke-[3]" />
+                                </span>
+                              )}
+                            </div>
+                          </button>
                         );
                       })}
-                    </select>
+                      {filteredAssignCourses.length === 0 && (
+                        <p className="py-6 text-center text-xs text-slate-400">No matching courses found.</p>
+                      )}
+                    </div>
                   </div>
 
-                  {/* 2. Selected Sub-Course(s) Display (Replaces 2nd stacked dropdown) */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-xs font-medium text-slate-700">
-                        Selected Sub-Course(s)
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => setShowSubCoursePopup(true)}
-                        className="text-xs text-blue-600 hover:text-blue-800 font-medium hover:underline"
-                      >
-                        {selectedBatches.length > 0 ? "Change Sub-Courses" : "+ Select Sub-Courses"}
-                      </button>
+                  {/* RIGHT PANE: Sub-Courses & Batches Inline Selector */}
+                  <div className="md:col-span-7 bg-white border border-slate-200/80 rounded-2xl p-4 flex flex-col gap-3 shadow-2xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-[#0F172A] flex items-center gap-1.5">
+                        <Layers className="w-3.5 h-3.5 text-[#FF5500]" />
+                        <span>2. Select Sub-Courses for {selectedCourseName || "Track"}</span>
+                      </span>
+                      {currentAvailableSubCourses.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (selectedBatches.length === currentAvailableSubCourses.length) {
+                              setSelectedBatches([]);
+                            } else {
+                              setSelectedBatches(currentAvailableSubCourses.map((f) => ({ name: f.name, folderId: f.id })));
+                            }
+                          }}
+                          className="text-[11px] font-bold text-[#FF5500] hover:underline cursor-pointer"
+                        >
+                          {selectedBatches.length === currentAvailableSubCourses.length ? "Clear All" : "Select All"}
+                        </button>
+                      )}
                     </div>
 
-                    {selectedBatches.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5 p-2.5 bg-slate-50 border border-slate-200 rounded-md">
-                        {selectedBatches.map((b) => (
-                          <span
-                            key={b.name}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-slate-300 rounded text-xs text-slate-800 font-medium shadow-2xs"
-                          >
-                            <span>{b.name}</span>
-                            <button
-                              type="button"
-                              onClick={() => toggleSubCourseBatch(b.name, b.folderId)}
-                              className="text-slate-400 hover:text-red-500 ml-0.5"
-                              title="Remove"
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    ) : (
-                      <div
-                        onClick={() => setShowSubCoursePopup(true)}
-                        className="p-3 bg-slate-50 border border-dashed border-slate-300 rounded-md text-xs text-slate-500 text-center cursor-pointer hover:bg-slate-100 transition-colors"
-                      >
-                        Click here to select sub-courses in popup
-                      </div>
-                    )}
-                  </div>
-                </form>
-              </div>
-
-              {/* SUB-COURSES POPUP DIALOG (CHECKBOX TYPE & FUNCTIONALITY) */}
-              {showSubCoursePopup && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150">
-                  <div className="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-150 flex flex-col max-h-[85vh]">
-                    {/* Popup Header */}
-                    <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
-                      <div>
-                        <h4 className="text-sm font-bold text-slate-900">
-                          Select Sub-Courses for {selectedCourseName}
-                        </h4>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          Select the sub-courses / batches using the checkboxes below
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setShowSubCoursePopup(false)}
-                        className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    {/* Checkboxes List */}
-                    <div className="p-5 overflow-y-auto space-y-2.5 flex-1">
+                    <div className="space-y-2 max-h-[210px] overflow-y-auto pr-1 custom-scrollbar">
                       {currentAvailableSubCourses.length > 0 ? (
                         currentAvailableSubCourses.map((f) => {
                           const isChecked = selectedBatches.some(
@@ -1420,105 +1439,106 @@ function AdminUsersContent() {
                           );
 
                           return (
-                            <label
+                            <button
                               key={f.id || f.name}
-                              className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-all ${
+                              type="button"
+                              onClick={() => toggleSubCourseBatch(f.name, f.id)}
+                              className={`w-full text-left flex items-center justify-between gap-3 p-3 rounded-xl border transition-all cursor-pointer ${
                                 isChecked
-                                  ? "border-slate-800 bg-slate-50 text-slate-900 font-medium shadow-xs"
-                                  : "border-slate-200 bg-white hover:border-slate-300 text-slate-700"
+                                  ? "border-[#FF5500] bg-[#FFF8F4] shadow-2xs"
+                                  : "border-slate-200/80 bg-white hover:border-slate-300"
                               }`}
                             >
-                              <input
-                                type="checkbox"
-                                checked={isChecked}
-                                onChange={() => toggleSubCourseBatch(f.name, f.id)}
-                                className="w-4 h-4 rounded text-slate-900 border-slate-300 focus:ring-slate-900 cursor-pointer accent-slate-900"
-                              />
-                              <div className="flex-1 min-w-0">
-                                <p className="text-xs">{f.name}</p>
-                                <p className="text-[11px] text-slate-500 font-normal mt-0.5">
-                                  {f.mentorName || "Faculty"} {f.classesCount !== undefined ? `· ${f.classesCount} ${f.classesCount === 1 ? "Class" : "Classes"}` : ""}
-                                </p>
+                              <div className="flex items-center gap-3 min-w-0">
+                                <span
+                                  className={`w-5 h-5 rounded-lg flex items-center justify-center border transition-colors shrink-0 ${
+                                    isChecked
+                                      ? "bg-[#FF5500] border-[#FF5500] text-white"
+                                      : "bg-white border-slate-300 text-transparent"
+                                  }`}
+                                >
+                                  <Check className="w-3.5 h-3.5 stroke-[3]" />
+                                </span>
+                                <div className="min-w-0">
+                                  <p className={`text-xs font-extrabold truncate ${isChecked ? "text-[#0F172A]" : "text-slate-700"}`}>
+                                    {f.name}
+                                  </p>
+                                  <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                                    Mentor: {f.mentorName || "Faculty"} {f.classesCount !== undefined ? `· ${f.classesCount} ${f.classesCount === 1 ? "Class" : "Classes"}` : ""}
+                                  </p>
+                                </div>
                               </div>
-                            </label>
+                              {isChecked && (
+                                <span className="px-2 py-0.5 bg-white border border-[#FFD6BF] text-[#FF5500] rounded-full text-[10px] font-bold shrink-0">
+                                  Selected
+                                </span>
+                              )}
+                            </button>
                           );
                         })
                       ) : (
-                        <div className="text-center py-4 text-xs text-slate-500">
-                          No pre-defined sub-courses found for {selectedCourseName}. You can add a custom batch below.
+                        <div className="p-6 text-center bg-[#FAFBFD] border border-dashed border-slate-200 rounded-xl text-xs text-slate-500">
+                          No predefined sub-courses for {selectedCourseName}. Add a custom batch below.
                         </div>
                       )}
-
-                      {/* Custom Batch Checkbox Option */}
-                      <div className="pt-3 border-t border-slate-100">
-                        <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700 mb-2">
-                          <input
-                            type="checkbox"
-                            checked={isCustomBatch}
-                            onChange={(e) => {
-                              setIsCustomBatch(e.target.checked);
-                              if (!e.target.checked) setCustomBatchInput("");
-                            }}
-                            className="w-4 h-4 rounded text-slate-900 border-slate-300 focus:ring-slate-900 cursor-pointer accent-slate-900"
-                          />
-                          <span>Add Custom Sub-Course / Batch</span>
-                        </label>
-                        {isCustomBatch && (
-                          <input
-                            type="text"
-                            placeholder="e.g. Morning Batch or Fast Track"
-                            value={customBatchInput}
-                            onChange={(e) => setCustomBatchInput(e.target.value)}
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-xs font-medium text-slate-900 outline-none focus:border-slate-500"
-                          />
-                        )}
-                      </div>
                     </div>
 
-                    {/* Popup Footer */}
-                    <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
-                      <span className="text-xs text-slate-500">
-                        {selectedBatches.length + (isCustomBatch && customBatchInput.trim() ? 1 : 0)} selected
-                      </span>
+                    {/* Inline Custom Sub-Course / Batch Toggle */}
+                    <div className="pt-2.5 mt-auto border-t border-slate-100 space-y-2">
                       <button
                         type="button"
                         onClick={() => {
-                          if (isCustomBatch && customBatchInput.trim()) {
-                            if (!selectedBatches.some((b) => b.name.toLowerCase() === customBatchInput.trim().toLowerCase())) {
-                              setSelectedBatches((prev) => [...prev, { name: customBatchInput.trim() }]);
-                            }
-                          }
-                          setShowSubCoursePopup(false);
+                          setIsCustomBatch((prev) => {
+                            if (prev) setCustomBatchInput("");
+                            return !prev;
+                          });
                         }}
-                        className="px-4 py-1.5 bg-slate-900 hover:bg-black text-white text-xs font-medium rounded-md transition-colors"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-[#FF5500] cursor-pointer"
                       >
-                        Done
+                        <Plus className="w-3.5 h-3.5 text-[#FF5500]" />
+                        <span>{isCustomBatch ? "Hide Custom Batch" : "Add Custom Sub-Course / Batch"}</span>
                       </button>
+                      {isCustomBatch && (
+                        <input
+                          type="text"
+                          placeholder="e.g. Morning Batch or Fast Track"
+                          value={customBatchInput}
+                          onChange={(e) => setCustomBatchInput(e.target.value)}
+                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500]"
+                        />
+                      )}
                     </div>
                   </div>
-                </div>
-              )}
+                </form>
+              </div>
 
-              {/* Modal Footer (Plain) */}
-              <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setAssignModalOpen(false)}
-                  className="px-3.5 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-200 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  form="subcourse-assign-form"
-                  disabled={
-                    assigningLoading ||
-                    (selectedBatches.length === 0 && !(isCustomBatch && customBatchInput.trim()))
-                  }
-                  className="px-4 py-1.5 bg-slate-900 hover:bg-black text-white text-xs font-medium rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {assigningLoading ? "Saving..." : "Assign Course"}
-                </button>
+              {/* Modal Footer with Live Summary */}
+              <div className="px-5 py-3.5 sm:px-6 bg-white border-t border-slate-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+                <div className="text-xs text-slate-500">
+                  Selected:{" "}
+                  <strong className="text-[#0F172A]">{selectedCourseName || "None"}</strong>
+                  {" · "}
+                  <span className="font-bold text-[#FF5500]">
+                    {totalSelectedCount} {totalSelectedCount === 1 ? "sub-course" : "sub-courses"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setAssignModalOpen(false)}
+                    className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    form="subcourse-assign-form"
+                    disabled={assigningLoading || totalSelectedCount === 0}
+                    className="px-5 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    {assigningLoading ? "Saving..." : "Assign Course"}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
