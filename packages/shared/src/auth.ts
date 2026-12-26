@@ -3,8 +3,8 @@ import { getCollection } from './db';
 import { User } from './types';
 import { ObjectId } from 'mongodb';
 
-const DEFAULT_SECRET = '8f7e2c91a3b5c6d4e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0';
-const JWT_SECRET = process.env.JWT_SECRET || DEFAULT_SECRET;
+const DEFAULT_SECRET = 'GeonixaLms#SecretKey2026Hari!9908';
+const JWT_SECRET = (process.env.AUTH_SECRET || process.env.JWT_SECRET || DEFAULT_SECRET).trim();
 const JWT_EXPIRATION = 24 * 60 * 60; // 24 hours in seconds
 
 export interface TokenPayload {

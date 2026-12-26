@@ -5,7 +5,7 @@ try {
   dns.setServers(['8.8.8.8', '1.1.1.1']);
 } catch {}
 
-const uri = process.env.MONGODB_URI || 'mongodb://harikishorereddy9908_db_user:GeonixaLoom@ac-qdl9dar-shard-00-00.lsj9dut.mongodb.net:27017,ac-qdl9dar-shard-00-01.lsj9dut.mongodb.net:27017,ac-qdl9dar-shard-00-02.lsj9dut.mongodb.net:27017/loom?ssl=true&replicaSet=atlas-b0p3vc-shard-0&authSource=admin&appName=Cluster0';
+const uri = process.env.MONGODB_URI || 'mongodb+srv://harikishorereddy9908_db_user:GEONIXA%20LMS@cluster0.lsj9dut.mongodb.net/geonixa-lms?retryWrites=true&w=majority';
 
 async function run() {
   const client = new MongoClient(uri);
