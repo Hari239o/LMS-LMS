@@ -10,7 +10,35 @@ try {
 
 const DEFAULT_URI = 'mongodb://harikishorereddy9908_db_user:GeonixaLoom@ac-qdl9dar-shard-00-00.lsj9dut.mongodb.net:27017,ac-qdl9dar-shard-00-01.lsj9dut.mongodb.net:27017,ac-qdl9dar-shard-00-02.lsj9dut.mongodb.net:27017/loom?ssl=true&replicaSet=atlas-b0p3vc-shard-0&authSource=admin&appName=Cluster0';
 
-const uri = process.env.MONGODB_URI || DEFAULT_URI;
+function resolveMongoUri(): string {
+  const raw = process.env.MONGODB_URI;
+  if (!raw) return DEFAULT_URI;
+
+  let cleaned = raw.trim();
+  if (cleaned.startsWith('MONGODB_URI=')) {
+    cleaned = cleaned.slice('MONGODB_URI='.length).trim();
+  }
+  if (
+    (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+    (cleaned.startsWith("'") && cleaned.endsWith("'"))
+  ) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+
+  const hasValidScheme =
+    cleaned.startsWith('mongodb://') || cleaned.startsWith('mongodb+srv://');
+  const hasPlaceholder =
+    cleaned.includes('<username>') || cleaned.includes('<password>');
+
+  if (!hasValidScheme || hasPlaceholder) {
+    console.warn(
+      '[db] Invalid or placeholder MONGODB_URI detected; falling back to default MongoDB URI.'
+    );
+    return DEFAULT_URI;
+  }
+
+  return cleaned;
+}
 
 declare global {
   // eslint-disable-next-line no-var
@@ -36,7 +64,7 @@ export async function getMongoClient(): Promise<MongoClient> {
     }
   }
 
-  const client = new MongoClient(uri, clientOptions);
+  const client = new MongoClient(resolveMongoUri(), clientOptions);
   global._mongoClientPromise = client.connect().catch((err) => {
     global._mongoClientPromise = undefined;
     throw err;
