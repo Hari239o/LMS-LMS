@@ -77,7 +77,7 @@ export async function POST(
     }
 
     const body = await req.json();
-    const { folderId, title, duration, description, videoUrl, driveUrl, notes, resourceUrl, order } = body;
+    const { folderId, title, duration, description, videoUrl, driveUrl, notes, notesPdfUrl, notesPdfName, resourceUrl, order } = body;
 
     if (!title || !title.trim()) {
       return NextResponse.json({ error: 'Class title is required' }, { status: 400 });
@@ -132,6 +132,8 @@ export async function POST(
       driveUrl: driveInfo.originalUrl || (driveInfo.fileId ? `https://drive.google.com/file/d/${driveInfo.fileId}/view` : undefined),
       driveFileId: driveInfo.fileId,
       notes: notes?.trim() || '',
+      notesPdfUrl: notesPdfUrl?.trim() || '',
+      notesPdfName: notesPdfName?.trim() || '',
       resourceUrl: resourceUrl?.trim() || '',
       status: 'Upcoming',
       date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
@@ -171,7 +173,7 @@ export async function PUT(
     }
 
     const body = await req.json();
-    const { folderId, classId, title, duration, description, driveUrl, videoUrl, status, notes, resourceUrl, order } = body;
+    const { folderId, classId, title, duration, description, driveUrl, videoUrl, status, notes, notesPdfUrl, notesPdfName, resourceUrl, order } = body;
 
     if (!classId) {
       return NextResponse.json({ error: 'classId is required' }, { status: 400 });
@@ -204,6 +206,8 @@ export async function PUT(
                 ...(duration ? { duration: duration.trim() } : {}),
                 ...(description ? { description: description.trim() } : {}),
                 ...(notes !== undefined ? { notes: notes.trim() } : {}),
+                ...(notesPdfUrl !== undefined ? { notesPdfUrl: notesPdfUrl.trim() } : {}),
+                ...(notesPdfName !== undefined ? { notesPdfName: notesPdfName.trim() } : {}),
                 ...(resourceUrl !== undefined ? { resourceUrl: resourceUrl.trim() } : {}),
                 ...(order !== undefined ? { order: parseInt(order), classNumber: parseInt(order) } : {}),
                 ...(status ? { status } : {}),

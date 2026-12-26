@@ -37,7 +37,9 @@ import {
   ChevronLeft,
   Copy,
   Check,
-  ListVideo
+  ListVideo,
+  Download,
+  Loader2
 } from "lucide-react";
 
 export const COVER_PRESETS = [
@@ -227,6 +229,8 @@ interface ClassItem {
   driveUrl?: string;
   driveFileId?: string;
   notes?: string;
+  notesPdfUrl?: string;
+  notesPdfName?: string;
   resourceUrl?: string;
   status?: string;
   date?: string;
@@ -323,6 +327,10 @@ export default function AdminCoursesPage() {
   const [lessonVideoUrl, setLessonVideoUrl] = useState("");
   const [lessonDuration, setLessonDuration] = useState("");
   const [lessonNotes, setLessonNotes] = useState("");
+  const [lessonNotesPdfUrl, setLessonNotesPdfUrl] = useState("");
+  const [lessonNotesPdfName, setLessonNotesPdfName] = useState("");
+  const [isUploadingLessonPdf, setIsUploadingLessonPdf] = useState(false);
+  const addLessonPdfInputRef = useRef<HTMLInputElement>(null);
   const [lessonResourceUrl, setLessonResourceUrl] = useState("");
   const [lessonOrder, setLessonOrder] = useState("0");
   const [isSavingLesson, setIsSavingLesson] = useState(false);
@@ -334,6 +342,10 @@ export default function AdminCoursesPage() {
   const [editLessonVideoUrl, setEditLessonVideoUrl] = useState("");
   const [editLessonDuration, setEditLessonDuration] = useState("");
   const [editLessonNotes, setEditLessonNotes] = useState("");
+  const [editLessonNotesPdfUrl, setEditLessonNotesPdfUrl] = useState("");
+  const [editLessonNotesPdfName, setEditLessonNotesPdfName] = useState("");
+  const [isUploadingEditLessonPdf, setIsUploadingEditLessonPdf] = useState(false);
+  const editLessonPdfInputRef = useRef<HTMLInputElement>(null);
   const [editLessonResourceUrl, setEditLessonResourceUrl] = useState("");
   const [editLessonOrder, setEditLessonOrder] = useState("0");
   const [isSavingEditLesson, setIsSavingEditLesson] = useState(false);
@@ -538,7 +550,7 @@ export default function AdminCoursesPage() {
     );
   }, [activeDrillDownCourse]);
 
-  // File upload to base64 Data URL
+  // File upload to base64 Data URL (images)
   const handleFileUpload = (
     e: React.ChangeEvent<HTMLInputElement>,
     setter: (url: string) => void
@@ -550,6 +562,52 @@ export default function AdminCoursesPage() {
       setter(reader.result as string);
     };
     reader.readAsDataURL(file);
+  };
+
+  // Upload Class Notes PDF file to MongoDB-persisted /api/mentor/upload
+  const handlePdfUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    setUrl: (url: string) => void,
+    setName: (name: string) => void,
+    setUploading: (v: boolean) => void
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      alert("Please select a valid PDF (.pdf) file for class notes.");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      alert("PDF file size must be 12 MB or smaller.");
+      e.target.value = "";
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("fileName", file.name);
+      const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+      const res = await fetch("/api/mentor/upload", {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.url) {
+        throw new Error(data?.error || "Failed to upload PDF");
+      }
+      setUrl(data.url);
+      setName(data.fileName || file.name);
+    } catch (err: unknown) {
+      console.error("PDF upload error:", err);
+      alert(err instanceof Error ? err.message : "Failed to upload PDF notes");
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
   };
 
   // Filtered courses based on search & category (minimalist main courses)
@@ -738,7 +796,7 @@ export default function AdminCoursesPage() {
     }
   };
 
-  // Open Add Lesson Modal (Image 4)
+  // Open Add Lesson Modal
   const handleOpenAddLesson = () => {
     const currentCount = activeSubCourse?.classes?.length || 0;
     setLessonTitle(`CLASS ${currentCount + 1}`);
@@ -746,12 +804,14 @@ export default function AdminCoursesPage() {
     setLessonVideoUrl("");
     setLessonDuration("");
     setLessonNotes("");
+    setLessonNotesPdfUrl("");
+    setLessonNotesPdfName("");
     setLessonResourceUrl("");
     setLessonOrder(String(currentCount));
     setShowAddLessonModal(true);
   };
 
-  // Submit Add Lesson (Image 4)
+  // Submit Add Lesson
   const handleAddLessonSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeDrillDownCourse || !activeSubCourse) return;
@@ -773,6 +833,8 @@ export default function AdminCoursesPage() {
         videoUrl: lessonVideoUrl.trim(),
         driveUrl: lessonVideoUrl.trim(),
         notes: lessonNotes.trim(),
+        notesPdfUrl: lessonNotesPdfUrl.trim(),
+        notesPdfName: lessonNotesPdfName.trim(),
         resourceUrl: lessonResourceUrl.trim(),
         order: parseInt(lessonOrder) || 0,
       });
@@ -796,6 +858,8 @@ export default function AdminCoursesPage() {
     setEditLessonVideoUrl(cls.videoUrl || cls.driveUrl || "");
     setEditLessonDuration(cls.duration || "");
     setEditLessonNotes(cls.notes || "");
+    setEditLessonNotesPdfUrl(cls.notesPdfUrl || "");
+    setEditLessonNotesPdfName(cls.notesPdfName || (cls.notesPdfUrl ? "Class Notes.pdf" : ""));
     setEditLessonResourceUrl(cls.resourceUrl || "");
     setEditLessonOrder(cls.order !== undefined ? String(cls.order) : String(cls.classNumber || 0));
   };
@@ -818,6 +882,8 @@ export default function AdminCoursesPage() {
         videoUrl: editLessonVideoUrl.trim(),
         driveUrl: editLessonVideoUrl.trim(),
         notes: editLessonNotes.trim(),
+        notesPdfUrl: editLessonNotesPdfUrl.trim(),
+        notesPdfName: editLessonNotesPdfName.trim(),
         resourceUrl: editLessonResourceUrl.trim(),
         order: parseInt(editLessonOrder) || 0,
       });
@@ -854,7 +920,7 @@ export default function AdminCoursesPage() {
     <div className="flex h-screen h-[100dvh] w-full max-w-full bg-[#F8FAFC] font-['n8n_Baumer_Uniwidth','Geist','Outfit',sans-serif] overflow-hidden w-full max-w-full">
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-gradient-to-br from-[#F4F7FB] via-[#F8FAFC] to-[#FFF7F3]">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-[#FAFBFD]">
         <AdminHeader
           onOpenMobile={() => setMobileOpen(true)}
         />
@@ -862,91 +928,221 @@ export default function AdminCoursesPage() {
 
         <main className="p-4 sm:p-5 lg:p-6 space-y-6 max-w-[1600px] w-full mx-auto min-w-0">
           {/* =========================================================================
-              VIEW LEVEL 3: ACTIVE SUB-COURSE WORKSPACE (EXACTLY IMAGE 3)
-              Left Side: Course Details (Title, Description, Category, Price, Thumbnail URL + Upload Photo + preview, Save Changes)
-              Right Side: Lessons (+ Add Lesson dark pill button, CLASS 1, CLASS 2, CLASS 3 list with video camera icon)
+              VIEW LEVEL 3: ACTIVE SUB-COURSE WORKSPACE
+              Primary Left Column (8 cols): Lessons (prominent priority, PDF notes indicator, clean controls)
+              Secondary Right Column (4 cols): Course Details
           ========================================================================= */}
           {activeDrillDownCourse && activeSubCourse ? (
-            <div className="space-y-6 animate-in fade-in duration-150">
-              {/* Back to Sub-Courses Table Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-slate-200 gap-2">
+            <div className="space-y-5 animate-in fade-in duration-150">
+              {/* Back & Track Header */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200/80 gap-2">
                 <button
                   onClick={() => setActiveSubCourseFolderId(null)}
                   className="inline-flex items-center gap-2 text-sm font-extrabold text-[#0F172A] hover:text-[#FF5500] transition-colors cursor-pointer"
                 >
-                  <ArrowLeft className="w-4 h-4 text-[#0F172A]" />
-                  <span>Edit Course</span>
+                  <ArrowLeft className="w-4 h-4 text-[#FF5500]" />
+                  <span>Back to Courses</span>
                 </button>
-                <div className="text-xs text-slate-500 font-semibold">
-                  Track: <strong className="text-[#0F172A]">{activeDrillDownCourse.title || activeDrillDownCourse.name}</strong>
+                <div className="flex items-center gap-2 text-xs text-slate-500 font-semibold">
+                  <span className="px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-slate-600">
+                    {activeDrillDownCourse.title || activeDrillDownCourse.name}
+                  </span>
+                  <span className="px-2.5 py-1 bg-[#FFF4ED] border border-[#FFE0CC] rounded-lg text-[#FF5500] font-bold">
+                    {activeSubCourse.name}
+                  </span>
                 </div>
               </div>
 
-              {/* Two-column layout matching Image 3 */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-                {/* LEFT COLUMN: COURSE DETAILS (Image 3 Left Side) */}
-                <div className="lg:col-span-4 bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-sm space-y-5">
-                  <h3 className="text-base font-extrabold text-[#0F172A]">Course Details</h3>
+              {/* Priority Grid: Lessons Primary (8 cols), Course Details Secondary (4 cols) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* PRIMARY COLUMN: LESSONS WORKSPACE */}
+                <div className="lg:col-span-8 bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-[#FFF4ED] border border-[#FFE0CC] text-[#FF5500] flex items-center justify-center shrink-0">
+                        <ListVideo className="w-4 h-4" />
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <h3 className="text-lg font-extrabold text-[#0F172A]">Course Lessons</h3>
+                        <span className="px-2.5 py-0.5 bg-[#FFF4ED] text-[#FF5500] border border-[#FFE0CC] rounded-full text-[11px] font-bold">
+                          {(activeSubCourse.classes || []).length} {(activeSubCourse.classes || []).length === 1 ? "Lesson" : "Lessons"}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleOpenAddLesson}
+                      className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-colors shadow-xs cursor-pointer w-full sm:w-auto"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Lesson</span>
+                    </button>
+                  </div>
 
-                  <form onSubmit={handleSaveSubCourseChanges} className="space-y-4 text-xs">
+                  {(activeSubCourse.classes || []).length === 0 ? (
+                    <div className="py-14 px-6 text-center bg-white border border-dashed border-slate-200 rounded-2xl space-y-3">
+                      <div className="w-12 h-12 rounded-2xl bg-[#FFF4ED] text-[#FF5500] mx-auto flex items-center justify-center">
+                        <Video className="w-6 h-6" />
+                      </div>
+                      <p className="text-sm font-bold text-[#0F172A]">No lessons added to {activeSubCourse.name} yet</p>
+                      <button
+                        onClick={handleOpenAddLesson}
+                        className="px-5 py-2.5 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>Add First Lesson</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {(activeSubCourse.classes || []).map((cls: ClassItem, idx: number) => {
+                        const classTitleDisplay = cls.title.toUpperCase().startsWith("CLASS")
+                          ? cls.title
+                          : `CLASS ${idx + 1} - ${cls.title}`;
+                        const dur = (cls.duration && cls.duration !== "45 mins") ? cls.duration : detectedDurations[cls.id];
+
+                        return (
+                          <div
+                            key={cls.id || idx}
+                            className="p-4 bg-white hover:bg-[#FFFBF8] border border-slate-200/90 hover:border-[#FFD1B8] rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 transition-all group"
+                          >
+                            <div className="flex items-start sm:items-center gap-3.5 min-w-0 w-full sm:w-auto">
+                              <div className="w-10 h-10 rounded-xl bg-[#FFF4ED] border border-[#FFE0CC] text-[#FF5500] flex items-center justify-center font-extrabold text-xs shrink-0">
+                                {idx + 1}
+                              </div>
+
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <p className="text-sm font-bold text-[#0F172A] truncate">
+                                    {classTitleDisplay}
+                                  </p>
+                                  {dur && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-slate-600 border border-slate-200">
+                                      <Clock className="w-2.5 h-2.5 text-[#FF5500]" />
+                                      {dur}
+                                    </span>
+                                  )}
+                                  {cls.notesPdfUrl && (
+                                    <a
+                                      href={cls.notesPdfUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"
+                                      title={cls.notesPdfName || "View Lecture Notes PDF"}
+                                    >
+                                      <FileText className="w-2.5 h-2.5" />
+                                      <span>Notes PDF</span>
+                                    </a>
+                                  )}
+                                </div>
+                                {cls.description && (
+                                  <p className="text-xs text-slate-500 line-clamp-1 max-w-xl">
+                                    {cls.description.replace(/Duration:\s*45\s*mins/gi, "").trim()}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Action Buttons */}
+                            <div className="flex items-center justify-end gap-2 shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                              <button
+                                onClick={() => handleOpenPreview(cls)}
+                                className="px-3.5 py-1.5 bg-[#FFF4ED] hover:bg-[#FFE5D6] text-[#FF5500] border border-[#FFD6BF] text-xs font-bold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+                                title="Preview Video & Notes"
+                              >
+                                <Play className="w-3 h-3 fill-[#FF5500]" />
+                                <span>Preview</span>
+                              </button>
+                              <button
+                                onClick={(e) => handleOpenEditLesson(cls, e)}
+                                className="p-2 hover:bg-blue-50 rounded-lg text-slate-500 hover:text-blue-600 border border-transparent hover:border-blue-100 transition-colors cursor-pointer"
+                                title="Edit Lesson"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={(e) => handleDeleteLesson(cls.id, cls.title, e)}
+                                className="p-2 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-500 border border-transparent hover:border-red-100 transition-colors cursor-pointer"
+                                title="Delete Lesson"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* SECONDARY COLUMN: COURSE DETAILS */}
+                <div className="lg:col-span-4 bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs space-y-4">
+                  <div className="pb-3 border-b border-slate-100">
+                    <h3 className="text-sm font-extrabold text-[#0F172A]">Course Details</h3>
+                  </div>
+
+                  <form onSubmit={handleSaveSubCourseChanges} className="space-y-3.5 text-xs">
                     {/* Title */}
                     <div>
-                      <label className="block text-xs font-bold text-[#0F172A] mb-1.5">Title</label>
+                      <label className="block text-xs font-bold text-[#0F172A] mb-1">Title</label>
                       <input
                         type="text"
                         value={editSubName}
                         onChange={(e) => setEditSubName(e.target.value)}
-                        placeholder="CLOUD COMPUTING SEP"
-                        className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500] transition-colors"
+                        placeholder="Course Title"
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500] transition-colors"
                         required
                       />
                     </div>
 
                     {/* Description */}
                     <div>
-                      <label className="block text-xs font-bold text-[#0F172A] mb-1.5">Description</label>
+                      <label className="block text-xs font-bold text-[#0F172A] mb-1">Description</label>
                       <textarea
-                        rows={4}
+                        rows={3}
                         value={editSubDesc}
                         onChange={(e) => setEditSubDesc(e.target.value)}
-                        placeholder="Overview of syllabus, modules, and skills learned..."
-                        className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500] resize-none transition-colors"
+                        placeholder="Overview of syllabus and skills..."
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500] resize-none transition-colors"
                       />
                     </div>
 
-                    {/* Category */}
-                    <div>
-                      <label className="block text-xs font-bold text-[#0F172A] mb-1.5">Category</label>
-                      <input
-                        type="text"
-                        value={editSubCategory}
-                        onChange={(e) => setEditSubCategory(e.target.value)}
-                        placeholder="CLOUD COMPUTING SEP"
-                        className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500] transition-colors"
-                        required
-                      />
-                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      {/* Category */}
+                      <div>
+                        <label className="block text-xs font-bold text-[#0F172A] mb-1">Category</label>
+                        <input
+                          type="text"
+                          value={editSubCategory}
+                          onChange={(e) => setEditSubCategory(e.target.value)}
+                          placeholder="Category"
+                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500] transition-colors"
+                          required
+                        />
+                      </div>
 
-                    {/* Price (INR) */}
-                    <div>
-                      <label className="block text-xs font-bold text-[#0F172A] mb-1.5">Price (INR)</label>
-                      <input
-                        type="number"
-                        value={editSubPrice}
-                        onChange={(e) => setEditSubPrice(e.target.value)}
-                        placeholder="6999"
-                        className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500] transition-colors"
-                        required
-                      />
+                      {/* Price (INR) */}
+                      <div>
+                        <label className="block text-xs font-bold text-[#0F172A] mb-1">Price (INR)</label>
+                        <input
+                          type="number"
+                          value={editSubPrice}
+                          onChange={(e) => setEditSubPrice(e.target.value)}
+                          placeholder="4999"
+                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500] transition-colors"
+                          required
+                        />
+                      </div>
                     </div>
 
                     {/* Assigned Mentor */}
                     <div>
-                      <label className="block text-xs font-bold text-[#0F172A] mb-1.5">Assigned Mentor</label>
+                      <label className="block text-xs font-bold text-[#0F172A] mb-1">Assigned Mentor</label>
                       <select
                         value={editSubMentor}
                         onChange={(e) => setEditSubMentor(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500] transition-colors"
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500] transition-colors"
                       >
                         <option value="">Select Mentor</option>
                         {mentorOptions.map((m) => (
@@ -959,7 +1155,7 @@ export default function AdminCoursesPage() {
 
                     {/* Thumbnail URL + Upload Photo */}
                     <div>
-                      <div className="flex items-center justify-between mb-1.5">
+                      <div className="flex items-center justify-between mb-1">
                         <label className="text-xs font-bold text-[#0F172A]">Thumbnail URL</label>
                         <button
                           type="button"
@@ -975,8 +1171,8 @@ export default function AdminCoursesPage() {
                         type="text"
                         value={editSubThumbnail}
                         onChange={(e) => setEditSubThumbnail(e.target.value)}
-                        placeholder="https://www.geonixa.com or image URL"
-                        className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-xs font-mono text-[#0F172A] outline-none focus:border-[#FF5500] transition-colors"
+                        placeholder="Image URL"
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono text-[#0F172A] outline-none focus:border-[#FF5500] transition-colors"
                       />
 
                       <input
@@ -989,15 +1185,12 @@ export default function AdminCoursesPage() {
 
                       {/* Live Image Preview */}
                       {editSubThumbnail && (
-                        <div className="mt-2.5 relative rounded-xl overflow-hidden border border-[#E2E8F0] bg-slate-100 aspect-video w-full max-h-36">
+                        <div className="mt-2.5 rounded-xl overflow-hidden border border-slate-200 bg-white aspect-video w-full max-h-32">
                           <img
                             src={editSubThumbnail}
-                            alt="Course Thumbnail Preview"
+                            alt="Course Thumbnail"
                             className="w-full h-full object-cover"
                           />
-                          <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 bg-black/60 backdrop-blur-xs text-[10px] text-white font-semibold rounded">
-                            Preview
-                          </span>
                         </div>
                       )}
                     </div>
@@ -1006,118 +1199,11 @@ export default function AdminCoursesPage() {
                     <button
                       type="submit"
                       disabled={isSavingSubCourse}
-                      className="w-full py-3 bg-[#FF5500] hover:bg-[#E64D00] disabled:bg-slate-300 text-white font-extrabold text-xs rounded-xl shadow-sm transition-all cursor-pointer text-center"
+                      className="w-full py-2.5 bg-[#FF5500] hover:bg-[#E64D00] disabled:bg-slate-200 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer text-center"
                     >
                       {isSavingSubCourse ? "Saving Changes..." : "Save Changes"}
                     </button>
                   </form>
-                </div>
-
-                {/* RIGHT COLUMN: LESSONS (Image 3 Right Side) */}
-                <div className="lg:col-span-8 bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-sm space-y-4">
-                  {/* Lessons Header: Title on Left, + Add Lesson button on Right */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-3">
-                    <h3 className="text-xl font-black text-[#0F172A]">Lessons</h3>
-                    <button
-                      type="button"
-                      onClick={handleOpenAddLesson}
-                      className="px-4 py-2 bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-colors shadow-xs cursor-pointer w-full sm:w-auto"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Add Lesson</span>
-                    </button>
-                  </div>
-
-                  {/* Lessons List matching Image 3: CLASS 1, CLASS 2, CLASS 3 with video camera icon */}
-                  {(activeSubCourse.classes || []).length === 0 ? (
-                    <div className="py-12 px-6 text-center bg-[#F8FAFC] border border-dashed border-slate-300 rounded-2xl space-y-3">
-                      <div className="w-12 h-12 rounded-2xl bg-[#FFF4ED] text-[#FF5500] mx-auto flex items-center justify-center">
-                        <Video className="w-6 h-6" />
-                      </div>
-                      <p className="text-sm font-bold text-slate-800">No lessons added to {activeSubCourse.name} yet</p>
-                      <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                        Click &quot;+ Add Lesson&quot; to add your first lecture class, Google Drive video stream, description, and notes.
-                      </p>
-                      <button
-                        onClick={handleOpenAddLesson}
-                        className="px-5 py-2.5 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5"
-                      >
-                        <Plus className="w-4 h-4" />
-                        <span>Add CLASS 1</span>
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {(activeSubCourse.classes || []).map((cls: ClassItem, idx: number) => {
-                        const classTitleDisplay = cls.title.toUpperCase().startsWith("CLASS")
-                          ? cls.title
-                          : `CLASS ${idx + 1} - ${cls.title}`;
-
-                        return (
-                          <div
-                            key={cls.id || idx}
-                            className="p-3.5 bg-white hover:bg-slate-50 border border-[#E2E8F0] rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 transition-all shadow-2xs group"
-                          >
-                            <div className="flex items-center gap-3.5 min-w-0 w-full sm:w-auto">
-                              {/* Light orange camera icon box matching Image 3 */}
-                              <div className="w-9 h-9 rounded-xl bg-[#FFF4ED] text-[#FF5500] flex items-center justify-center shrink-0">
-                                <Video className="w-4 h-4" />
-                              </div>
-
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <p className="text-xs sm:text-sm font-bold text-[#0F172A] tracking-wide truncate">
-                                    {classTitleDisplay}
-                                  </p>
-                                  {(() => {
-                                    const dur = (cls.duration && cls.duration !== "45 mins") ? cls.duration : detectedDurations[cls.id];
-                                    if (!dur) return null;
-                                    return (
-                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                                        <Clock className="w-2.5 h-2.5 text-[#FF5500]" />
-                                        {dur}
-                                      </span>
-                                    );
-                                  })()}
-                                </div>
-                                {cls.description && (
-                                  <p className="text-[11px] text-slate-400 truncate max-w-md mt-0.5">
-                                    {cls.description.replace(/Duration:\s*45\s*mins/gi, "").trim()}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-
-                            {/* Action Buttons: Preview, Edit, Delete */}
-                            <div className="flex items-center justify-end gap-2 shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                              <button
-                                onClick={() => handleOpenPreview(cls)}
-                                className="px-3 py-1.5 bg-[#FFF4ED] hover:bg-[#FFE5D6] text-[#FF5500] text-xs font-bold rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
-                                title="Preview Video Stream"
-                              >
-                                <Play className="w-3 h-3 fill-[#FF5500]" />
-                                <span>Preview</span>
-                              </button>
-                              <button
-                                onClick={(e) => handleOpenEditLesson(cls, e)}
-                                className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
-                                title="Edit Lesson"
-                              >
-                                <Edit2 className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={(e) => handleDeleteLesson(cls.id, cls.title, e)}
-                                className="p-1.5 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-500 transition-colors cursor-pointer"
-                                title="Delete Lesson"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
                 </div>
               </div>
             </div>
@@ -1285,7 +1371,7 @@ export default function AdminCoursesPage() {
                   </div>
                   <button
                     onClick={handleOpenCreateModal}
-                    className="h-9 px-4 bg-gradient-to-r from-[#FF5500] to-[#FF7433] hover:from-[#E64D00] hover:to-[#FF5500] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-[0_6px_16px_-4px_rgba(255,85,0,0.4)] cursor-pointer whitespace-nowrap"
+                    className="h-9 px-4 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer whitespace-nowrap"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Create Track</span>
@@ -1338,7 +1424,7 @@ export default function AdminCoursesPage() {
                           <span className="absolute top-3 left-3 px-2.5 py-0.5 bg-white/95 backdrop-blur-xs border border-slate-200 text-[#FF5500] text-[10px] font-black rounded-lg uppercase tracking-wide shadow-xs">
                             {c.category || "JAVA"}
                           </span>
-                          <span className="absolute bottom-2.5 right-3 px-2 py-0.5 bg-black/70 backdrop-blur-xs text-[10px] font-bold text-white rounded-md">
+                          <span className="absolute bottom-2.5 right-3 px-2.5 py-0.5 bg-white/95 border border-slate-200 text-[10px] font-bold text-[#0F172A] rounded-md shadow-2xs">
                             {subCount} Sub-Course{subCount === 1 ? "" : "s"}
                           </span>
                         </div>
@@ -1596,13 +1682,11 @@ export default function AdminCoursesPage() {
       )}
 
       {/* =========================================================================
-          MODAL 2: ADD NEW LESSON MODAL (EXACTLY IMAGE 4)
-          Lesson Title (e.g. React Components), Description, Video URL,
-          Notes (Markdown/Text), Resource URL, Order (0), Add Lesson orange button.
+          MODAL 2: ADD NEW LESSON MODAL (Notes as PDF File Upload)
       ========================================================================= */}
       {showAddLessonModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-900/35 flex items-center justify-center p-4 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <button
@@ -1628,10 +1712,10 @@ export default function AdminCoursesPage() {
                 <label className="block text-xs font-bold text-[#0F172A] mb-1.5">Lesson Title</label>
                 <input
                   type="text"
-                  placeholder="e.g. React Components"
+                  placeholder="e.g. CLASS 1"
                   value={lessonTitle}
                   onChange={(e) => setLessonTitle(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500] font-semibold"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500] font-semibold"
                   required
                 />
               </div>
@@ -1640,26 +1724,25 @@ export default function AdminCoursesPage() {
               <div>
                 <label className="block text-xs font-bold text-[#0F172A] mb-1.5">Description</label>
                 <textarea
-                  rows={3}
+                  rows={2}
                   placeholder="Brief overview of this lesson..."
                   value={lessonDesc}
                   onChange={(e) => setLessonDesc(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500] resize-none"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500] resize-none"
                 />
               </div>
 
               {/* Video URL */}
               <div>
-                <label className="block text-xs font-bold text-[#0F172A] mb-1.5">Video URL</label>
+                <label className="block text-xs font-bold text-[#0F172A] mb-1.5">Video URL (Google Drive / YouTube)</label>
                 <input
                   type="text"
                   placeholder="Google Drive link or other video URL"
                   value={lessonVideoUrl}
                   onChange={(e) => setLessonVideoUrl(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-xs font-mono text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-mono text-[#0F172A] outline-none focus:border-[#FF5500]"
                 />
 
-                {/* Validation Hint */}
                 {(() => {
                   const parsed = extractGoogleDriveId(lessonVideoUrl);
                   if (parsed.isDrive && parsed.fileId) {
@@ -1682,65 +1765,119 @@ export default function AdminCoursesPage() {
                 })()}
               </div>
 
-              {/* Duration (Auto-detected from video) */}
+              {/* Duration */}
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-bold text-[#0F172A]">Duration</label>
-                  <span className="text-[10px] text-slate-400 font-semibold flex items-center gap-1">
-                    <Clock className="w-2.5 h-2.5 text-[#FF5500]" />
-                    Auto-detected on video link
-                  </span>
-                </div>
+                <label className="block text-xs font-bold text-[#0F172A] mb-1.5">Duration</label>
                 <input
                   type="text"
-                  placeholder="e.g. 14m 20s (auto-detected or manual)"
+                  placeholder="e.g. 45 mins"
                   value={lessonDuration}
                   onChange={(e) => setLessonDuration(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
                 />
               </div>
 
-              {/* Notes (Markdown/Text) */}
+              {/* Class Notes (PDF File Upload) */}
               <div>
-                <label className="block text-xs font-bold text-[#0F172A] mb-1.5">Notes (Markdown/Text)</label>
-                <textarea
-                  rows={3}
-                  placeholder="Additional notes for students..."
-                  value={lessonNotes}
-                  onChange={(e) => setLessonNotes(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500] resize-none"
-                />
-              </div>
-
-              {/* Resource URL */}
-              <div>
-                <label className="block text-xs font-bold text-[#0F172A] mb-1.5">Resource URL</label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-bold text-[#0F172A]">Class Notes (PDF File)</label>
+                  <span className="text-[10px] font-semibold text-slate-400">PDF up to 12 MB</span>
+                </div>
                 <input
-                  type="text"
-                  placeholder="Notion link or external resource"
-                  value={lessonResourceUrl}
-                  onChange={(e) => setLessonResourceUrl(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-xs font-mono text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  type="file"
+                  ref={addLessonPdfInputRef}
+                  accept="application/pdf,.pdf"
+                  onChange={(e) => handlePdfUpload(e, setLessonNotesPdfUrl, setLessonNotesPdfName, setIsUploadingLessonPdf)}
+                  className="hidden"
                 />
+                {lessonNotesPdfUrl ? (
+                  <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-white border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
+                        <FileText className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-800 truncate">{lessonNotesPdfName || "Class Notes.pdf"}</p>
+                        <a
+                          href={lessonNotesPdfUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[10px] font-bold text-[#FF5500] hover:underline inline-flex items-center gap-1"
+                        >
+                          <span>View PDF</span>
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => addLessonPdfInputRef.current?.click()}
+                        className="px-2.5 py-1 bg-white border border-slate-200 hover:border-[#FF5500] text-slate-700 text-[11px] font-bold rounded-lg cursor-pointer"
+                      >
+                        Replace
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setLessonNotesPdfUrl(""); setLessonNotesPdfName(""); }}
+                        className="p-1.5 bg-white border border-red-100 hover:bg-red-50 text-red-500 rounded-lg cursor-pointer"
+                        title="Remove PDF"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isUploadingLessonPdf}
+                    onClick={() => addLessonPdfInputRef.current?.click()}
+                    className="w-full py-3.5 px-4 bg-white hover:bg-[#FFFBF8] border border-dashed border-slate-300 hover:border-[#FF5500] rounded-xl flex items-center justify-center gap-2 text-xs font-bold text-slate-700 transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {isUploadingLessonPdf ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin text-[#FF5500]" />
+                        <span>Uploading PDF...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-4 h-4 text-[#FF5500]" />
+                        <span>Upload Notes PDF (.pdf)</span>
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
 
-              {/* Order */}
-              <div>
-                <label className="block text-xs font-bold text-[#0F172A] mb-1.5">Order</label>
-                <input
-                  type="number"
-                  placeholder="0"
-                  value={lessonOrder}
-                  onChange={(e) => setLessonOrder(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-xs font-bold text-[#0F172A] outline-none focus:border-[#FF5500]"
-                />
+              {/* Resource URL & Order */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#0F172A] mb-1.5">Resource URL</label>
+                  <input
+                    type="text"
+                    placeholder="External link (optional)"
+                    value={lessonResourceUrl}
+                    onChange={(e) => setLessonResourceUrl(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-mono text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#0F172A] mb-1.5">Order</label>
+                  <input
+                    type="number"
+                    placeholder="0"
+                    value={lessonOrder}
+                    onChange={(e) => setLessonOrder(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  />
+                </div>
               </div>
 
               {/* Submit Button */}
               <button
                 type="submit"
-                disabled={isSavingLesson}
-                className="w-full py-3 bg-[#FF5500] hover:bg-[#E64D00] disabled:bg-slate-300 text-white font-extrabold text-xs rounded-xl shadow-sm transition-all cursor-pointer text-center"
+                disabled={isSavingLesson || isUploadingLessonPdf}
+                className="w-full py-3 bg-[#FF5500] hover:bg-[#E64D00] disabled:bg-slate-200 text-white font-extrabold text-xs rounded-xl shadow-xs transition-colors cursor-pointer text-center"
               >
                 {isSavingLesson ? "Adding Lesson..." : "Add Lesson"}
               </button>
@@ -1750,11 +1887,11 @@ export default function AdminCoursesPage() {
       )}
 
       {/* =========================================================================
-          MODAL 3: EDIT LESSON MODAL
+          MODAL 3: EDIT LESSON MODAL (Notes as PDF File Upload)
       ========================================================================= */}
       {editingLesson && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-900/35 flex items-center justify-center p-4 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h4 className="text-sm font-extrabold text-[#0F172A]">Edit Lesson: {editingLesson.title}</h4>
               <button 
@@ -1773,7 +1910,7 @@ export default function AdminCoursesPage() {
                   type="text"
                   value={editLessonTitle}
                   onChange={(e) => setEditLessonTitle(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-[#0F172A] outline-none focus:border-[#FF5500]"
                   required
                 />
               </div>
@@ -1784,7 +1921,7 @@ export default function AdminCoursesPage() {
                   rows={2}
                   value={editLessonDesc}
                   onChange={(e) => setEditLessonDesc(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500] resize-none"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500] resize-none"
                 />
               </div>
 
@@ -1794,35 +1931,91 @@ export default function AdminCoursesPage() {
                   type="text"
                   value={editLessonVideoUrl}
                   onChange={(e) => setEditLessonVideoUrl(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-mono text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-mono text-[#0F172A] outline-none focus:border-[#FF5500]"
                 />
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-bold text-[#0F172A]">Duration</label>
-                  <span className="text-[10px] text-slate-400 font-semibold flex items-center gap-1">
-                    <Clock className="w-2.5 h-2.5 text-[#FF5500]" />
-                    Auto-detected on video link
-                  </span>
-                </div>
+                <label className="block text-xs font-bold text-[#0F172A] mb-1">Duration</label>
                 <input
                   type="text"
-                  placeholder="e.g. 14m 20s"
+                  placeholder="e.g. 45 mins"
                   value={editLessonDuration}
                   onChange={(e) => setEditLessonDuration(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500]"
                 />
               </div>
 
+              {/* Class Notes (PDF File Upload) */}
               <div>
-                <label className="block text-xs font-bold text-[#0F172A] mb-1">Notes (Markdown/Text)</label>
-                <textarea
-                  rows={2}
-                  value={editLessonNotes}
-                  onChange={(e) => setEditLessonNotes(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] outline-none focus:border-[#FF5500] resize-none"
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-bold text-[#0F172A]">Class Notes (PDF File)</label>
+                  <span className="text-[10px] font-semibold text-slate-400">PDF up to 12 MB</span>
+                </div>
+                <input
+                  type="file"
+                  ref={editLessonPdfInputRef}
+                  accept="application/pdf,.pdf"
+                  onChange={(e) => handlePdfUpload(e, setEditLessonNotesPdfUrl, setEditLessonNotesPdfName, setIsUploadingEditLessonPdf)}
+                  className="hidden"
                 />
+                {editLessonNotesPdfUrl ? (
+                  <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-white border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
+                        <FileText className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-800 truncate">{editLessonNotesPdfName || "Class Notes.pdf"}</p>
+                        <a
+                          href={editLessonNotesPdfUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[10px] font-bold text-[#FF5500] hover:underline inline-flex items-center gap-1"
+                        >
+                          <span>View PDF</span>
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => editLessonPdfInputRef.current?.click()}
+                        className="px-2.5 py-1 bg-white border border-slate-200 hover:border-[#FF5500] text-slate-700 text-[11px] font-bold rounded-lg cursor-pointer"
+                      >
+                        Replace
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setEditLessonNotesPdfUrl(""); setEditLessonNotesPdfName(""); }}
+                        className="p-1.5 bg-white border border-red-100 hover:bg-red-50 text-red-500 rounded-lg cursor-pointer"
+                        title="Remove PDF"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isUploadingEditLessonPdf}
+                    onClick={() => editLessonPdfInputRef.current?.click()}
+                    className="w-full py-3.5 px-4 bg-white hover:bg-[#FFFBF8] border border-dashed border-slate-300 hover:border-[#FF5500] rounded-xl flex items-center justify-center gap-2 text-xs font-bold text-slate-700 transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {isUploadingEditLessonPdf ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin text-[#FF5500]" />
+                        <span>Uploading PDF...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-4 h-4 text-[#FF5500]" />
+                        <span>Upload Notes PDF (.pdf)</span>
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -1832,7 +2025,7 @@ export default function AdminCoursesPage() {
                     type="text"
                     value={editLessonResourceUrl}
                     onChange={(e) => setEditLessonResourceUrl(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-mono text-[#0F172A] outline-none focus:border-[#FF5500]"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-mono text-[#0F172A] outline-none focus:border-[#FF5500]"
                   />
                 </div>
                 <div>
@@ -1841,7 +2034,7 @@ export default function AdminCoursesPage() {
                     type="number"
                     value={editLessonOrder}
                     onChange={(e) => setEditLessonOrder(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-bold text-[#0F172A] outline-none focus:border-[#FF5500]"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-[#0F172A] outline-none focus:border-[#FF5500]"
                   />
                 </div>
               </div>
@@ -1850,14 +2043,14 @@ export default function AdminCoursesPage() {
                 <button
                   type="button"
                   onClick={() => setEditingLesson(null)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl cursor-pointer"
+                  className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={isSavingEditLesson}
-                  className="px-5 py-2 bg-[#FF5500] hover:bg-[#E64D00] disabled:bg-slate-300 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
+                  disabled={isSavingEditLesson || isUploadingEditLessonPdf}
+                  className="px-5 py-2 bg-[#FF5500] hover:bg-[#E64D00] disabled:bg-slate-200 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
                 >
                   {isSavingEditLesson ? "Saving..." : "Save Lesson"}
                 </button>
@@ -2018,46 +2211,82 @@ export default function AdminCoursesPage() {
                         >
                           <FileText className="w-5 h-5" />
                           <span>Notes & Materials</span>
-                          {previewClass.notes && <span className="w-2 h-2 rounded-full bg-[#FF5500] animate-pulse"></span>}
+                          {(previewClass.notesPdfUrl || previewClass.notes) && <span className="w-2 h-2 rounded-full bg-[#FF5500] animate-pulse"></span>}
                         </button>
                       </div>
 
                       {/* Content Section: Notes & Materials on Right Side */}
                       {playerTab === "notes" ? (
                         <div className="space-y-4 text-xs animate-in fade-in duration-200 flex-1 flex flex-col">
-                          <div className="flex items-center justify-between pb-2 border-b border-slate-200/80">
+                          <div className="flex items-center justify-between pb-2 border-b border-slate-200/80 gap-2">
                             <span className="text-xs font-black text-slate-800 flex items-center gap-1.5">
                               <FileText className="w-5 h-5 text-[#FF5500]" />
-                              Lecture Notes & Concepts
+                              Lecture Notes & PDF
                             </span>
-                            {previewClass.notes && (
-                              <button
-                                type="button"
-                                onClick={() => handleCopyNotes(previewClass.notes || "")}
-                                className="px-2.5 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
-                              >
-                                {copiedNotes ? (
-                                  <>
-                                    <Check className="w-5 h-5 text-emerald-600" />
-                                    <span className="text-emerald-600">Copied!</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy className="w-5 h-5 text-slate-500" />
-                                    <span>Copy Notes</span>
-                                  </>
-                                )}
-                              </button>
-                            )}
+                            <div className="flex items-center gap-1.5">
+                              {previewClass.notesPdfUrl && (
+                                <a
+                                  href={previewClass.notesPdfUrl}
+                                  download={previewClass.notesPdfName || "class-notes.pdf"}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="px-2.5 py-1.5 bg-[#FFF4ED] hover:bg-[#FFE5D6] border border-[#FFD6BF] rounded-lg text-[11px] font-bold text-[#FF5500] flex items-center gap-1.5 transition-colors cursor-pointer"
+                                >
+                                  <Download className="w-3.5 h-3.5" />
+                                  <span>Download PDF</span>
+                                </a>
+                              )}
+                              {previewClass.notes && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyNotes(previewClass.notes || "")}
+                                  className="px-2.5 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                                >
+                                  {copiedNotes ? (
+                                    <>
+                                      <Check className="w-4 h-4 text-emerald-600" />
+                                      <span className="text-emerald-600">Copied!</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="w-4 h-4 text-slate-500" />
+                                      <span>Copy</span>
+                                    </>
+                                  )}
+                                </button>
+                              )}
+                            </div>
                           </div>
 
-                          {previewClass.notes ? (
+                          {previewClass.notesPdfUrl ? (
+                            <div className="flex-1 flex flex-col gap-2.5">
+                              <div className="flex items-center justify-between px-3 py-2 bg-white border border-slate-200 rounded-xl">
+                                <span className="text-[11px] font-bold text-slate-700 truncate">
+                                  {previewClass.notesPdfName || "Class Notes.pdf"}
+                                </span>
+                                <a
+                                  href={previewClass.notesPdfUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[11px] font-bold text-[#FF5500] hover:underline inline-flex items-center gap-1 shrink-0"
+                                >
+                                  <span>Open</span>
+                                  <ExternalLink className="w-3 h-3" />
+                                </a>
+                              </div>
+                              <iframe
+                                src={previewClass.notesPdfUrl}
+                                title={previewClass.notesPdfName || "Lesson Notes PDF"}
+                                className="w-full h-[360px] rounded-xl border border-slate-200 bg-white"
+                              />
+                            </div>
+                          ) : previewClass.notes ? (
                             <div className="p-4 bg-white border border-slate-200 rounded-2xl text-slate-800 leading-relaxed font-mono text-xs whitespace-pre-wrap shadow-2xs flex-1 overflow-y-auto max-h-[380px] custom-scrollbar">
                               {previewClass.notes}
                             </div>
                           ) : (
                             <div className="p-8 bg-white border border-dashed border-slate-200 rounded-2xl text-center text-slate-400 italic flex-1 flex items-center justify-center">
-                              No lecture notes added for this lesson yet.
+                              No lecture PDF notes uploaded for this lesson yet.
                             </div>
                           )}
 

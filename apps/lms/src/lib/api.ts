@@ -1131,7 +1131,7 @@ export const deleteCourseMentorFolder = async (courseId: string, folderId: strin
   return res.json();
 };
 
-export const addCourseClass = async (courseId: string, data: { folderId: string; title: string; duration?: string; description?: string; videoUrl?: string; driveUrl?: string; notes?: string; resourceUrl?: string; order?: number }) => {
+export const addCourseClass = async (courseId: string, data: { folderId: string; title: string; duration?: string; description?: string; videoUrl?: string; driveUrl?: string; notes?: string; notesPdfUrl?: string; notesPdfName?: string; resourceUrl?: string; order?: number }) => {
   const res = await fetchWithAuth(`/admin/courses/${courseId}/classes`, {
     method: 'POST',
     body: JSON.stringify(data)
@@ -1140,7 +1140,7 @@ export const addCourseClass = async (courseId: string, data: { folderId: string;
   return res.json();
 };
 
-export const updateCourseClass = async (courseId: string, data: { folderId?: string; classId: string; title?: string; duration?: string; description?: string; videoUrl?: string; driveUrl?: string; status?: string; notes?: string; resourceUrl?: string; order?: number }) => {
+export const updateCourseClass = async (courseId: string, data: { folderId?: string; classId: string; title?: string; duration?: string; description?: string; videoUrl?: string; driveUrl?: string; status?: string; notes?: string; notesPdfUrl?: string; notesPdfName?: string; resourceUrl?: string; order?: number }) => {
   const res = await fetchWithAuth(`/admin/courses/${courseId}/classes`, {
     method: 'PUT',
     body: JSON.stringify(data)

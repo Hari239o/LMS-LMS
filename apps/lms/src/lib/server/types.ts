@@ -74,6 +74,8 @@ export interface CourseClass {
   driveUrl?: string;
   driveFileId?: string;
   notes?: string;
+  notesPdfUrl?: string;
+  notesPdfName?: string;
   resourceUrl?: string;
   order?: number;
   status?: 'Completed' | 'Upcoming' | 'Live' | string;

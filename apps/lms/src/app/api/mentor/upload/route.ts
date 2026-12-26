@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { authenticateRequest } from '@/lib/server/auth';
+import { getCollection } from '@/lib/server/db';
 import fs from 'fs';
 import path from 'path';
 
@@ -65,16 +66,51 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'No file received or file is empty' }, { status: 400 });
     }
 
-    const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
-    if (!fs.existsSync(uploadsDir)) {
-      fs.mkdirSync(uploadsDir, { recursive: true });
-    }
-
     const cleanName = originalName.replace(/[^a-zA-Z0-9.-]/g, '_');
     const safeName = `${Date.now()}-${cleanName}`;
-    const filePath = path.join(uploadsDir, safeName);
+    const ext = path.extname(cleanName).toLowerCase();
+    const mimeType =
+      ext === '.pdf'
+        ? 'application/pdf'
+        : ext === '.png'
+          ? 'image/png'
+          : ext === '.jpg' || ext === '.jpeg'
+            ? 'image/jpeg'
+            : ext === '.webp'
+              ? 'image/webp'
+              : 'application/octet-stream';
 
-    await fs.promises.writeFile(filePath, fileBuffer);
+    // Persist in MongoDB so uploads survive Vercel Serverless stateless lambdas
+    if (fileBuffer.length <= 12 * 1024 * 1024) {
+      const uploadsCol = await getCollection<{
+        safeName: string;
+        fileName: string;
+        mimeType: string;
+        size: number;
+        dataBase64: string;
+        createdAt: number;
+      }>('uploads');
+      await uploadsCol.insertOne({
+        safeName,
+        fileName: originalName,
+        mimeType,
+        size: fileSize || fileBuffer.length,
+        dataBase64: fileBuffer.toString('base64'),
+        createdAt: Date.now(),
+      });
+    }
+
+    // Best-effort local disk cache for local dev (fails silently on read-only serverless FS)
+    try {
+      const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
+      if (!fs.existsSync(uploadsDir)) {
+        fs.mkdirSync(uploadsDir, { recursive: true });
+      }
+      const filePath = path.join(uploadsDir, safeName);
+      await fs.promises.writeFile(filePath, fileBuffer);
+    } catch {
+      // Read-only filesystem (e.g. Vercel Serverless) — served directly from MongoDB
+    }
 
     const fileUrl = `/uploads/${safeName}`;
 
@@ -82,7 +118,7 @@ export async function POST(req: Request) {
       success: true,
       url: fileUrl,
       fileName: originalName,
-      size: fileSize,
+      size: fileSize || fileBuffer.length,
     });
   } catch (error: unknown) {
     console.error('Error uploading file:', error);

@@ -15,35 +15,24 @@ import {
   Save, 
   Shield, 
   Users, 
-  Bell, 
   Sliders, 
-  HardDrive, 
   CheckCircle, 
   AlertCircle, 
   X, 
   Lock, 
-  Mail, 
   Globe, 
   Clock, 
   DollarSign, 
   Check, 
   RefreshCw, 
-  Edit2,
-  Send,
-  EyeOff,
-  Calendar,
-  Plus,
   RotateCcw,
   Server,
   Trash2,
   UserPlus,
   ShieldCheck,
-  CheckSquare,
-  Square,
-  Key,
   Search
 } from "lucide-react";
-import { AuthorizeDriveFolderModal, GrantMentorInviteModal } from "@/components/admin/AdminModals";
+import { GrantMentorInviteModal } from "@/components/admin/AdminModals";
 
 export interface RbacPermissionRule {
   id: string;
@@ -160,7 +149,7 @@ interface AdminProfile {
   createdAt?: string | number;
 }
 
-export type SettingsTabType = "general" | "roles" | "security" | "integrations" | "notifications";
+export type SettingsTabType = "general" | "roles";
 
 export default function AdminSettingsPage() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -233,7 +222,6 @@ export default function AdminSettingsPage() {
   const [adminSearchQuery, setAdminSearchQuery] = useState("");
 
   // Modals
-  const [driveModalOpen, setDriveModalOpen] = useState(false);
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
@@ -249,9 +237,6 @@ export default function AdminSettingsPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [passwordSaving, setPasswordSaving] = useState(false);
-
-  // Test Email State
-  const [testingEmail, setTestingEmail] = useState(false);
 
   const showToast = useCallback((message: string, type: "success" | "error" = "success") => {
     setToast({ message, type });
@@ -478,20 +463,11 @@ export default function AdminSettingsPage() {
     }
   };
 
-  const handleSendTestEmail = async () => {
-    setTestingEmail(true);
-    setTimeout(() => {
-      setTestingEmail(false);
-      showToast(`Verification test email dispatched to ${settings.supportEmail || "admin"}!`, "success");
-    }, 1200);
-  };
-
-
   return (
-    <div className="flex h-screen h-[100dvh] w-full max-w-full bg-[#F8FAFC] font-['Outfit',sans-serif] overflow-hidden">
+    <div className="flex h-screen h-[100dvh] w-full max-w-full bg-[#FAFBFD] font-['Outfit',sans-serif] overflow-hidden">
       <AdminSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-gradient-to-br from-[#F4F7FB] via-[#F8FAFC] to-[#FFF7F3]">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-[#FAFBFD]">
         <AdminHeader
           onOpenMobile={() => setMobileOpen(true)}
         />
@@ -543,10 +519,7 @@ export default function AdminSettingsPage() {
             <div className="flex items-center gap-2 overflow-x-auto">
               {[
                 { id: "general", label: "General", icon: Sliders },
-                { id: "roles", label: "Roles & permissions", icon: Users },
-                { id: "security", label: "Security & compliance", icon: Shield },
-                { id: "integrations", label: "Integrations & storage", icon: HardDrive },
-                { id: "notifications", label: "Notifications & alerts", icon: Bell }
+                { id: "roles", label: "Roles & permissions", icon: Users }
               ].map((tab) => {
                 const Icon = tab.icon;
                 return (
@@ -1016,9 +989,9 @@ export default function AdminSettingsPage() {
                         <button
                           type="button"
                           onClick={() => setInviteModalOpen(true)}
-                          className="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5"
+                          className="px-3.5 py-1.5 bg-white hover:bg-slate-50 text-[#0F172A] border border-slate-200 text-xs font-bold rounded-xl shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
                         >
-                          <Users className="w-3.5 h-3.5" />
+                          <Users className="w-3.5 h-3.5 text-[#FF5500]" />
                           <span>Invite Mentor</span>
                         </button>
                       </div>
@@ -1227,385 +1200,6 @@ export default function AdminSettingsPage() {
                 </div>
               )}
 
-              {/* TAB 3: SECURITY & COMPLIANCE */}
-              {activeTab === "security" && (
-                <div className="space-y-6 animate-in fade-in duration-200">
-                  {/* Authentication Safeguards */}
-                  <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-                    <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
-                      <Shield className="w-4 h-4 text-[#FF5500]" />
-                      <span>Authentication Policies & Two-Factor Enforcement</span>
-                    </h3>
-
-                    <div className="space-y-3 text-xs">
-                      <div className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-                        <div>
-                          <p className="font-bold text-[#0F172A]">Enforce Two-Factor Authentication (2FA) for Admins & Mentors</p>
-                          <p className="text-[11px] text-[#64748B]">Requires an authenticator app (Google Authenticator, Authy) on privileged staff accounts.</p>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={settings.require2FA ?? true}
-                          onChange={(e) => setSettings({ ...settings, require2FA: e.target.checked })}
-                          className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
-                        />
-                      </div>
-
-                      <div className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-                        <div>
-                          <p className="font-bold text-[#0F172A]">Single Sign-On (SSO) Support</p>
-                          <p className="text-[11px] text-[#64748B]">Permit Google Workspace and SAML enterprise identities to authenticate.</p>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={settings.ssoEnabled ?? true}
-                          onChange={(e) => setSettings({ ...settings, ssoEnabled: e.target.checked })}
-                          className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Session & Protection Controls */}
-                  <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-                    <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
-                      <Lock className="w-4 h-4 text-[#FF5500]" />
-                      <span>Session Expiration & Brute-Force Lockout</span>
-                    </h3>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                      <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl space-y-2">
-                        <label className="block text-[#64748B] font-bold">Session Inactivity Timeout</label>
-                        <select
-                          value={settings.sessionTimeout || 30}
-                          onChange={(e) => setSettings({ ...settings, sessionTimeout: Number(e.target.value) })}
-                          className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-bold text-[#0F172A]"
-                        >
-                          <option value={15}>15 minutes of inactivity</option>
-                          <option value={30}>30 minutes of inactivity</option>
-                          <option value={60}>1 hour of inactivity</option>
-                          <option value={240}>4 hours of inactivity</option>
-                          <option value={480}>8 hours (Full shift)</option>
-                        </select>
-                        <p className="text-[11px] text-[#64748B]">Automatically logs users out when no activity is detected.</p>
-                      </div>
-
-                      <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl space-y-2">
-                        <label className="block text-[#64748B] font-bold">Password Minimum Length</label>
-                        <select
-                          value={settings.passwordMinLength || 12}
-                          onChange={(e) => setSettings({ ...settings, passwordMinLength: Number(e.target.value) })}
-                          className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-bold text-[#0F172A]"
-                        >
-                          <option value={8}>8 characters (Standard)</option>
-                          <option value={10}>10 characters (Recommended)</option>
-                          <option value={12}>12 characters (High Security)</option>
-                          <option value={16}>16 characters (Enterprise)</option>
-                        </select>
-                        <p className="text-[11px] text-[#64748B]">Enforced across all student and mentor registrations.</p>
-                      </div>
-
-                      <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl space-y-2">
-                        <label className="block text-[#64748B] font-bold">Failed Sign-In Lockout Limit</label>
-                        <select
-                          value={settings.failedSignInLimit || 5}
-                          onChange={(e) => setSettings({ ...settings, failedSignInLimit: Number(e.target.value) })}
-                          className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-bold text-[#0F172A]"
-                        >
-                          <option value={3}>3 failed attempts (Strict)</option>
-                          <option value={5}>5 failed attempts (Default)</option>
-                          <option value={10}>10 failed attempts (Lenient)</option>
-                        </select>
-                        <p className="text-[11px] text-[#64748B]">Locks account temporarily to safeguard against brute-force attacks.</p>
-                      </div>
-
-                      <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl space-y-2">
-                        <label className="block text-[#64748B] font-bold">Security Audit Log Retention</label>
-                        <select
-                          value={settings.auditLogRetentionDays || 365}
-                          onChange={(e) => setSettings({ ...settings, auditLogRetentionDays: Number(e.target.value) })}
-                          className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg font-bold text-[#0F172A]"
-                        >
-                          <option value={90}>90 days</option>
-                          <option value={180}>180 days</option>
-                          <option value={365}>365 days (1 Year)</option>
-                          <option value={730}>730 days (2 Years)</option>
-                        </select>
-                        <p className="text-[11px] text-[#64748B]">Retention window for access and credential modification history.</p>
-                      </div>
-                    </div>
-
-                    <div className="pt-2 text-xs">
-                      <label className="block text-[#64748B] font-bold mb-1">IP Allowlist (Optional)</label>
-                      <input
-                        type="text"
-                        value={settings.ipAllowlist || ""}
-                        onChange={(e) => setSettings({ ...settings, ipAllowlist: e.target.value })}
-                        className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-mono text-[#0F172A] focus:outline-[#FF5500]"
-                        placeholder="Comma-separated IPs (e.g. 192.168.1.1, 10.0.0.0/24). Leave blank to allow any IP."
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 4: INTEGRATIONS & STORAGE */}
-              {activeTab === "integrations" && (
-                <div className="space-y-6 animate-in fade-in duration-200">
-                  {/* Google Drive Integration */}
-                  <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
-                        <HardDrive className="w-4 h-4 text-[#FF5500]" />
-                        <span>Google Drive Cloud Media Storage</span>
-                      </h3>
-                      <span className="px-2.5 py-1 bg-emerald-50 text-emerald-700 text-[10px] font-bold rounded-lg border border-emerald-200">
-                        CONFIGURED & ACTIVE
-                      </span>
-                    </div>
-
-                    <p className="text-xs text-[#64748B]">
-                      Course videos, lecture recordings, and study resources stream directly through your secure Google Drive integration.
-                    </p>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                      <div>
-                        <label className="block text-[#64748B] font-bold mb-1">Drive Root Folder ID</label>
-                        <input
-                          type="text"
-                          value={settings.driveRootFolderId || ""}
-                          onChange={(e) => setSettings({ ...settings, driveRootFolderId: e.target.value })}
-                          className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-mono font-bold text-[#0F172A] focus:outline-[#FF5500]"
-                          placeholder="e.g. 1XuI65NmTH9w_8FYM1LJZYLPCYvWg27N7"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[#64748B] font-bold mb-1">Max Video File Upload Size</label>
-                        <select
-                          value={settings.maxVideoSizeMb || 500}
-                          onChange={(e) => setSettings({ ...settings, maxVideoSizeMb: Number(e.target.value) })}
-                          className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-bold text-[#0F172A]"
-                        >
-                          <option value={250}>250 MB per video</option>
-                          <option value={500}>500 MB per video (Recommended)</option>
-                          <option value={1000}>1,000 MB (1 GB) per video</option>
-                          <option value={2048}>2,048 MB (2 GB) per video</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs">
-                      <div>
-                        <p className="font-bold text-[#0F172A]">Automatic Video Folder Sync</p>
-                        <p className="text-[11px] text-[#64748B]">Automatically create structured subfolders for each newly published course module.</p>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={settings.driveAutoSync ?? true}
-                        onChange={(e) => setSettings({ ...settings, driveAutoSync: e.target.checked })}
-                        className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
-                      />
-                    </div>
-
-                    <div className="pt-2 flex items-center gap-3">
-                      <button
-                        onClick={() => setDriveModalOpen(true)}
-                        className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
-                      >
-                        Authorize & Select Drive Folder
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Email & SMTP Integration */}
-                  <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
-                        <Mail className="w-4 h-4 text-[#FF5500]" />
-                        <span>Email & SMTP Delivery Server</span>
-                      </h3>
-                      <button
-                        onClick={handleSendTestEmail}
-                        disabled={testingEmail}
-                        className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-[#0F172A] text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors"
-                      >
-                        <Send className="w-3.5 h-3.5" />
-                        <span>{testingEmail ? "Dispatching..." : "Send Test Email"}</span>
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                      <div>
-                        <label className="block text-[#64748B] font-bold mb-1">SMTP Host</label>
-                        <input
-                          type="text"
-                          value={settings.smtpHost || ""}
-                          onChange={(e) => setSettings({ ...settings, smtpHost: e.target.value })}
-                          className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-bold text-[#0F172A]"
-                          placeholder="e.g. smtp.sendgrid.net"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[#64748B] font-bold mb-1">SMTP Port</label>
-                        <input
-                          type="number"
-                          value={settings.smtpPort || 587}
-                          onChange={(e) => setSettings({ ...settings, smtpPort: Number(e.target.value) })}
-                          className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-bold text-[#0F172A]"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[#64748B] font-bold mb-1">Sender Email Address</label>
-                        <input
-                          type="email"
-                          value={settings.smtpFromEmail || ""}
-                          onChange={(e) => setSettings({ ...settings, smtpFromEmail: e.target.value })}
-                          className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-bold text-[#0F172A]"
-                          placeholder="e.g. noreply@geonixa.com"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[#64748B] font-bold mb-1">SMTP Username / API User</label>
-                        <input
-                          type="text"
-                          value={settings.smtpUser || ""}
-                          onChange={(e) => setSettings({ ...settings, smtpUser: e.target.value })}
-                          className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-bold text-[#0F172A]"
-                          placeholder="e.g. apikey"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Payment Gateway Mode */}
-                  <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-                    <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
-                      <DollarSign className="w-4 h-4 text-emerald-600" />
-                      <span>Payment Gateway Environment</span>
-                    </h3>
-
-                    <div className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs">
-                      <div>
-                        <p className="font-bold text-[#0F172A]">Stripe / Razorpay Production Mode</p>
-                        <p className="text-[11px] text-[#64748B]">When disabled, test cards and sandbox transactions are accepted.</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded ${settings.stripeLiveMode ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
-                          {settings.stripeLiveMode ? "LIVE PRODUCTION" : "TEST SANDBOX"}
-                        </span>
-                        <input
-                          type="checkbox"
-                          checked={settings.stripeLiveMode || false}
-                          onChange={(e) => setSettings({ ...settings, stripeLiveMode: e.target.checked })}
-                          className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 5: NOTIFICATIONS & ALERTS */}
-              {activeTab === "notifications" && (
-                <div className="space-y-6 animate-in fade-in duration-200">
-                  <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-                    <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
-                      <Bell className="w-4 h-4 text-[#FF5500]" />
-                      <span>Administrative Event Notifications</span>
-                    </h3>
-                    <p className="text-xs text-[#64748B]">Choose which platform events immediately trigger alerts for Super Administrators.</p>
-
-                    <div className="space-y-3 text-xs">
-                      <div className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-                        <div>
-                          <p className="font-bold text-[#0F172A]">New Mentor Application & KYC Submissions</p>
-                          <p className="text-[11px] text-[#64748B]">Notify the management desk when an instructor completes profile onboarding.</p>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={settings.notifyMentorApplications ?? true}
-                          onChange={(e) => setSettings({ ...settings, notifyMentorApplications: e.target.checked })}
-                          className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
-                        />
-                      </div>
-
-                      <div className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-                        <div>
-                          <p className="font-bold text-[#0F172A]">High-Priority Student Support Escalations</p>
-                          <p className="text-[11px] text-[#64748B]">Send urgent notifications whenever a learner submits an urgent grievance or ticket.</p>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={settings.notifyHighPriorityTickets ?? true}
-                          onChange={(e) => setSettings({ ...settings, notifyHighPriorityTickets: e.target.checked })}
-                          className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
-                        />
-                      </div>
-
-                      <div className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-                        <div>
-                          <p className="font-bold text-[#0F172A]">Google Drive Video Sync & Storage Alerts</p>
-                          <p className="text-[11px] text-[#64748B]">Notify administrators when video modules are uploaded or folder permissions change.</p>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={settings.notifyFinanceExceptions ?? true}
-                          onChange={(e) => setSettings({ ...settings, notifyFinanceExceptions: e.target.checked })}
-                          className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
-                        />
-                      </div>
-
-                      <div className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-                        <div>
-                          <p className="font-bold text-[#0F172A]">Weekly Platform Digest & Enrollment Growth</p>
-                          <p className="text-[11px] text-[#64748B]">Send weekly summary reports covering active students, course completions, and revenue.</p>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={settings.notifyWeeklyDigest ?? true}
-                          onChange={(e) => setSettings({ ...settings, notifyWeeklyDigest: e.target.checked })}
-                          className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Delivery Channels */}
-                  <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-                    <h3 className="text-sm font-extrabold text-[#0F172A]">Delivery Channels</h3>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                      <div className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-                        <div>
-                          <p className="font-bold text-[#0F172A]">Email Dispatch</p>
-                          <p className="text-[11px] text-[#64748B]">Send alerts to {settings.supportEmail || "admin inbox"}</p>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={settings.notifyViaEmail ?? true}
-                          onChange={(e) => setSettings({ ...settings, notifyViaEmail: e.target.checked })}
-                          className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
-                        />
-                      </div>
-
-                      <div className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-                        <div>
-                          <p className="font-bold text-[#0F172A]">In-App Bell Indicator</p>
-                          <p className="text-[11px] text-[#64748B]">Badge counts on admin navigation topbar</p>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={settings.notifyViaInApp ?? true}
-                          onChange={(e) => setSettings({ ...settings, notifyViaInApp: e.target.checked })}
-                          className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
           </div>
         </main>
         </div>
@@ -1759,15 +1353,6 @@ export default function AdminSettingsPage() {
       )}
 
       {/* External Reusable Modals */}
-      <AuthorizeDriveFolderModal
-        isOpen={driveModalOpen}
-        onClose={() => setDriveModalOpen(false)}
-        onSuccess={() => {
-          showToast("Google Drive folder authorized successfully!", "success");
-          loadData();
-        }}
-      />
-
       <GrantMentorInviteModal
         isOpen={inviteModalOpen}
         onClose={() => setInviteModalOpen(false)}
