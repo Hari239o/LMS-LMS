@@ -84,6 +84,16 @@ interface BatchItem {
   createdAt: number;
 }
 
+interface CourseClassPreview {
+  id?: string;
+  title?: string;
+  duration?: string;
+  classNumber?: number;
+  videoUrl?: string;
+  driveUrl?: string;
+  driveFileId?: string;
+}
+
 interface CourseItem {
   id: string;
   _id?: string;
@@ -99,7 +109,7 @@ interface CourseItem {
     mentorName?: string;
     month?: string;
     level?: string;
-    classes?: Array<{ id?: string; title?: string; duration?: string; driveUrl?: string; classNumber?: number }>;
+    classes?: CourseClassPreview[];
   }>;
 }
 
@@ -110,9 +120,35 @@ interface SubCourseOption {
   month?: string;
   level?: string;
   classesCount: number;
-  classes: Array<{ id?: string; title?: string; duration?: string; classNumber?: number }>;
+  classes: CourseClassPreview[];
   studentCount?: number;
   source: "folder" | "batch";
+}
+
+function formatVideoDuration(seconds: number): string {
+  if (!seconds || !Number.isFinite(seconds) || seconds <= 0) return "";
+  const total = Math.round(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function resolveStreamUrlForClass(cls: CourseClassPreview): string {
+  if (cls.driveFileId) return `/api/video-stream?id=${cls.driveFileId}`;
+  const raw = (cls.videoUrl || cls.driveUrl || "").trim();
+  if (!raw) return "";
+  if (/youtube\.com|youtu\.be|vimeo\.com/i.test(raw)) return "";
+  const fileDMatch = raw.match(/\/file\/d\/([a-zA-Z0-9_-]{15,100})/);
+  if (fileDMatch?.[1]) return `/api/video-stream?id=${fileDMatch[1]}`;
+  const idParamMatch = raw.match(/[?&]id=([a-zA-Z0-9_-]{15,100})/);
+  if (idParamMatch?.[1]) return `/api/video-stream?id=${idParamMatch[1]}`;
+  if (/^[a-zA-Z0-9_-]{20,80}$/.test(raw)) return `/api/video-stream?id=${raw}`;
+  if (raw.includes("/preview")) return "";
+  return raw;
 }
 
 function AdminUsersContent() {
@@ -141,8 +177,7 @@ function AdminUsersContent() {
   const [subCourseSearch, setSubCourseSearch] = useState("");
   const [trackFilter, setTrackFilter] = useState<"all" | "enrolled" | "available">("all");
   const [focusedSubCourseName, setFocusedSubCourseName] = useState("");
-  const [isCustomBatch, setIsCustomBatch] = useState(false);
-  const [customBatchInput, setCustomBatchInput] = useState("");
+  const [detectedClassDurations, setDetectedClassDurations] = useState<Record<string, string>>({});
   const [assigningLoading, setAssigningLoading] = useState(false);
   const [revokingCourse, setRevokingCourse] = useState<string | null>(null);
 
@@ -426,8 +461,11 @@ function AdminUsersContent() {
                 ? f.classes.map((cls, idx) => ({
                     id: cls.id,
                     title: cls.title || `Class ${idx + 1}`,
-                    duration: cls.duration,
+                    duration: cls.duration && cls.duration.trim().toLowerCase() !== "45 mins" ? cls.duration.trim() : "",
                     classNumber: cls.classNumber ?? idx + 1,
+                    videoUrl: cls.videoUrl,
+                    driveUrl: cls.driveUrl,
+                    driveFileId: cls.driveFileId,
                   }))
                 : [],
               source: "folder",
@@ -495,11 +533,74 @@ function AdminUsersContent() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [assignModalOpen]);
 
+  // Auto-detect real video timings for classes without a stored duration (ignoring legacy "45 mins" placeholder)
+  useEffect(() => {
+    if (!assignModalOpen || currentAvailableSubCourses.length === 0) return;
+    const focused =
+      currentAvailableSubCourses.find((s) => s.name.toLowerCase() === focusedSubCourseName.toLowerCase()) ||
+      currentAvailableSubCourses[0];
+    if (!focused || focused.classes.length === 0) return;
+
+    let cancelled = false;
+    const cleanups: Array<() => void> = [];
+
+    focused.classes.forEach((cls, idx) => {
+      const clsKey = cls.id || `${focused.name}-${idx}`;
+      if (cls.duration || detectedClassDurations[clsKey]) return;
+      const streamUrl = resolveStreamUrlForClass(cls);
+      if (!streamUrl) return;
+
+      const video = document.createElement("video");
+      video.preload = "metadata";
+      video.src = streamUrl;
+
+      const applyDuration = (durSec: number) => {
+        if (cancelled) return;
+        const formatted = formatVideoDuration(durSec);
+        if (formatted) {
+          setDetectedClassDurations((prev) => (prev[clsKey] ? prev : { ...prev, [clsKey]: formatted }));
+        }
+      };
+
+      const onLoaded = () => {
+        if (video.duration === Infinity) {
+          video.currentTime = 1e101;
+          const onSeeked = () => {
+            video.removeEventListener("seeked", onSeeked);
+            if (Number.isFinite(video.duration) && video.duration > 0) {
+              applyDuration(video.duration);
+            }
+            video.remove();
+          };
+          video.addEventListener("seeked", onSeeked);
+        } else if (Number.isFinite(video.duration) && video.duration > 0) {
+          applyDuration(video.duration);
+          video.remove();
+        }
+      };
+
+      const onError = () => video.remove();
+      video.addEventListener("loadedmetadata", onLoaded);
+      video.addEventListener("error", onError);
+      const timer = setTimeout(() => video.remove(), 8000);
+
+      cleanups.push(() => {
+        clearTimeout(timer);
+        video.removeEventListener("loadedmetadata", onLoaded);
+        video.removeEventListener("error", onError);
+        video.remove();
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      cleanups.forEach((fn) => fn());
+    };
+  }, [assignModalOpen, currentAvailableSubCourses, focusedSubCourseName, detectedClassDurations]);
+
   const selectTrackWithSubCourses = (trackName: string, trackId?: string, student?: StudentUser | null) => {
     setSelectedCourseName(trackName);
     setSelectedCourseId(trackId || "");
-    setIsCustomBatch(false);
-    setCustomBatchInput("");
     setSubCourseSearch("");
 
     const subList = getSubCoursesForTrack(trackName);
@@ -639,11 +740,6 @@ function AdminUsersContent() {
     if (!targetStudent) return;
 
     const batchesToAssign = [...selectedBatches];
-    if (isCustomBatch && customBatchInput.trim()) {
-      if (!batchesToAssign.some((b) => b.name.toLowerCase() === customBatchInput.trim().toLowerCase())) {
-        batchesToAssign.push({ name: customBatchInput.trim() });
-      }
-    }
 
     if (!selectedCourseName.trim()) {
       alert("Please select a Course.");
@@ -1299,9 +1395,7 @@ function AdminUsersContent() {
         const selectedSubCoursesClasses = currentAvailableSubCourses
           .filter((s) => selectedBatches.some((b) => b.name.toLowerCase() === s.name.toLowerCase()))
           .reduce((sum, s) => sum + (s.classesCount || 0), 0);
-        const totalSelectedCount =
-          selectedBatches.length +
-          (isCustomBatch && customBatchInput.trim() && !selectedBatches.some((b) => b.name.toLowerCase() === customBatchInput.trim().toLowerCase()) ? 1 : 0);
+        const totalSelectedCount = selectedBatches.length;
         const focusedSubCourse =
           currentAvailableSubCourses.find((s) => s.name.toLowerCase() === focusedSubCourseName.toLowerCase()) ||
           currentAvailableSubCourses[0] ||
@@ -1550,35 +1644,9 @@ function AdminUsersContent() {
                   ) : (
                     <div className="p-10 text-center text-xs text-slate-400">
                       {currentAvailableSubCourses.length === 0
-                        ? `No sub-courses found under ${selectedCourseName}. Add a custom batch below.`
+                        ? `No sub-courses found under ${selectedCourseName}.`
                         : "No sub-courses match your search."}
                     </div>
-                  )}
-                </div>
-
-                {/* Slim Inline Custom Batch Input */}
-                <div className="px-4 sm:px-5 py-3 border-t border-slate-200/70 bg-slate-50/40 space-y-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsCustomBatch((prev) => {
-                        if (prev) setCustomBatchInput("");
-                        return !prev;
-                      });
-                    }}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-black cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>{isCustomBatch ? "Hide Custom Sub-Course" : "Add Custom Sub-Course"}</span>
-                  </button>
-                  {isCustomBatch && (
-                    <input
-                      type="text"
-                      placeholder="e.g. Morning Batch or Fast Track"
-                      value={customBatchInput}
-                      onChange={(e) => setCustomBatchInput(e.target.value)}
-                      className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-black outline-none focus:border-black"
-                    />
                   )}
                 </div>
               </div>
@@ -1604,23 +1672,26 @@ function AdminUsersContent() {
                   </div>
                   <div className="flex-1 overflow-y-auto divide-y divide-slate-100 custom-scrollbar">
                     {focusedSubCourse && focusedSubCourse.classes.length > 0 ? (
-                      focusedSubCourse.classes.map((cls, idx) => (
-                        <div key={cls.id || `${cls.title}-${idx}`} className="px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="text-[11px] font-bold text-slate-400 tabular-nums w-5 shrink-0">
-                              {String(cls.classNumber ?? idx + 1).padStart(2, "0")}
-                            </span>
-                            <span className="text-xs font-medium text-slate-800 truncate">
-                              {cls.title}
+                      focusedSubCourse.classes.map((cls, idx) => {
+                        const clsKey = cls.id || `${focusedSubCourse.name}-${idx}`;
+                        const resolvedTiming = cls.duration || detectedClassDurations[clsKey] || "Stream Ready";
+
+                        return (
+                          <div key={cls.id || `${cls.title}-${idx}`} className="px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span className="text-[11px] font-bold text-slate-400 tabular-nums w-5 shrink-0">
+                                {String(cls.classNumber ?? idx + 1).padStart(2, "0")}
+                              </span>
+                              <span className="text-xs font-medium text-slate-800 truncate">
+                                {cls.title}
+                              </span>
+                            </div>
+                            <span className="text-[11px] font-medium text-slate-500 tabular-nums shrink-0">
+                              {resolvedTiming}
                             </span>
                           </div>
-                          {cls.duration && (
-                            <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
-                              {cls.duration}
-                            </span>
-                          )}
-                        </div>
-                      ))
+                        );
+                      })
                     ) : (
                       <div className="p-6 text-center text-xs text-slate-400">
                         {focusedSubCourse
