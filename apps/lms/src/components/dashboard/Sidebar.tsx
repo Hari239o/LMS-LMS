@@ -296,8 +296,6 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
             {getAccountItems().map((item, i) => {
               const Icon = item.icon;
               const isActive = pathname === item.href;
-              const isStudentSettings = role === "student" && item.label === "Settings";
-              const showIncompleteDot = isStudentSettings && isProfileCompleted === false;
 
               return (
                 <Link 
@@ -310,17 +308,6 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
                       <Icon size={18} className={isActive ? 'text-[#ff4d00]' : 'text-[#737373]'} />
                       <span className="truncate">{item.label}</span>
                     </div>
-                    {showIncompleteDot && (
-                      <span className="flex items-center gap-1 shrink-0">
-                        <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-md">
-                          Incomplete
-                        </span>
-                        <span className="relative flex h-2 w-2">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                          <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
-                        </span>
-                      </span>
-                    )}
                   </div>
                 </Link>
               )
@@ -347,13 +334,8 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
             </p>
             <p className="text-[11px] font-normal text-[#737373] truncate leading-tight mt-0.5 flex items-center gap-1.5">
               <span className="truncate">
-                {userRoleTitle || (role === 'student' ? 'GEONIXA Premium Scholar' : role === 'mentor' ? 'Senior Mentor' : 'Super Admin')}
+                {userRoleTitle || (role === 'student' ? 'GEONIXA Scholar' : role === 'mentor' ? 'Senior Mentor' : 'Super Admin')}
               </span>
-              {role === 'student' && isProfileCompleted === false && (
-                <span className="text-[9px] font-bold px-1.5 py-0.2 bg-amber-100 text-amber-800 rounded shrink-0">
-                  Profile Incomplete
-                </span>
-              )}
             </p>
           </div>
         </div>

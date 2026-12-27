@@ -6,7 +6,6 @@ import {
   Menu,
   Bell,
   CheckCircle2,
-  AlertTriangle,
   Camera,
   Loader2,
   X,
@@ -252,7 +251,7 @@ export default function StudentSettings() {
                 aria-label="View notifications"
               >
                 <Bell size={18} />
-                {(!isCompleted || unreadCount > 0) && (
+                {unreadCount > 0 && (
                   <span className="absolute top-1.5 right-1.5 size-2.5 bg-[#FF5A26] rounded-full ring-2 ring-white animate-pulse" />
                 )}
               </button>
@@ -272,22 +271,7 @@ export default function StudentSettings() {
                     </button>
                   </div>
 
-                  {!isCompleted && (
-                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-2.5">
-                      <AlertTriangle size={18} className="text-amber-600 shrink-0 mt-0.5" />
-                      <div className="flex flex-col gap-1">
-                        <span className="text-xs font-bold text-amber-950">
-                          Action Required: Complete Profile
-                        </span>
-                        <p className="text-[11px] text-amber-800 leading-snug">
-                          Your profile is currently {completionPercent}% complete. Missing:{" "}
-                          {missingFields.join(", ")}.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {notifications.length === 0 && isCompleted ? (
+                  {notifications.length === 0 ? (
                     <p className="text-xs text-gray-500 py-4 text-center">No new notifications</p>
                   ) : (
                     <div className="max-h-60 overflow-y-auto flex flex-col gap-2">
@@ -309,50 +293,12 @@ export default function StudentSettings() {
         </header>
 
         <div className="p-4 lg:p-8 pt-4 lg:pt-0 flex flex-col gap-6 w-full max-w-[1400px] mx-auto">
-          {/* Active Profile Tab Header - Notifications, Preferences, Security are hidden as requested */}
+          {/* Active Profile Tab Header */}
           <div className="flex gap-8 border-b border-gray-200">
             <button className="py-3 px-1 border-b-2 border-[#FF5A26] text-sm font-bold text-gray-900 flex items-center gap-2">
               <span>Profile</span>
-              {!isCompleted && (
-                <span className="size-2 rounded-full bg-amber-500 animate-ping" />
-              )}
             </button>
           </div>
-
-          {/* PERSISTENT ALERT: Shown until student has completed all profile details */}
-          {!isCompleted && (
-            <div className="bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-300 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-2 duration-300">
-              <div className="flex items-start gap-3.5">
-                <div className="size-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
-                  <AlertTriangle size={22} />
-                </div>
-                <div className="flex flex-col">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-sm sm:text-base font-extrabold text-amber-950">
-                      Action Required: Profile Incomplete
-                    </h2>
-                    <span className="text-[10px] font-black uppercase px-2 py-0.5 bg-amber-200 text-amber-900 rounded-md">
-                      {completionPercent}% Completed
-                    </span>
-                  </div>
-                  <p className="text-xs text-amber-800 mt-1 leading-relaxed">
-                    Please fill in your missing details ({missingFields.join(", ")}) and click{" "}
-                    <strong>Save changes</strong> to activate your official student identity card and receive verified certificates.
-                  </p>
-                </div>
-              </div>
-
-              <div className="shrink-0 w-full sm:w-auto">
-                <button
-                  type="button"
-                  onClick={() => firstMissingInputRef.current?.focus()}
-                  className="w-full sm:w-auto px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs rounded-xl transition-all shadow-xs cursor-pointer text-center"
-                >
-                  Fill Missing Fields
-                </button>
-              </div>
-            </div>
-          )}
 
           {/* Success Banner */}
           {saveSuccess && (

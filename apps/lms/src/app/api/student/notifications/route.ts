@@ -35,32 +35,8 @@ export async function GET(req: Request) {
       )
     );
 
-    if (!isCompleted) {
-      const existingIncomplete = await db.collection('notifications').findOne({
-        type: 'PROFILE_INCOMPLETE',
-        $or: [
-          ...(userEmail ? [{ targetUserEmail: userEmail }] : []),
-          ...(userId ? [{ targetUserId: userId }] : []),
-        ],
-        read: false,
-      }).catch(() => null);
-
-      if (!existingIncomplete) {
-        await db.collection('notifications').insertOne({
-          title: 'Action Required: Incomplete Profile',
-          message: 'Your student profile details are incomplete. Please complete your profile in Settings to access all features.',
-          type: 'PROFILE_INCOMPLETE',
-          targetRole: 'STUDENT',
-          targetUserId: userId,
-          targetUserEmail: userEmail,
-          actionUrl: '/student/settings',
-          createdAt: Date.now(),
-          read: false,
-        }).catch(() => {});
-      }
-    }
-
     const notifications = await db.collection('notifications').find({
+      type: { $ne: 'PROFILE_INCOMPLETE' },
       $or: [
         { targetRole: 'STUDENT' },
         ...(userEmail ? [{ targetUserEmail: userEmail }] : []),

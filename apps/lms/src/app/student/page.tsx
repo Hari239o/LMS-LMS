@@ -14,8 +14,6 @@ import {
   Video, 
   ChevronLeft,
   ChevronRight,
-  AlertTriangle,
-  ArrowRight,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -289,9 +287,6 @@ export default function StudentDashboard() {
               title="Settings & Notifications"
             >
               <Bell size={18} />
-              {data?.isProfileCompleted === false && (
-                <span className="absolute top-1.5 right-1.5 size-2.5 bg-[#FF5A26] rounded-full ring-2 ring-white animate-pulse" />
-              )}
             </Link>
             <Link
               href="/student/courses/explore"
@@ -310,38 +305,6 @@ export default function StudentDashboard() {
           
           {/* Main Left Content: Stats & Enrolled Courses */}
           <div className="flex-1 flex flex-col gap-6 lg:gap-8 w-full min-w-0">
-            {/* PERSISTENT ALERT: Incomplete Profile Warning until filled */}
-            {data?.isProfileCompleted === false && (
-              <div className="bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex items-start gap-3.5">
-                  <div className="size-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
-                    <AlertTriangle size={20} />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-sm sm:text-base font-extrabold text-amber-950">
-                        Action Required: Complete Your Student Profile
-                      </h2>
-                      <span className="text-[10px] font-bold px-2 py-0.5 bg-amber-200 text-amber-900 rounded-md uppercase">
-                        Incomplete
-                      </span>
-                    </div>
-                    <p className="text-xs text-amber-800 mt-1 leading-relaxed">
-                      Your profile details have not been completed. Update your contact and bio in Settings to activate your verified student identity card and receive course certificates.
-                    </p>
-                  </div>
-                </div>
-
-                <Link
-                  href="/student/settings"
-                  className="px-4 py-2 bg-[#FF5A26] hover:bg-[#E5481B] text-white text-xs font-bold rounded-xl transition-all shadow-xs shrink-0 flex items-center gap-1.5 cursor-pointer w-full sm:w-auto justify-center"
-                >
-                  <span>Complete Profile</span>
-                  <ArrowRight size={14} />
-                </Link>
-              </div>
-            )}
-
             {/* 3 Dynamic Stats Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {stats.map((stat, i) => {

@@ -2,8 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import Link from "next/link";
-import { AlertTriangle, ArrowRight } from "lucide-react";
 
 export default function StudentLayout({
   children,
@@ -13,7 +11,6 @@ export default function StudentLayout({
   const router = useRouter();
   const pathname = usePathname();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
-  const [isProfileCompleted, setIsProfileCompleted] = useState<boolean | null>(null);
 
   useEffect(() => {
     let token: string | null = null;
@@ -66,28 +63,6 @@ export default function StudentLayout({
     }
   }, [router, pathname]);
 
-  // Check student profile completeness whenever authenticated or navigating or updated
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    const fetchProfileStatus = () => {
-      const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
-      fetch("/api/student/settings", {
-        cache: "no-store",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (data && typeof data.isCompleted === "boolean") {
-            setIsProfileCompleted(data.isCompleted);
-          }
-        })
-        .catch(() => {});
-    };
-    fetchProfileStatus();
-    window.addEventListener("geonixa_profile_updated", fetchProfileStatus);
-    return () => window.removeEventListener("geonixa_profile_updated", fetchProfileStatus);
-  }, [isAuthenticated, pathname]);
-
   if (isAuthenticated === null || !isAuthenticated) {
     return (
       <div className="min-h-screen bg-[#F9FAFB] flex flex-col items-center justify-center gap-3 font-['Outfit',sans-serif]">
@@ -101,24 +76,6 @@ export default function StudentLayout({
 
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Persistent Profile Incomplete Alert Banner */}
-      {isProfileCompleted === false && pathname !== "/student/settings" && (
-        <div className="lg:pl-[260px] w-full bg-gradient-to-r from-amber-500 via-orange-500 to-[#FF5500] text-white px-4 py-2 text-xs font-bold shadow-xs flex items-center justify-between gap-3 sticky top-0 z-30 transition-all">
-          <div className="flex items-center gap-2 flex-1 min-w-0">
-            <AlertTriangle size={15} className="text-white shrink-0 animate-bounce" />
-            <span className="truncate sm:whitespace-normal">
-              Action Required: Your student profile is incomplete! Complete all details to activate your student ID.
-            </span>
-          </div>
-          <Link
-            href="/student/settings"
-            className="bg-white text-orange-600 hover:bg-orange-50 px-3 py-1 rounded-lg font-extrabold text-xs shrink-0 flex items-center gap-1 shadow-xs transition-colors"
-          >
-            <span>Complete Profile</span>
-            <ArrowRight size={13} />
-          </Link>
-        </div>
-      )}
       <div className="flex-1 flex flex-col">
         {children}
       </div>

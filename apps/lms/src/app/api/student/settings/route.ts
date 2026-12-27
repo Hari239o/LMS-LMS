@@ -48,32 +48,6 @@ export async function GET(req: Request) {
     const completionPercent = Math.round((completedCount / requiredChecklist.length) * 100);
     const isCompleted = missingFields.length === 0;
 
-    // Send and persist notification if profile is incomplete
-    if (!isCompleted) {
-      const existingNotif = await db.collection('notifications').findOne({
-        type: 'PROFILE_INCOMPLETE',
-        $or: [
-          ...(userEmail ? [{ targetUserEmail: userEmail }] : []),
-          ...(userId ? [{ targetUserId: userId }] : []),
-        ],
-        read: false,
-      }).catch(() => null);
-
-      if (!existingNotif) {
-        await db.collection('notifications').insertOne({
-          title: 'Action Required: Incomplete Profile Details',
-          message: `Your student profile is ${completionPercent}% complete. Missing: ${missingFields.join(', ')}. Please complete your profile in Settings.`,
-          type: 'PROFILE_INCOMPLETE',
-          targetRole: 'STUDENT',
-          targetUserId: userId,
-          targetUserEmail: userEmail,
-          actionUrl: '/student/settings',
-          createdAt: Date.now(),
-          read: false,
-        }).catch(() => {});
-      }
-    }
-
     // Dynamic stats for Student Identity Card
     const mainCoursesList = Array.isArray(userDoc?.mainCourses) && userDoc.mainCourses.length > 0
       ? userDoc.mainCourses
