@@ -1272,7 +1272,22 @@ export const replyStudentSupportTicket = async (ticketId: string, reply: string)
     method: 'POST',
     body: JSON.stringify({ reply })
   });
-  if (!res.ok) throw new Error('Failed to send reply');
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to send reply');
+  }
+  return res.json();
+};
+
+export const updateStudentSupportTicketStatus = async (ticketId: string, status: 'Resolved' | 'Open') => {
+  const res = await fetchWithAuth(`/student/support/tickets/${ticketId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to update ticket status');
+  }
   return res.json();
 };
 

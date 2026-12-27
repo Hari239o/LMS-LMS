@@ -2,7 +2,9 @@ import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
 import { enforceRbacPermission } from '@/lib/server/rbac';
-import { ObjectId } from 'mongodb';
+import { ObjectId, Filter, Document, UpdateFilter } from 'mongodb';
+
+export const dynamic = 'force-dynamic';
 
 export async function PUT(
   req: Request,
@@ -21,26 +23,24 @@ export async function PUT(
     const user = authResult.user;
     const body = await req.json();
     const { reply, response, notes, status, escalationDest, category } = body;
-    const replyMessage = (reply || response || '').trim();
+    const replyMessage = String(reply || response || '').trim();
 
     const db = await getDb();
 
-    let objId: ObjectId | null = null;
-    try {
-      if (ObjectId.isValid(id) && id.length === 24) {
-        objId = new ObjectId(id);
-      }
-    } catch {
-      // not an ObjectId
+    const orList: Filter<Document>[] = [{ id }, { ticketId: id }];
+    if (ObjectId.isValid(id) && id.length === 24) {
+      orList.unshift({ _id: new ObjectId(id) });
     }
+    const filter: Filter<Document> = { $or: orList };
 
-    const filter: Record<string, unknown> = {
-      $or: [
-        ...(objId ? [{ _id: objId }] : []),
-        { id: id },
-        { ticketId: id },
-      ],
-    };
+    const existing =
+      (await db.collection('support_tickets').findOne(filter).catch(() => null)) ||
+      (await db.collection('mentor_student_issues').findOne(filter).catch(() => null)) ||
+      (await db.collection('student_issues').findOne(filter).catch(() => null));
+
+    const crossFilter: Filter<Document> = existing?.ticketId
+      ? { $or: [filter, { ticketId: existing.ticketId }] }
+      : filter;
 
     const isMarkingResolved =
       status === 'Resolved' ||
@@ -55,18 +55,20 @@ export async function PUT(
       ? 'Open'
       : 'Waiting';
 
+    const now = Date.now();
+    const mentorName = user?.name || 'Course Mentor';
     const mentorReplyObj = replyMessage
       ? {
-          id: `msg-${Date.now()}`,
+          id: `msg-${now}`,
           sender: 'mentor',
-          senderName: user?.name || 'Course Mentor',
+          senderName: mentorName,
           text: replyMessage,
-          createdAt: Date.now(),
+          createdAt: now,
         }
       : null;
 
     const updateFields: Record<string, unknown> = {
-      updatedAt: Date.now(),
+      updatedAt: now,
       status: normalizedStatus,
     };
 
@@ -83,7 +85,7 @@ export async function PUT(
       updateFields.category = category;
     }
     if (isMarkingResolved) {
-      updateFields.resolvedAt = Date.now();
+      updateFields.resolvedAt = now;
     }
 
     const updateDoc: Record<string, unknown> = {
@@ -96,17 +98,30 @@ export async function PUT(
       };
     }
 
-    await (db.collection('support_tickets') as unknown as { updateOne: (f: unknown, u: unknown) => Promise<unknown> })
-      .updateOne(filter, updateDoc)
-      .catch(() => {});
+    await Promise.all([
+      db.collection('support_tickets').updateMany(crossFilter, updateDoc as unknown as UpdateFilter<Document>).catch(() => {}),
+      db.collection('mentor_student_issues').updateMany(crossFilter, updateDoc as unknown as UpdateFilter<Document>).catch(() => {}),
+      db.collection('student_issues').updateMany(crossFilter, updateDoc as unknown as UpdateFilter<Document>).catch(() => {}),
+    ]);
 
-    await (db.collection('mentor_student_issues') as unknown as { updateOne: (f: unknown, u: unknown) => Promise<unknown> })
-      .updateOne(filter, updateDoc)
-      .catch(() => {});
-
-    await (db.collection('student_issues') as unknown as { updateOne: (f: unknown, u: unknown) => Promise<unknown> })
-      .updateOne(filter, updateDoc)
-      .catch(() => {});
+    if (existing && (existing.studentEmail || existing.studentId)) {
+      const targetEmail = String(existing.studentEmail || existing.email || '').toLowerCase().trim();
+      const targetId = String(existing.studentId || '').trim();
+      await db.collection('notifications').insertOne({
+        ...(targetEmail ? { targetUserEmail: targetEmail } : {}),
+        ...(targetId ? { targetUserId: targetId } : {}),
+        type: isMarkingResolved ? 'SUPPORT_RESOLVED' : 'SUPPORT_REPLY',
+        title: isMarkingResolved
+          ? `Ticket ${existing.ticketId || ''} resolved by Mentor`
+          : `Mentor replied to ${existing.ticketId || 'your ticket'}`,
+        message: replyMessage
+          ? `${mentorName}: "${replyMessage.slice(0, 120)}${replyMessage.length > 120 ? '...' : ''}"`
+          : `Ticket status updated to ${normalizedStatus} by ${mentorName}.`,
+        actionUrl: '/student/help',
+        createdAt: now,
+        read: false,
+      }).catch(() => {});
+    }
 
     return NextResponse.json({
       success: true,

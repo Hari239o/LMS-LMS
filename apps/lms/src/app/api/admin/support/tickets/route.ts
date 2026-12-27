@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: Request) {
   try {
     const authResult = await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']);
@@ -58,7 +60,7 @@ export async function GET(req: Request) {
       else if (status.toUpperCase() === 'OPEN') status = 'Open';
 
       // Ensure replies array
-      let replies = Array.isArray(t.replies) ? t.replies : [];
+      const replies = Array.isArray(t.replies) ? t.replies : [];
       if (replies.length === 0 && (t.description || t.reply)) {
         if (t.description) {
           replies.push({
@@ -73,7 +75,7 @@ export async function GET(req: Request) {
           replies.push({
             id: 'msg-reply',
             sender: 'admin',
-            senderName: 'Alexander Mercer (Super Admin)',
+            senderName: 'GEONIXA Support',
             text: t.reply,
             createdAt: t.updatedAt || Date.now(),
           });

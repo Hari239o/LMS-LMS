@@ -79,10 +79,18 @@ export default function MentorStudentIssues() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const loadIssues = async (isManual = false) => {
+  const broadcastSupportUpdate = () => {
+    if (typeof BroadcastChannel !== "undefined") {
+      const ch = new BroadcastChannel("geonixa-support");
+      ch.postMessage({ type: "TICKET_UPDATED" });
+      ch.close();
+    }
+  };
+
+  const loadIssues = async (isManual = false, silent = false) => {
     try {
       if (isManual) setRefreshing(true);
-      else setLoading(true);
+      else if (!silent) setLoading(true);
 
       const data = await getMentorStudentIssues();
       const list: IssueItem[] = Array.isArray(data) ? data : [];
@@ -109,6 +117,20 @@ export default function MentorStudentIssues() {
 
   useEffect(() => {
     loadIssues();
+    const timer = setInterval(() => loadIssues(false, true), 8000);
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      channel = new BroadcastChannel("geonixa-support");
+      channel.onmessage = () => loadIssues(false, true);
+    }
+    const onFocus = () => loadIssues(false, true);
+    window.addEventListener("focus", onFocus);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+      if (channel) channel.close();
+    };
   }, []);
 
   // Filtered issues based on Active vs Solved, Course, and Search
@@ -181,6 +203,7 @@ export default function MentorStudentIssues() {
 
       showToast("Guidance & correction sent to student successfully!");
       setReplyText("");
+      broadcastSupportUpdate();
       await loadIssues(true);
     } catch (err) {
       console.error("Failed to send guidance:", err);
@@ -207,6 +230,7 @@ export default function MentorStudentIssues() {
       });
 
       showToast(`Ticket ${currentIssue.ticketId} marked as Solved!`);
+      broadcastSupportUpdate();
       await loadIssues(true);
       setActiveTab("solved");
     } catch (err) {
@@ -230,6 +254,7 @@ export default function MentorStudentIssues() {
       });
 
       showToast(`Ticket ${currentIssue.ticketId} reopened as Active.`);
+      broadcastSupportUpdate();
       await loadIssues(true);
       setActiveTab("active");
     } catch (err) {
@@ -256,6 +281,7 @@ export default function MentorStudentIssues() {
       });
 
       showToast(`Ticket ${currentIssue.ticketId} escalated to Admin Support.`);
+      broadcastSupportUpdate();
       await loadIssues(true);
     } catch (err) {
       console.error("Failed to escalate issue:", err);

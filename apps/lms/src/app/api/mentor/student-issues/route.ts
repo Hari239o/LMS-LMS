@@ -3,6 +3,8 @@ import { getDb } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
 import { Document } from 'mongodb';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: Request) {
   try {
     const authResult = await authenticateRequest(req, ['ROLE_MENTOR', 'MENTOR', 'ROLE_ADMIN', 'ADMIN']);

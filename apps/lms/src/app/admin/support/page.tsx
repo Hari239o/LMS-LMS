@@ -93,12 +93,25 @@ export default function AdminSupportPage() {
     loadTickets();
   }, [loadTickets]);
 
-  // Background auto-refresh polling every 10 seconds to catch new student tickets dynamically
+  // Background auto-refresh polling every 5 seconds + instant BroadcastChannel sync
   useEffect(() => {
     const timer = setInterval(() => {
       loadTickets(false);
-    }, 10000);
-    return () => clearInterval(timer);
+    }, 5000);
+
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      channel = new BroadcastChannel("geonixa-support");
+      channel.onmessage = () => loadTickets(false);
+    }
+    const onFocus = () => loadTickets(false);
+    window.addEventListener("focus", onFocus);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+      if (channel) channel.close();
+    };
   }, [loadTickets]);
 
   const filteredTickets = useMemo(() => {
@@ -132,13 +145,13 @@ export default function AdminSupportPage() {
     const trimmed = replyText.trim();
     try {
       setSendingReply(true);
-      await replyAdminSupportTicket(ticketId, trimmed);
+      const res = await replyAdminSupportTicket(ticketId, trimmed);
 
       // Create new reply object
-      const newReplyItem: TicketReply = {
+      const newReplyItem: TicketReply = res?.reply || {
         id: `reply-${Date.now()}`,
         sender: "admin",
-        senderName: "Alexander Mercer (Super Admin)",
+        senderName: "GEONIXA Support Admin",
         text: trimmed,
         createdAt: Date.now(),
       };
@@ -164,6 +177,11 @@ export default function AdminSupportPage() {
 
       setReplyText("");
       showToast("Official response sent to student!");
+      if (typeof BroadcastChannel !== "undefined") {
+        const ch = new BroadcastChannel("geonixa-support");
+        ch.postMessage({ type: "TICKET_UPDATED", ticketId });
+        ch.close();
+      }
       // Background sync
       loadTickets(false);
     } catch (err) {
@@ -180,12 +198,12 @@ export default function AdminSupportPage() {
 
     try {
       setResolving(true);
-      await resolveAdminSupportTicket(ticketId);
+      const res = await resolveAdminSupportTicket(ticketId);
 
-      const resolveNote: TicketReply = {
+      const resolveNote: TicketReply = res?.reply || {
         id: `res-${Date.now()}`,
         sender: "admin",
-        senderName: "Alexander Mercer (Super Admin)",
+        senderName: "GEONIXA Support Admin",
         text: "Ticket has been officially resolved by administrator.",
         createdAt: Date.now(),
       };
@@ -207,6 +225,11 @@ export default function AdminSupportPage() {
       );
 
       showToast("Ticket marked as Resolved successfully!");
+      if (typeof BroadcastChannel !== "undefined") {
+        const ch = new BroadcastChannel("geonixa-support");
+        ch.postMessage({ type: "TICKET_UPDATED", ticketId });
+        ch.close();
+      }
       loadTickets(false);
     } catch (err) {
       console.error("Failed to resolve ticket:", err);
@@ -452,31 +475,37 @@ export default function AdminSupportPage() {
 
                       {/* Subsequent Replies (Follow-ups & Admin Responses) */}
                       {selectedTicket.replies && selectedTicket.replies.length > 0 && (
-                        selectedTicket.replies.slice(1).map((r, idx) => {
+                        selectedTicket.replies
+                          .filter((r, idx) => !(idx === 0 && r.sender === "student" && r.text?.trim() === selectedTicket.description?.trim()))
+                          .map((r, idx) => {
                           const isAdmin = r.sender === "admin" || (r.senderName && r.senderName.toLowerCase().includes("admin"));
+                          const isMentor = r.sender === "mentor";
+                          const isStaff = isAdmin || isMentor;
                           return (
                             <div
                               key={r.id || idx}
                               className={`p-4 rounded-xl border text-xs space-y-2 transition-all ${
                                 isAdmin
                                   ? "bg-emerald-50/60 border-emerald-200"
+                                  : isMentor
+                                  ? "bg-indigo-50/60 border-indigo-200"
                                   : "bg-[#F8FAFC] border-[#E2E8F0]"
                               }`}
                             >
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
                                   <div className={`w-6 h-6 rounded-full font-bold flex items-center justify-center text-[10px] ${
-                                    isAdmin ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-700"
+                                    isAdmin ? "bg-emerald-600 text-white" : isMentor ? "bg-indigo-600 text-white" : "bg-slate-200 text-slate-700"
                                   }`}>
-                                    {isAdmin ? "A" : (r.senderName ? r.senderName.charAt(0).toUpperCase() : "S")}
+                                    {isAdmin ? "A" : isMentor ? "M" : (r.senderName ? r.senderName.charAt(0).toUpperCase() : "S")}
                                   </div>
                                   <div className="flex items-center gap-1.5">
-                                    <span className={`font-bold ${isAdmin ? "text-emerald-900" : "text-[#0F172A]"}`}>
-                                      {r.senderName || (isAdmin ? "Alexander Mercer" : "Student")}
+                                    <span className={`font-bold ${isAdmin ? "text-emerald-900" : isMentor ? "text-indigo-900" : "text-[#0F172A]"}`}>
+                                      {r.senderName || (isAdmin ? "GEONIXA Support Admin" : isMentor ? "Course Mentor" : "Student")}
                                     </span>
-                                    {isAdmin && (
-                                      <span className="text-[9px] font-extrabold uppercase bg-emerald-200/80 text-emerald-800 px-1.5 py-0.5 rounded">
-                                        Super Admin
+                                    {isStaff && (
+                                      <span className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded ${isAdmin ? "bg-emerald-200/80 text-emerald-800" : "bg-indigo-200/80 text-indigo-800"}`}>
+                                        {isAdmin ? "Super Admin" : "Mentor"}
                                       </span>
                                     )}
                                   </div>

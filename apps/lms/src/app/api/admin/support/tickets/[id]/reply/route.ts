@@ -3,6 +3,8 @@ import { getDb } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
 import { ObjectId, Filter, Document, UpdateFilter } from 'mongodb';
 
+export const dynamic = 'force-dynamic';
+
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -15,57 +17,70 @@ export async function POST(
     }
 
     const body = await req.json();
-    const replyText = body.reply || body.message || '';
-    if (!replyText.trim()) {
+    const replyText = String(body.reply || body.message || '').trim();
+    if (!replyText) {
       return NextResponse.json({ error: 'Reply text is required' }, { status: 400 });
     }
 
     const db = await getDb();
+    const adminName = authResult.user.name || 'GEONIXA Support Admin';
+    const now = Date.now();
 
-    // Create message entry
     const replyMsg = {
-      id: `reply-${Date.now()}`,
+      id: `reply-${now}`,
       sender: 'admin',
-      senderName: 'Alexander Mercer (Super Admin)',
-      text: replyText.trim(),
-      createdAt: Date.now(),
+      senderName: adminName,
+      text: replyText,
+      createdAt: now,
     };
 
-    let objId: ObjectId | null = null;
-    try {
-      if (ObjectId.isValid(id) && id.length === 24) {
-        objId = new ObjectId(id);
-      }
-    } catch {
-      // not an ObjectId
+    const orList: Filter<Document>[] = [{ id }, { ticketId: id }];
+    if (ObjectId.isValid(id) && id.length === 24) {
+      orList.unshift({ _id: new ObjectId(id) });
     }
+    const filter: Filter<Document> = { $or: orList };
 
-    const filter: Filter<Document> = {
-      $or: [
-        ...(objId ? [{ _id: objId }] : []),
-        { id: id },
-        { ticketId: id },
-      ],
-    };
+    const existing =
+      (await db.collection('support_tickets').findOne(filter).catch(() => null)) ||
+      (await db.collection('student_issues').findOne(filter).catch(() => null)) ||
+      (await db.collection('mentor_student_issues').findOne(filter).catch(() => null));
+
+    const crossFilter: Filter<Document> = existing?.ticketId
+      ? { $or: [filter, { ticketId: existing.ticketId }] }
+      : filter;
 
     const updateDoc = {
       $set: {
-        reply: replyText.trim(),
-        response: replyText.trim(),
+        reply: replyText,
+        response: replyText,
         status: 'In Progress',
-        updatedAt: Date.now(),
+        updatedAt: now,
       },
       $push: {
         replies: replyMsg,
       },
     } as unknown as UpdateFilter<Document>;
 
-    // Update support_tickets
-    await db.collection('support_tickets').updateOne(filter, updateDoc).catch(() => {});
-    // Update student_issues
-    await db.collection('student_issues').updateOne(filter, updateDoc).catch(() => {});
-    // Update mentor_student_issues
-    await db.collection('mentor_student_issues').updateOne(filter, updateDoc).catch(() => {});
+    await Promise.all([
+      db.collection('support_tickets').updateMany(crossFilter, updateDoc).catch(() => {}),
+      db.collection('student_issues').updateMany(crossFilter, updateDoc).catch(() => {}),
+      db.collection('mentor_student_issues').updateMany(crossFilter, updateDoc).catch(() => {}),
+    ]);
+
+    if (existing && (existing.studentEmail || existing.studentId)) {
+      const targetEmail = String(existing.studentEmail || existing.email || '').toLowerCase().trim();
+      const targetId = String(existing.studentId || '').trim();
+      await db.collection('notifications').insertOne({
+        ...(targetEmail ? { targetUserEmail: targetEmail } : {}),
+        ...(targetId ? { targetUserId: targetId } : {}),
+        type: 'SUPPORT_REPLY',
+        title: `Support reply on ${existing.ticketId || 'your ticket'}`,
+        message: `${adminName}: "${replyText.slice(0, 120)}${replyText.length > 120 ? '...' : ''}"`,
+        actionUrl: '/student/help',
+        createdAt: now,
+        read: false,
+      }).catch(() => {});
+    }
 
     return NextResponse.json({
       success: true,

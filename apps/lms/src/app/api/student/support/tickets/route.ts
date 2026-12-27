@@ -1,50 +1,110 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
-import { Filter, Document } from 'mongodb';
+import { Filter, Document, ObjectId } from 'mongodb';
+
+export const dynamic = 'force-dynamic';
+
+function buildStudentMatchFilter(user: NonNullable<Awaited<ReturnType<typeof authenticateRequest>>['user']>): Filter<Document> {
+  if (user.role === 'ROLE_ADMIN' || user.role === 'ADMIN') {
+    return {};
+  }
+
+  const orConditions: Filter<Document>[] = [];
+  const possibleIds = Array.from(
+    new Set(
+      [
+        user.id,
+        user._id ? String(user._id) : '',
+        (user as { studentIdNumber?: string }).studentIdNumber,
+      ]
+        .map((v) => (v || '').trim())
+        .filter(Boolean)
+    )
+  );
+
+  if (possibleIds.length > 0) {
+    orConditions.push({ studentId: { $in: possibleIds } });
+  }
+
+  const emailLower = (user.email || '').toLowerCase().trim();
+  if (emailLower) {
+    orConditions.push({ studentEmail: emailLower });
+    orConditions.push({ email: emailLower });
+  }
+
+  return orConditions.length > 0 ? { $or: orConditions } : { _id: new ObjectId('000000000000000000000000') };
+}
+
+function normalizeStatus(raw: unknown): string {
+  const s = String(raw || 'Open').trim();
+  const upper = s.toUpperCase();
+  if (upper === 'RESOLVED' || upper === 'SOLVED') return 'Resolved';
+  if (upper === 'IN_PROGRESS' || upper === 'IN PROGRESS') return 'In Progress';
+  if (upper === 'WAITING') return 'Waiting';
+  if (upper === 'ESCALATED') return 'Escalated';
+  return 'Open';
+}
+
+function normalizePriority(raw: unknown): 'HIGH' | 'MEDIUM' | 'LOW' {
+  const p = String(raw || 'MEDIUM').toUpperCase();
+  if (p.includes('HIGH')) return 'HIGH';
+  if (p.includes('LOW')) return 'LOW';
+  return 'MEDIUM';
+}
 
 export async function GET(req: Request) {
   try {
     const authResult = await authenticateRequest(req, ['ROLE_STUDENT', 'STUDENT', 'ROLE_ADMIN', 'ADMIN']);
-    const user = authResult.user;
-
-    const db = await getDb();
-    
-    // Find tickets belonging to this student (or all if admin)
-    const filter: Filter<Document> = {};
-    if (user && user.role !== 'ROLE_ADMIN' && user.role !== 'ADMIN') {
-      filter.$or = [
-        { studentId: user.id || String(user._id || '') },
-        { studentEmail: user.email?.toLowerCase() },
-      ];
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json(
+        { error: authResult.error || 'Unauthorized' },
+        { status: authResult.status || 401 }
+      );
     }
 
-    const tickets = await db
-      .collection('support_tickets')
-      .find(filter)
-      .sort({ createdAt: -1 })
-      .toArray()
-      .catch(() => []);
+    const db = await getDb();
+    const filter = buildStudentMatchFilter(authResult.user);
 
-    return NextResponse.json(
-      tickets.map((t: Document) => ({
-        id: String(t._id || t.id),
-        ticketId: t.ticketId || `SUP-${String(t._id).slice(-6).toUpperCase()}`,
-        studentId: t.studentId,
-        studentName: t.studentName || 'Student',
-        studentEmail: t.studentEmail || '',
-        courseName: t.courseName || 'General Platform',
-        category: t.category || 'General Support',
-        subject: t.subject || 'Support Ticket',
+    const [supportTickets, studentIssues] = await Promise.all([
+      db.collection('support_tickets').find(filter).sort({ updatedAt: -1, createdAt: -1 }).toArray().catch(() => []),
+      db.collection('student_issues').find(filter).sort({ updatedAt: -1, createdAt: -1 }).toArray().catch(() => []),
+    ]);
+
+    const seenKeys = new Set<string>();
+    const results: Record<string, unknown>[] = [];
+
+    for (const t of [...supportTickets, ...studentIssues] as Document[]) {
+      const idStr = String(t._id || t.id || '');
+      const ticketId = t.ticketId || `TKT-${idStr.slice(-6).toUpperCase()}`;
+      if (seenKeys.has(ticketId) || (idStr && seenKeys.has(idStr))) continue;
+      if (idStr) seenKeys.add(idStr);
+      seenKeys.add(ticketId);
+
+      results.push({
+        id: idStr || ticketId,
+        ticketId,
+        studentId: t.studentId || '',
+        studentName: t.studentName || t.student || 'Student',
+        studentEmail: t.studentEmail || t.email || '',
+        courseName: t.courseName || t.course || 'General LMS Platform',
+        category: t.category || t.type || 'General Support',
+        subject: t.subject || t.title || 'Support Ticket',
         description: t.description || '',
-        priority: t.priority || 'MEDIUM',
-        status: t.status || 'Open',
-        createdAt: t.createdAt || Date.now(),
-        updatedAt: t.updatedAt || t.createdAt || Date.now(),
+        priority: normalizePriority(t.priority),
+        status: normalizeStatus(t.status),
+        createdAt: Number(t.createdAt || Date.now()),
+        updatedAt: Number(t.updatedAt || t.createdAt || Date.now()),
+        resolvedAt: t.resolvedAt ? Number(t.resolvedAt) : undefined,
         reply: t.reply || '',
-        replies: t.replies || [],
-      }))
-    );
+        replies: Array.isArray(t.replies) ? t.replies : [],
+        notes: t.notes || '',
+      });
+    }
+
+    results.sort((a, b) => Number(b.updatedAt || b.createdAt || 0) - Number(a.updatedAt || a.createdAt || 0));
+
+    return NextResponse.json(results);
   } catch (error: unknown) {
     console.error('Error fetching student tickets:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
@@ -53,8 +113,13 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    // Authenticate student or permit session
     const authResult = await authenticateRequest(req, ['ROLE_STUDENT', 'STUDENT', 'ROLE_ADMIN', 'ADMIN']);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json(
+        { error: authResult.error || 'Unauthorized' },
+        { status: authResult.status || 401 }
+      );
+    }
     const user = authResult.user;
 
     const body = await req.json();
@@ -64,11 +129,9 @@ export async function POST(req: Request) {
       courseName,
       category,
       priority = 'MEDIUM',
-      studentName,
-      studentEmail,
     } = body;
 
-    if (!subject?.trim() || !description?.trim()) {
+    if (!String(subject || '').trim() || !String(description || '').trim()) {
       return NextResponse.json(
         { error: 'Subject and problem description are required' },
         { status: 400 }
@@ -77,49 +140,69 @@ export async function POST(req: Request) {
 
     const db = await getDb();
 
-    // Generate unique sequential / friendly ticket ID
+    // Generate collision-resistant ticket ID
     const count = await db.collection('support_tickets').countDocuments().catch(() => 0);
-    const ticketId = `TKT-${1000 + count + 1}`;
+    const randSuffix = Math.floor(10 + Math.random() * 89);
+    const ticketId = `TKT-${1000 + count + 1}-${randSuffix}`;
 
-    const studentDisplayName = user?.name || studentName || 'Student';
-    const studentUserEmail = (user?.email || studentEmail || '').toLowerCase();
-    const studentId = (user as { studentIdNumber?: string })?.studentIdNumber || user?.id || String(user?._id || '') || '';
+    const studentDisplayName = user.name || 'Student';
+    const studentUserEmail = (user.email || '').toLowerCase().trim();
+    const studentId =
+      (user as { studentIdNumber?: string }).studentIdNumber ||
+      user.id ||
+      String(user._id || '') ||
+      '';
+
+    const now = Date.now();
+    const cleanCourse = String(courseName || '').trim() || 'General LMS Platform';
+    const cleanCategory = String(category || '').trim() || 'Video playback';
+    const cleanSubject = String(subject).trim();
+    const cleanDescription = String(description).trim();
 
     const newTicket = {
       ticketId,
       studentId,
       studentName: studentDisplayName,
       studentEmail: studentUserEmail,
-      courseName: courseName || 'General LMS Platform',
-      category: category || 'Video playback',
-      subject: subject.trim(),
-      description: description.trim(),
-      priority: (priority || 'MEDIUM').toUpperCase(),
+      courseName: cleanCourse,
+      category: cleanCategory,
+      subject: cleanSubject,
+      description: cleanDescription,
+      priority: normalizePriority(priority),
       status: 'Open',
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
+      createdAt: now,
+      updatedAt: now,
       replies: [
         {
-          id: `msg-${Date.now()}`,
+          id: `msg-${now}`,
           sender: 'student',
           senderName: studentDisplayName,
-          text: description.trim(),
-          createdAt: Date.now(),
+          text: cleanDescription,
+          createdAt: now,
         },
       ],
       reply: '',
     };
 
-    const insertResult = await db.collection('support_tickets').insertOne(newTicket);
+    const insertResult = await db.collection('support_tickets').insertOne({ ...newTicket });
 
-    // Also mirror to mentor_student_issues so mentor dashboard can see it
-    await db.collection('mentor_student_issues').insertOne({
-      ...newTicket,
-      title: subject.trim(),
-      student: studentDisplayName,
-      course: courseName || 'Ultimate TypeScript 5 Bootcamp',
-      reportedTime: new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
-    }).catch(() => {});
+    // Mirror cleanly to mentor_student_issues so mentors also see course-related issues
+    await db
+      .collection('mentor_student_issues')
+      .insertOne({
+        ...newTicket,
+        supportTicketId: insertResult.insertedId.toString(),
+        title: cleanSubject,
+        student: studentDisplayName,
+        course: cleanCourse,
+        reportedTime: new Date(now).toLocaleString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      })
+      .catch(() => {});
 
     return NextResponse.json({
       success: true,
