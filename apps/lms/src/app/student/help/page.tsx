@@ -5,7 +5,8 @@ import Sidebar from "@/components/dashboard/Sidebar";
 import { 
   getStudentSupportTickets, 
   createStudentSupportTicket, 
-  replyStudentSupportTicket 
+  replyStudentSupportTicket,
+  fetchWithAuth
 } from "@/lib/api";
 import { 
   Menu, 
@@ -53,9 +54,10 @@ export default function StudentSupport() {
   const [selectedTicket, setSelectedTicket] = useState<StudentTicket | null>(null);
 
   // New Ticket Form State
+  const [enrolledCourseOptions, setEnrolledCourseOptions] = useState<string[]>([]);
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
-  const [courseName, setCourseName] = useState("Ultimate TypeScript 5 Bootcamp");
+  const [courseName, setCourseName] = useState("General LMS Platform");
   const [category, setCategory] = useState("Video playback");
   const [priority, setPriority] = useState("MEDIUM");
   const [submitting, setSubmitting] = useState(false);
@@ -91,26 +93,46 @@ export default function StudentSupport() {
 
   useEffect(() => {
     let ignore = false;
-    getStudentSupportTickets()
-      .then((data) => {
-        if (!ignore) {
-          const list = Array.isArray(data) ? (data as StudentTicket[]) : [];
-          setTickets(list);
-          if (list.length > 0) {
-            setSelectedTicket((prev) => {
-              if (!prev) return list[0];
-              const updated = list.find((t) => t.id === prev.id || t.ticketId === prev.ticketId);
-              return updated || list[0];
-            });
+    const fetchAll = () => {
+      getStudentSupportTickets()
+        .then((data) => {
+          if (!ignore) {
+            const list = Array.isArray(data) ? (data as StudentTicket[]) : [];
+            setTickets(list);
+            if (list.length > 0) {
+              setSelectedTicket((prev) => {
+                if (!prev) return list[0];
+                const updated = list.find((t) => t.id === prev.id || t.ticketId === prev.ticketId);
+                return updated || list[0];
+              });
+            }
           }
+        })
+        .catch((err) => console.error(err))
+        .finally(() => {
+          if (!ignore) setLoading(false);
+        });
+    };
+
+    fetchAll();
+    fetchWithAuth("/student/dashboard")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((dash) => {
+        if (ignore || !dash || !Array.isArray(dash.enrolledCourses)) return;
+        const titles = dash.enrolledCourses
+          .map((c: { title?: string }) => (c.title || "").trim())
+          .filter(Boolean);
+        setEnrolledCourseOptions(titles);
+        if (titles.length > 0) {
+          setCourseName((prev) => (prev === "General LMS Platform" ? titles[0] : prev));
         }
       })
-      .catch((err) => console.error(err))
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
+      .catch(() => {});
+
+    const interval = setInterval(fetchAll, 15000);
     return () => {
       ignore = true;
+      clearInterval(interval);
     };
   }, []);
 
@@ -473,10 +495,11 @@ export default function StudentSupport() {
                       onChange={(e) => setCourseName(e.target.value)}
                       className="w-full p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#FF5500] rounded-xl text-xs text-[#0F172A] outline-none transition-colors"
                     >
-                      <option value="Ultimate TypeScript 5 Bootcamp">Ultimate TypeScript 5 Bootcamp</option>
-                      <option value="Full-Stack Web Development">Full-Stack Web Development</option>
-                      <option value="Machine Learning Foundation">Machine Learning Foundation</option>
-                      <option value="Cloud DevOps Engineering">Cloud DevOps Engineering</option>
+                      {enrolledCourseOptions.map((title) => (
+                        <option key={title} value={title}>
+                          {title}
+                        </option>
+                      ))}
                       <option value="General LMS Platform">General LMS Platform</option>
                     </select>
                   </div>

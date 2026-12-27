@@ -75,7 +75,11 @@ export async function GET(req: Request) {
     }
 
     // Dynamic stats for Student Identity Card
-    const enrolledCoursesList = Array.isArray(userDoc?.enrolledCourses) ? userDoc.enrolledCourses : [];
+    const mainCoursesList = Array.isArray(userDoc?.mainCourses) && userDoc.mainCourses.length > 0
+      ? userDoc.mainCourses
+      : Array.isArray(userDoc?.enrolledCourses)
+      ? userDoc.enrolledCourses.filter((c: unknown) => typeof c === 'string' && !/^[0-9a-fA-F]{24}$/.test(c) && !c.startsWith('mf-') && !c.includes(':'))
+      : [];
     const watchedHoursRaw = typeof userDoc?.learningHours === 'number'
       ? userDoc.learningHours
       : typeof userDoc?.watchedHours === 'number'
@@ -85,8 +89,8 @@ export async function GET(req: Request) {
     const stats = {
       studentIdNumber: userDoc?.studentIdNumber || userDoc?.studentId || `GNX-ST-${(userId || '0001').slice(-4).toUpperCase()}`,
       cohort: userDoc?.cohort || (userDoc?.batch ? `Cohort ${userDoc.batch}` : '2026 — Cohort A'),
-      enrolledCount: `${enrolledCoursesList.length} Active`,
-      primaryTrack: userDoc?.referenceCourse || userDoc?.course || 'Full Stack Engineering',
+      enrolledCount: `${mainCoursesList.length} Active`,
+      primaryTrack: userDoc?.referenceCourse || mainCoursesList[0] || userDoc?.course || 'Unassigned',
       hours: watchedHoursRaw,
       certificates: typeof userDoc?.certificatesCount === 'number' ? userDoc.certificatesCount : 0,
       streak: typeof userDoc?.studyStreak === 'number' && userDoc.studyStreak > 0 ? userDoc.studyStreak : 1,

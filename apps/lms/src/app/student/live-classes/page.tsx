@@ -205,8 +205,13 @@ export default function StudentLiveClasses() {
       }
     }
     load();
+    const interval = setInterval(load, 15000);
+    const onFocus = () => load();
+    window.addEventListener("focus", onFocus);
     return () => {
       ignore = true;
+      clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
     };
   }, []);
 

@@ -63,7 +63,7 @@ export default function StudentProjectsPage() {
 
     async function loadProjects() {
       try {
-        const res = await fetch("/api/student/projects");
+        const res = await fetchWithAuth("/student/projects");
         if (res.ok) {
           const data = await res.json();
           const valid = Array.isArray(data) ? data : [];
@@ -85,8 +85,14 @@ export default function StudentProjectsPage() {
     }
 
     loadProjects();
+    const interval = setInterval(loadProjects, 15000);
+    const onFocus = () => loadProjects();
+    window.addEventListener("focus", onFocus);
+
     return () => {
       ignore = true;
+      clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
     };
   }, [refreshTrigger]);
 

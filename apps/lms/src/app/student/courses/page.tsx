@@ -145,9 +145,9 @@ export default function MyCoursesPage() {
   useEffect(() => {
     let isMounted = true;
 
-    async function loadStudentCourses() {
+    async function loadStudentCourses(showLoader = true) {
       try {
-        setLoading(true);
+        if (showLoader) setLoading(true);
 
         // 1. Identify enrolled identifiers from current session
         let subscribedIds: string[] = [];
@@ -161,23 +161,24 @@ export default function MyCoursesPage() {
               const u = JSON.parse(storedUser);
               userEmail = (u.email || "").toLowerCase().trim();
               userId = String(u.id || u._id || "").trim();
-              if (Array.isArray(u.enrolledCourses)) {
-                subscribedIds = [...u.enrolledCourses];
-              }
-              if (Array.isArray(u.assignedCourses)) {
-                subscribedIds = [...subscribedIds, ...u.assignedCourses];
-              }
+              if (Array.isArray(u.enrolledCourses)) subscribedIds.push(...u.enrolledCourses);
+              if (Array.isArray(u.assignedCourses)) subscribedIds.push(...u.assignedCourses);
+              if (Array.isArray(u.batches)) subscribedIds.push(...u.batches);
+              if (Array.isArray(u.mainCourses)) subscribedIds.push(...u.mainCourses);
+              if (u.batch) subscribedIds.push(u.batch);
             }
-            // Clear legacy mock subscriptions if any
             localStorage.removeItem("geonixa_subscribed_courses");
           } catch (e) {
             console.error("Error reading localStorage:", e);
           }
         }
 
+        const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+        const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+
         // Try getting fresh user profile from API
         try {
-          const meRes = await fetch("/api/auth/me");
+          const meRes = await fetch("/api/auth/me", { cache: "no-store", headers: authHeaders });
           if (meRes.ok) {
             const me = await meRes.json();
             if (me && me.email) userEmail = String(me.email).toLowerCase().trim();
@@ -185,6 +186,9 @@ export default function MyCoursesPage() {
             const freshIds: string[] = [];
             if (Array.isArray(me.enrolledCourses)) freshIds.push(...me.enrolledCourses);
             if (Array.isArray(me.assignedCourses)) freshIds.push(...me.assignedCourses);
+            if (Array.isArray(me.batches)) freshIds.push(...me.batches);
+            if (Array.isArray(me.mainCourses)) freshIds.push(...me.mainCourses);
+            if (me.batch) freshIds.push(me.batch);
             if (me.courseId) freshIds.push(me.courseId);
             subscribedIds = freshIds;
           }
@@ -199,11 +203,11 @@ export default function MyCoursesPage() {
         let completedClassSet = new Set<string>();
         let userProgressMap: Record<string, number> = {};
 
-        const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
         const [res, progRes] = await Promise.all([
-          fetch("/api/courses"),
+          fetch("/api/courses", { cache: "no-store", headers: authHeaders }),
           fetch("/api/student/progress", {
-            headers: token ? { Authorization: `Bearer ${token}` } : {}
+            cache: "no-store",
+            headers: authHeaders
           }).catch(() => null)
         ]);
 
@@ -358,16 +362,18 @@ export default function MyCoursesPage() {
       }
     }
 
-    loadStudentCourses();
+    loadStudentCourses(true);
 
     const handleProgressUpdate = () => {
-      loadStudentCourses();
+      loadStudentCourses(false);
     };
+    const interval = setInterval(() => loadStudentCourses(false), 15000);
     window.addEventListener("geonixa_progress_updated", handleProgressUpdate);
     window.addEventListener("focus", handleProgressUpdate);
 
     return () => {
       isMounted = false;
+      clearInterval(interval);
       window.removeEventListener("geonixa_progress_updated", handleProgressUpdate);
       window.removeEventListener("focus", handleProgressUpdate);
     };

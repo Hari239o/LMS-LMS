@@ -59,27 +59,33 @@ export default function StudentLayout({
     if (
       pathname?.startsWith("/student/exams") ||
       pathname?.startsWith("/student/attendance") ||
-      pathname?.startsWith("/student/messages")
+      pathname?.startsWith("/student/messages") ||
+      pathname?.startsWith("/student/resources")
     ) {
       router.replace("/student");
     }
   }, [router, pathname]);
 
-  // Check student profile completeness whenever authenticated or navigating
+  // Check student profile completeness whenever authenticated or navigating or updated
   useEffect(() => {
-    if (isAuthenticated) {
-      fetch("/api/student/settings")
-        .then((res) => {
-          if (res.ok) return res.json();
-          return null;
-        })
+    if (!isAuthenticated) return;
+    const fetchProfileStatus = () => {
+      const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+      fetch("/api/student/settings", {
+        cache: "no-store",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+        .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (data && typeof data.isCompleted === "boolean") {
             setIsProfileCompleted(data.isCompleted);
           }
         })
         .catch(() => {});
-    }
+    };
+    fetchProfileStatus();
+    window.addEventListener("geonixa_profile_updated", fetchProfileStatus);
+    return () => window.removeEventListener("geonixa_profile_updated", fetchProfileStatus);
   }, [isAuthenticated, pathname]);
 
   if (isAuthenticated === null || !isAuthenticated) {

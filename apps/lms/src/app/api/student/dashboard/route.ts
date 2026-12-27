@@ -4,6 +4,8 @@ import { authenticateRequest } from '@/lib/server/auth';
 import { User } from '@/lib/server/types';
 import { ObjectId, WithId, Document } from 'mongodb';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: Request) {
   try {
     const authResult = await authenticateRequest(req, ['ROLE_STUDENT', 'STUDENT', 'ROLE_ADMIN', 'ADMIN', 'ROLE_MENTOR', 'MENTOR']).catch(() => ({
@@ -36,6 +38,15 @@ export async function GET(req: Request) {
         }
         if (Array.isArray((userDoc as Record<string, unknown>).assignedCourses)) {
           userEnrolledIds.push(...((userDoc as Record<string, unknown>).assignedCourses as string[]));
+        }
+        if (Array.isArray((userDoc as Record<string, unknown>).batches)) {
+          userEnrolledIds.push(...((userDoc as Record<string, unknown>).batches as string[]));
+        }
+        if (Array.isArray((userDoc as Record<string, unknown>).mainCourses)) {
+          userEnrolledIds.push(...((userDoc as Record<string, unknown>).mainCourses as string[]));
+        }
+        if ((userDoc as Record<string, unknown>).batch) {
+          userEnrolledIds.push((userDoc as Record<string, unknown>).batch as string);
         }
         if ((userDoc as Record<string, unknown>).courseId) {
           userEnrolledIds.push((userDoc as Record<string, unknown>).courseId as string);
@@ -147,10 +158,25 @@ export async function GET(req: Request) {
               ? Math.max(calculatedProgress, savedProgress)
               : calculatedProgress;
 
+            const nextUncompleted = folderClasses.find((cls: any) => {
+              const clsId = String(cls.id || cls._id?.toString() || '');
+              return !(
+                completedClassSet.has(clsId) ||
+                completedClassSet.has(`${f.id}:${clsId}`) ||
+                completedClassSet.has(`${cId}:${f.id}:${clsId}`)
+              );
+            });
+            const lessonSummary =
+              totalClassesCount === 0
+                ? `Mentor: ${f.mentorName || 'Assigned Mentor'} · Curriculum updating`
+                : nextUncompleted
+                ? `${nextUncompleted.title || 'Next Class'} (${completedCount}/${totalClassesCount} completed)`
+                : `All ${totalClassesCount} classes completed`;
+
             enrolledCourses.push({
               id: `${c._id?.toString() || c.id}?folderId=${f.id}`,
               title: `${cTitle}: ${f.name}`,
-              lesson: `Mentor: ${f.mentorName || 'Assigned Mentor'} · ${totalClassesCount} classes`,
+              lesson: lessonSummary,
               progress: finalProgress,
               image: cImage
             });
@@ -271,18 +297,21 @@ export async function GET(req: Request) {
       )
     );
 
-    return NextResponse.json({
-      status: 'OPERATIONAL',
-      studentName,
-      isProfileCompleted,
-      stats: {
-        enrolledCourses: enrolledCoursesDisplay,
-        learningHours: formattedLearningHours,
-        studyStreak: studyStreakDisplay,
+    return NextResponse.json(
+      {
+        status: 'OPERATIONAL',
+        studentName,
+        isProfileCompleted,
+        stats: {
+          enrolledCourses: enrolledCoursesDisplay,
+          learningHours: formattedLearningHours,
+          studyStreak: studyStreakDisplay,
+        },
+        enrolledCourses,
+        upcomingSessions,
       },
-      enrolledCourses,
-      upcomingSessions,
-    });
+      { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    );
   } catch (error: unknown) {
     const errorMsg = error instanceof Error ? error.message : 'Internal Server Error';
     console.error('Error fetching student dashboard:', error);

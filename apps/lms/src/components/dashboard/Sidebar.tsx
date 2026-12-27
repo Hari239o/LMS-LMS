@@ -72,20 +72,54 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
     }
 
     if (role === "student") {
-      fetch("/api/student/settings")
+      const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+      fetch("/api/student/settings", {
+        cache: "no-store",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (data && typeof data.isCompleted === "boolean") {
             setIsProfileCompleted(data.isCompleted);
           }
+          if (data?.profile?.name) {
+            setUserName(data.profile.name);
+          }
         })
         .catch(() => {});
     }
+
+    const onProfileUpdated = () => {
+      try {
+        const stored = localStorage.getItem("user");
+        if (stored) {
+          const u = JSON.parse(stored);
+          if (u.name) setUserName(u.name);
+        }
+      } catch {}
+      if (role === "student") {
+        const token = localStorage.getItem("token");
+        fetch("/api/student/settings", {
+          cache: "no-store",
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (data && typeof data.isCompleted === "boolean") {
+              setIsProfileCompleted(data.isCompleted);
+            }
+            if (data?.profile?.name) setUserName(data.profile.name);
+          })
+          .catch(() => {});
+      }
+    };
+    window.addEventListener("geonixa_profile_updated", onProfileUpdated);
 
     return () => {
       clearTimeout(timer);
       clearInterval(interval);
       window.removeEventListener("storage", onStorage);
+      window.removeEventListener("geonixa_profile_updated", onProfileUpdated);
       ch?.close();
     };
   }, [role, pathname, syncLiveSettings]);
@@ -103,7 +137,6 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
           ]},
           { title: "COURSE WORKSPACE", items: [
             { icon: FolderOpen, label: "Projects", href: "/student/projects" },
-            { icon: Layers, label: "Resources", href: "/student/resources" },
           ]},
         ];
       case "mentor":

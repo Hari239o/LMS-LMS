@@ -81,16 +81,16 @@ export async function POST(req: Request) {
     const count = await db.collection('support_tickets').countDocuments().catch(() => 0);
     const ticketId = `TKT-${1000 + count + 1}`;
 
-    const studentDisplayName = user?.name || studentName || 'Alex Carter';
-    const studentUserEmail = (user?.email || studentEmail || 'alex.carter@student.geonixa.com').toLowerCase();
-    const studentId = (user as { studentIdNumber?: string })?.studentIdNumber || user?.id || String(user?._id || '') || 'GNX-ST-0001';
+    const studentDisplayName = user?.name || studentName || 'Student';
+    const studentUserEmail = (user?.email || studentEmail || '').toLowerCase();
+    const studentId = (user as { studentIdNumber?: string })?.studentIdNumber || user?.id || String(user?._id || '') || '';
 
     const newTicket = {
       ticketId,
       studentId,
       studentName: studentDisplayName,
       studentEmail: studentUserEmail,
-      courseName: courseName || 'Ultimate TypeScript 5 Bootcamp',
+      courseName: courseName || 'General LMS Platform',
       category: category || 'Video playback',
       subject: subject.trim(),
       description: description.trim(),

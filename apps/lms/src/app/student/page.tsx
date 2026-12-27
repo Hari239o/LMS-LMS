@@ -86,14 +86,14 @@ export default function StudentDashboard() {
     return "";
   });
 
-  const loadData = () => {
+  const loadData = React.useCallback(() => {
     const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
     const headers: Record<string, string> = {};
     if (token) {
       headers["Authorization"] = `Bearer ${token}`;
     }
 
-    fetch("/api/student/dashboard", { headers })
+    fetch("/api/student/dashboard", { headers, cache: "no-store" })
       .then((res) => res.json())
       .then((json) => {
         if (json && !json.error) {
@@ -106,23 +106,32 @@ export default function StudentDashboard() {
       .finally(() => {
         setLoading(false);
       });
-  };
+  }, []);
 
   useEffect(() => {
     loadData();
 
-    const handleProgressUpdate = () => {
+    const handleLiveRefresh = () => {
       loadData();
     };
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") loadData();
+    };
 
-    window.addEventListener("geonixa_progress_updated", handleProgressUpdate);
-    window.addEventListener("focus", handleProgressUpdate);
+    const interval = setInterval(loadData, 15000);
+    window.addEventListener("geonixa_progress_updated", handleLiveRefresh);
+    window.addEventListener("geonixa_profile_updated", handleLiveRefresh);
+    window.addEventListener("focus", handleLiveRefresh);
+    document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
-      window.removeEventListener("geonixa_progress_updated", handleProgressUpdate);
-      window.removeEventListener("focus", handleProgressUpdate);
+      clearInterval(interval);
+      window.removeEventListener("geonixa_progress_updated", handleLiveRefresh);
+      window.removeEventListener("geonixa_profile_updated", handleLiveRefresh);
+      window.removeEventListener("focus", handleLiveRefresh);
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, []);
+  }, [loadData]);
 
   // 3 Dynamic Stats Cards (Verified Certificates removed as requested in Image 4)
   const stats = [

@@ -63,7 +63,7 @@ export default function StudentAssignments() {
 
     async function loadAssignments() {
       try {
-        const res = await fetch("/api/student/assignments");
+        const res = await fetchWithAuth("/student/assignments");
         if (res.ok) {
           const data = await res.json();
           const valid = Array.isArray(data) ? data : [];
@@ -85,8 +85,14 @@ export default function StudentAssignments() {
     }
 
     loadAssignments();
+    const interval = setInterval(loadAssignments, 15000);
+    const onFocus = () => loadAssignments();
+    window.addEventListener("focus", onFocus);
+
     return () => {
       ignore = true;
+      clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
     };
   }, [refreshTrigger]);
 

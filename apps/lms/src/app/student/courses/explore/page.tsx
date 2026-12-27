@@ -151,8 +151,11 @@ export default function CourseDiscoveryPage() {
       } catch {}
     }
 
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+    const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+
     // 2. Fetch verified current user profile from DB
-    fetch("/api/auth/me")
+    fetch("/api/auth/me", { cache: "no-store", headers: authHeaders })
       .then((res) => (res.ok ? res.json() : null))
       .then((me) => {
         if (!active || !me) return;
@@ -161,37 +164,46 @@ export default function CourseDiscoveryPage() {
         const freshIds: string[] = [];
         if (Array.isArray(me.enrolledCourses)) freshIds.push(...me.enrolledCourses);
         if (Array.isArray(me.assignedCourses)) freshIds.push(...me.assignedCourses);
+        if (Array.isArray(me.batches)) freshIds.push(...me.batches);
+        if (Array.isArray(me.mainCourses)) freshIds.push(...me.mainCourses);
+        if (me.batch) freshIds.push(me.batch);
         if (me.courseId) freshIds.push(me.courseId);
         setEnrolledCourseIds(freshIds);
       })
       .catch(() => {});
 
     // 3. Dynamic MongoDB Course query
-    fetch("/api/courses")
+    fetch("/api/courses", { cache: "no-store", headers: authHeaders })
       .then((res) => res.json())
       .then((data) => {
         if (!active) return;
         if (Array.isArray(data) && data.length > 0) {
           const mapped: DynamicCourse[] = data.map((c: RawExploreCourse, idx: number) => {
             const courseTitle = c.title || c.name || `Masterclass ${idx + 1}`;
+            const folderClasses = Array.isArray(c.mentorFolders)
+              ? c.mentorFolders.flatMap((f) =>
+                  Array.isArray(f.classes)
+                    ? f.classes.map((cls) => ({
+                        title: cls.title || "Class",
+                        duration: cls.duration && cls.duration !== "45 mins" ? cls.duration : "Stream Ready",
+                      }))
+                    : []
+                )
+              : [];
+            const realClasses = Array.isArray(c.classes) && c.classes.length > 0 ? c.classes : folderClasses;
             return {
               id: c.id || (typeof c._id === "string" ? c._id : c._id?.toString()) || `crs-${idx}`,
               title: courseTitle,
-              instructor: c.instructor || "Lead Course Mentor",
-              price: c.price || "₹4,999",
-              level: c.level || "Intermediate",
-              duration: c.duration || "48 hours",
-              category: c.category || (idx % 3 === 0 ? "Cloud Computing" : idx % 3 === 1 ? "Web Development" : "Data Science & AI"),
+              instructor: c.instructor || "Assigned Mentor",
+              price: c.price || "Free",
+              level: c.level || "All Levels",
+              duration: c.duration || `${realClasses.length} ${realClasses.length === 1 ? "class" : "classes"}`,
+              category: c.category || "Software Development",
               thumbnail: c.thumbnail,
               badge: getCoursePill(courseTitle, c.category),
               progress: 0,
               mentorFolders: c.mentorFolders,
-              classes: c.classes || [
-                { title: `Class 1: ${courseTitle} Architecture & Systems`, duration: "45m" },
-                { title: `Class 2: Core Engineering & Live Patterns`, duration: "1h 10m" },
-                { title: `Class 3: Advanced Hands-On Lab`, duration: "1h 25m" },
-                { title: `Class 4: Evaluation & Capstone Deployment`, duration: "50m" }
-              ]
+              classes: realClasses,
             };
           });
           setCourses(mapped);

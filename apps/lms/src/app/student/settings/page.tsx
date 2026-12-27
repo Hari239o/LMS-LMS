@@ -12,7 +12,7 @@ import {
   X,
   ExternalLink,
 } from "lucide-react";
-import { uploadMentorFile } from "@/lib/api";
+import { uploadMentorFile, fetchWithAuth } from "@/lib/api";
 
 interface StudentProfile {
   name: string;
@@ -89,7 +89,7 @@ export default function StudentSettings() {
   const loadProfile = async () => {
     try {
       setLoading(true);
-      const res = await fetch("/api/student/settings");
+      const res = await fetchWithAuth("/student/settings");
       if (res.ok) {
         const data = await res.json();
         if (data.profile) {
@@ -120,7 +120,7 @@ export default function StudentSettings() {
   // Load student notifications
   const loadNotifications = async () => {
     try {
-      const res = await fetch("/api/student/notifications");
+      const res = await fetchWithAuth("/student/notifications");
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data.notifications)) {
@@ -170,15 +170,29 @@ export default function StudentSettings() {
     setSaveSuccess(false);
 
     try {
-      const res = await fetch("/api/student/settings", {
+      const res = await fetchWithAuth("/student/settings", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(profile),
       });
 
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || "Failed to save settings.");
+      }
+
+      if (typeof window !== "undefined") {
+        try {
+          const rawUser = localStorage.getItem("user");
+          const parsed = rawUser ? JSON.parse(rawUser) : {};
+          localStorage.setItem(
+            "user",
+            JSON.stringify({
+              ...parsed,
+              name: profile.name || parsed.name,
+            })
+          );
+          window.dispatchEvent(new Event("geonixa_profile_updated"));
+        } catch {}
       }
 
       setIsCompleted(Boolean(data.isCompleted));
@@ -384,16 +398,19 @@ export default function StudentSettings() {
 
                 {/* Avatar Row */}
                 <div className="flex flex-col sm:flex-row items-center gap-6 mb-8">
-                  <div className="w-20 h-20 rounded-full overflow-hidden shrink-0 border-2 border-[#FF5A26] relative group">
-                    <img
-                      src={profile.avatarUrl || "/avatar_sarah_jenkins.jpg"}
-                      alt={profile.name || "Student Avatar"}
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src =
-                          "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNFMkU4RjAiLz48L3N2Zz4=";
-                      }}
-                    />
+                  <div className="w-20 h-20 rounded-full overflow-hidden shrink-0 border-2 border-[#FF5A26] relative group bg-slate-100 flex items-center justify-center">
+                    {profile.avatarUrl ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={profile.avatarUrl}
+                        alt={profile.name || "Student Avatar"}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-xl font-extrabold text-slate-700">
+                        {(profile.name || "ST").slice(0, 2).toUpperCase()}
+                      </span>
+                    )}
                     {uploadingPhoto && (
                       <div className="absolute inset-0 bg-black/50 flex items-center justify-center text-white">
                         <Loader2 size={18} className="animate-spin" />
