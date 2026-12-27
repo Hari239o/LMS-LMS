@@ -3,10 +3,19 @@ import { getCollection, getDb } from '@/lib/server/db';
 import { hashPassword, verifyPassword } from '@/lib/server/password';
 import { generateToken, authenticateRequest } from '@/lib/server/auth';
 import { generateUniqueStudentId } from '@/lib/server/id-generator';
-import { User } from '@/lib/server/types';
+import { User, SystemSettings } from '@/lib/server/types';
 
 export async function POST(req: Request) {
   try {
+    const settingsCol = await getCollection<SystemSettings>('system_settings');
+    const platformSettings = await settingsCol.findOne({});
+    if (platformSettings && platformSettings.studentSelfRegistration === false) {
+      return NextResponse.json(
+        { error: 'Student open self-registration is currently disabled by the administrator. Please contact support.' },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
     const { name, email, password, role } = body;
 

@@ -1,10 +1,23 @@
 "use client";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Sidebar from "@/components/dashboard/Sidebar";
 import { Menu, ChevronDown, Bell, Search, SlidersHorizontal, Download, Share2, Award, Circle } from "lucide-react";
 
 export default function StudentCertificates() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [issuerName, setIssuerName] = useState("GEONIXA Learning Academy");
+  const [autoIssueEnabled, setAutoIssueEnabled] = useState(true);
+
+  useEffect(() => {
+    fetch("/api/settings")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        if (data.certificateIssuer) setIssuerName(data.certificateIssuer);
+        if (typeof data.autoIssueCertificates === "boolean") setAutoIssueEnabled(data.autoIssueCertificates);
+      })
+      .catch(() => {});
+  }, []);
 
   const certificates = [
     {
@@ -110,7 +123,12 @@ export default function StudentCertificates() {
                   {/* Certificate Preview Image */}
                   <div className="bg-gray-50 rounded-xl border border-gray-100 p-8 flex flex-col items-center justify-center text-center aspect-[4/3]">
                     <Award size={32} className="text-[#FF5A26] mb-4" />
-                    <p className="text-[10px] font-bold text-gray-900 tracking-widest uppercase mb-4">GEONIXA · CERTIFICATE OF COMPLETION</p>
+                    <p className="text-[10px] font-bold text-gray-900 tracking-widest uppercase mb-4">{issuerName} · CERTIFICATE OF COMPLETION</p>
+                    {!autoIssueEnabled && (
+                      <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded mb-2">
+                        Auto-issue paused by admin
+                      </span>
+                    )}
                     <h2 className="text-2xl font-extrabold text-gray-900 mb-2">Alex Carter</h2>
                     <p className="text-xs text-gray-500">{cert.title}</p>
                     <div className="w-12 h-[2px] bg-[#FF5A26]/20 mt-6"></div>

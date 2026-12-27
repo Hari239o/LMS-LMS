@@ -20,6 +20,7 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
   const [userName, setUserName] = React.useState<string>("");
   const [userRoleTitle, setUserRoleTitle] = React.useState<string>("");
   const [isProfileCompleted, setIsProfileCompleted] = React.useState<boolean | null>(null);
+  const [maintenanceNotice, setMaintenanceNotice] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     const timer = setTimeout(() => {
@@ -39,6 +40,19 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
         // ignore
       }
     }, 0);
+
+    if (role !== "admin") {
+      fetch("/api/settings")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data && data.maintenanceMode) {
+            setMaintenanceNotice(data.maintenanceNotice || "The platform is undergoing scheduled maintenance.");
+          } else {
+            setMaintenanceNotice(null);
+          }
+        })
+        .catch(() => {});
+    }
 
     if (role === "student") {
       fetch("/api/student/settings")
@@ -159,6 +173,11 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
 
       {/* Nav Sections */}
       <div className="flex-1 overflow-y-auto custom-scrollbar px-4 py-4 space-y-7">
+        {maintenanceNotice && (
+          <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] font-semibold text-amber-800 leading-snug">
+            Maintenance Notice: {maintenanceNotice}
+          </div>
+        )}
         {getNavItems().map((section, idx) => (
           <div key={idx}>
             <p className="text-[11px] font-medium text-[#737373] leading-[20px] mb-2 px-2 uppercase tracking-wide">

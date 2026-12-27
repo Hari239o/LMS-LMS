@@ -280,40 +280,52 @@ export default function AdminSettingsPage() {
     loadData();
   }, [loadData]);
 
-  // RBAC Dynamic Permission Toggle
+  const persistImmediately = useCallback(async (nextSettings: PlatformSettings, toastMsg?: string) => {
+    try {
+      await updateAdminPlatformSettings(nextSettings);
+      if (toastMsg) showToast(toastMsg, "success");
+    } catch (err) {
+      console.error("Failed to auto-save settings:", err);
+      showToast("Failed to save change to database.", "error");
+    }
+  }, [showToast]);
+
+  // RBAC Dynamic Permission Toggle (instant DB persistence)
   const handleTogglePermission = (permId: string, roleKey: "admin" | "mentor" | "student") => {
-    setSettings((prev) => {
-      const currentMatrix = prev.rbacMatrix && prev.rbacMatrix.length > 0 ? prev.rbacMatrix : DEFAULT_RBAC_PERMISSIONS;
-      const updated = currentMatrix.map((r) => {
-        if (r.id === permId) {
-          return { ...r, [roleKey]: !r[roleKey] };
-        }
-        return r;
-      });
-      return { ...prev, rbacMatrix: updated };
-    });
+    const currentMatrix = settings.rbacMatrix && settings.rbacMatrix.length > 0 ? settings.rbacMatrix : DEFAULT_RBAC_PERMISSIONS;
+    const updated = currentMatrix.map((r) => (r.id === permId ? { ...r, [roleKey]: !r[roleKey] } : r));
+    const nextSettings = { ...settings, rbacMatrix: updated };
+    setSettings(nextSettings);
+    void persistImmediately(nextSettings);
   };
 
   // RBAC Toggle All Permissions for a Role Column
   const handleToggleAllForRole = (roleKey: "admin" | "mentor" | "student", turnOn: boolean) => {
-    setSettings((prev) => {
-      const currentMatrix = prev.rbacMatrix && prev.rbacMatrix.length > 0 ? prev.rbacMatrix : DEFAULT_RBAC_PERMISSIONS;
-      const updated = currentMatrix.map((r) => ({
-        ...r,
-        [roleKey]: turnOn,
-      }));
-      return { ...prev, rbacMatrix: updated };
-    });
-    showToast(`All permissions for ${roleKey.toUpperCase()} set to ${turnOn ? "ENABLED" : "DISABLED"}.`);
+    const currentMatrix = settings.rbacMatrix && settings.rbacMatrix.length > 0 ? settings.rbacMatrix : DEFAULT_RBAC_PERMISSIONS;
+    const updated = currentMatrix.map((r) => ({ ...r, [roleKey]: turnOn }));
+    const nextSettings = { ...settings, rbacMatrix: updated };
+    setSettings(nextSettings);
+    void persistImmediately(nextSettings, `All permissions for ${roleKey.toUpperCase()} set to ${turnOn ? "ENABLED" : "DISABLED"}.`);
   };
 
   // Reset RBAC Matrix to System Defaults
   const handleResetRbac = () => {
-    setSettings((prev) => ({
-      ...prev,
-      rbacMatrix: DEFAULT_RBAC_PERMISSIONS,
-    }));
-    showToast("RBAC matrix reset to default enterprise configuration.");
+    const nextSettings = { ...settings, rbacMatrix: DEFAULT_RBAC_PERMISSIONS };
+    setSettings(nextSettings);
+    void persistImmediately(nextSettings, "RBAC matrix reset and saved.");
+  };
+
+  // Update Admin Role inline in Whitelist
+  const handleChangeAdminRole = async (targetEmail: string, nextRole: "SUPER_ADMIN" | "ADMIN") => {
+    const currentList = settings.adminPortalAccessList && settings.adminPortalAccessList.length > 0
+      ? settings.adminPortalAccessList
+      : DEFAULT_ADMIN_ACCESS_LIST;
+    const updatedList = currentList.map((u) =>
+      u.email.toLowerCase() === targetEmail.toLowerCase() ? { ...u, role: nextRole } : u
+    );
+    const nextSettings = { ...settings, adminPortalAccessList: updatedList };
+    setSettings(nextSettings);
+    await persistImmediately(nextSettings, `Updated role for ${targetEmail} to ${nextRole === "SUPER_ADMIN" ? "Super Admin" : "Admin"}.`);
   };
 
   // Grant Admin Portal Access to User
@@ -505,8 +517,12 @@ export default function AdminSettingsPage() {
               <span>Maintenance Mode is ACTIVE. Students see: &ldquo;{settings.maintenanceNotice}&rdquo;</span>
             </div>
             <button
-              onClick={() => setSettings({ ...settings, maintenanceMode: false })}
-              className="px-2.5 py-1 bg-amber-500 text-white font-bold rounded-lg hover:bg-amber-600 text-[11px]"
+              onClick={() => {
+                const next = { ...settings, maintenanceMode: false };
+                setSettings(next);
+                void persistImmediately(next, "Maintenance mode disabled.");
+              }}
+              className="px-2.5 py-1 bg-amber-500 text-white font-bold rounded-lg hover:bg-amber-600 text-[11px] cursor-pointer"
             >
               Disable
             </button>
@@ -554,7 +570,7 @@ export default function AdminSettingsPage() {
               <button
                 onClick={handleSaveSettings}
                 disabled={saving || loading}
-                className="px-4 py-2 bg-gradient-to-r from-[#FF5500] to-[#FF7433] hover:from-[#E64D00] hover:to-[#FF5500] text-white text-xs font-bold rounded-xl shadow-[0_6px_16px_-4px_rgba(255,85,0,0.4)] transition-all flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>{saving ? "Saving..." : "Save changes"}</span>
@@ -693,7 +709,11 @@ export default function AdminSettingsPage() {
                         <input
                           type="checkbox"
                           checked={settings.studentSelfRegistration ?? true}
-                          onChange={(e) => setSettings({ ...settings, studentSelfRegistration: e.target.checked })}
+                          onChange={(e) => {
+                            const next = { ...settings, studentSelfRegistration: e.target.checked };
+                            setSettings(next);
+                            void persistImmediately(next, `Student self-registration ${e.target.checked ? "enabled" : "paused"}.`);
+                          }}
                           className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
                         />
                       </div>
@@ -706,7 +726,11 @@ export default function AdminSettingsPage() {
                         <input
                           type="checkbox"
                           checked={settings.allowCourseReviews ?? true}
-                          onChange={(e) => setSettings({ ...settings, allowCourseReviews: e.target.checked })}
+                          onChange={(e) => {
+                            const next = { ...settings, allowCourseReviews: e.target.checked };
+                            setSettings(next);
+                            void persistImmediately(next, `Course reviews ${e.target.checked ? "enabled" : "disabled"}.`);
+                          }}
                           className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
                         />
                       </div>
@@ -719,7 +743,11 @@ export default function AdminSettingsPage() {
                         <input
                           type="checkbox"
                           checked={settings.autoIssueCertificates ?? true}
-                          onChange={(e) => setSettings({ ...settings, autoIssueCertificates: e.target.checked })}
+                          onChange={(e) => {
+                            const next = { ...settings, autoIssueCertificates: e.target.checked };
+                            setSettings(next);
+                            void persistImmediately(next, `Auto-certificates ${e.target.checked ? "enabled" : "paused"}.`);
+                          }}
                           className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
                         />
                       </div>
@@ -740,7 +768,11 @@ export default function AdminSettingsPage() {
                         <input
                           type="checkbox"
                           checked={settings.maintenanceMode || false}
-                          onChange={(e) => setSettings({ ...settings, maintenanceMode: e.target.checked })}
+                          onChange={(e) => {
+                            const next = { ...settings, maintenanceMode: e.target.checked };
+                            setSettings(next);
+                            void persistImmediately(next, `Maintenance mode ${e.target.checked ? "activated" : "disabled"}.`);
+                          }}
                           className="sr-only peer"
                         />
                         <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#FF5500]"></div>
@@ -907,14 +939,25 @@ export default function AdminSettingsPage() {
                                       </div>
                                     </td>
                                     <td className="py-2.5 px-3">
-                                      {u.role === "SUPER_ADMIN" ? (
-                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 font-bold text-[10px]">
-                                          <Shield className="w-3 h-3" /> Super Admin
-                                        </span>
+                                      {isMaster ? (
+                                        u.role === "SUPER_ADMIN" ? (
+                                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 font-bold text-[10px]">
+                                            <Shield className="w-3 h-3" /> Super Admin
+                                          </span>
+                                        ) : (
+                                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-bold text-[10px]">
+                                            <Shield className="w-3 h-3" /> Admin
+                                          </span>
+                                        )
                                       ) : (
-                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-bold text-[10px]">
-                                          <Shield className="w-3 h-3" /> Admin
-                                        </span>
+                                        <select
+                                          value={u.role}
+                                          onChange={(e) => handleChangeAdminRole(u.email, e.target.value as "SUPER_ADMIN" | "ADMIN")}
+                                          className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-[#0F172A] focus:outline-[#FF5500] cursor-pointer"
+                                        >
+                                          <option value="ADMIN">Admin</option>
+                                          <option value="SUPER_ADMIN">Super Admin</option>
+                                        </select>
                                       )}
                                     </td>
                                     <td className="py-2.5 px-3">
@@ -1165,7 +1208,11 @@ export default function AdminSettingsPage() {
                         <input
                           type="checkbox"
                           checked={settings.mentorSignupAdminOnly ?? true}
-                          onChange={(e) => setSettings({ ...settings, mentorSignupAdminOnly: e.target.checked })}
+                          onChange={(e) => {
+                            const next = { ...settings, mentorSignupAdminOnly: e.target.checked };
+                            setSettings(next);
+                            void persistImmediately(next, "Mentor signup rule saved.");
+                          }}
                           className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
                         />
                       </div>
@@ -1178,7 +1225,11 @@ export default function AdminSettingsPage() {
                         <input
                           type="checkbox"
                           checked={settings.mentorApprovalRequired ?? true}
-                          onChange={(e) => setSettings({ ...settings, mentorApprovalRequired: e.target.checked })}
+                          onChange={(e) => {
+                            const next = { ...settings, mentorApprovalRequired: e.target.checked };
+                            setSettings(next);
+                            void persistImmediately(next, "Mentor KYC rule saved.");
+                          }}
                           className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
                         />
                       </div>
@@ -1191,7 +1242,11 @@ export default function AdminSettingsPage() {
                         <input
                           type="checkbox"
                           checked={settings.coursePublicationReviewRequired ?? true}
-                          onChange={(e) => setSettings({ ...settings, coursePublicationReviewRequired: e.target.checked })}
+                          onChange={(e) => {
+                            const next = { ...settings, coursePublicationReviewRequired: e.target.checked };
+                            setSettings(next);
+                            void persistImmediately(next, "Course publication rule saved.");
+                          }}
                           className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
                         />
                       </div>

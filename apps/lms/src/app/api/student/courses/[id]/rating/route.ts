@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getDb, getCollection } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
-import { Course } from '@/lib/server/types';
+import { Course, SystemSettings } from '@/lib/server/types';
 import { ObjectId } from 'mongodb';
 
 export async function GET(
@@ -95,6 +95,14 @@ export async function POST(
     const folderId = typeof body.folderId === 'string' ? body.folderId.trim() : undefined;
 
     const db = await getDb();
+    const platformSettings = await db.collection<SystemSettings>('system_settings').findOne({});
+    if (platformSettings && platformSettings.allowCourseReviews === false) {
+      return NextResponse.json(
+        { error: 'Course reviews and ratings are currently disabled by the administrator.' },
+        { status: 403 }
+      );
+    }
+
     const coursesCol = await getCollection<Course>('courses');
 
     // Try finding course by id or _id

@@ -21,6 +21,23 @@ export default function SignupPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [registrationEnabled, setRegistrationEnabled] = useState<boolean>(true);
+  const [supportEmail, setSupportEmail] = useState<string>("operations@geonixa.com");
+
+  React.useEffect(() => {
+    fetch("/api/settings")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        if (typeof data.studentSelfRegistration === "boolean") {
+          setRegistrationEnabled(data.studentSelfRegistration);
+        }
+        if (data.supportEmail) {
+          setSupportEmail(data.supportEmail);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -138,6 +155,14 @@ export default function SignupPage() {
             </p>
           </div>
 
+          {/* Dynamic Registration Closed Alert (Driven by Admin General Settings) */}
+          {!registrationEnabled && (
+            <div className="mb-5 p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs font-semibold text-amber-800 flex items-center gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+              <span>Open student self-registration is currently disabled by administrator. Contact {supportEmail} for an invitation.</span>
+            </div>
+          )}
+
           {/* Dynamic Error Alert */}
           {errorMsg && (
             <div className="mb-5 p-3.5 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-600 flex items-center gap-2.5 animate-in fade-in duration-150">
@@ -230,7 +255,7 @@ export default function SignupPage() {
             <Button 
               type="submit" 
               variant="primary" 
-              disabled={isSubmitting} 
+              disabled={isSubmitting || !registrationEnabled} 
               className="w-full h-12 text-sm sm:text-base font-bold bg-[#FF5A1F] hover:bg-[#E04810] text-white flex items-center justify-center gap-2 rounded-xl shadow-xs transition-all cursor-pointer disabled:opacity-60"
             >
               {isSubmitting ? (
