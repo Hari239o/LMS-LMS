@@ -21,6 +21,22 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
   const [userRoleTitle, setUserRoleTitle] = React.useState<string>("");
   const [isProfileCompleted, setIsProfileCompleted] = React.useState<boolean | null>(null);
   const [maintenanceNotice, setMaintenanceNotice] = React.useState<string | null>(null);
+  const [supportEmail, setSupportEmail] = React.useState<string>("operations@geonixa.com");
+
+  const syncLiveSettings = React.useCallback(() => {
+    fetch("/api/settings", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        if (data.supportEmail) setSupportEmail(data.supportEmail);
+        if (role !== "admin" && data.maintenanceMode) {
+          setMaintenanceNotice(data.maintenanceNotice || "The platform is undergoing scheduled maintenance. Please check back shortly.");
+        } else {
+          setMaintenanceNotice(null);
+        }
+      })
+      .catch(() => {});
+  }, [role]);
 
   React.useEffect(() => {
     const timer = setTimeout(() => {
@@ -41,17 +57,18 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
       }
     }, 0);
 
-    if (role !== "admin") {
-      fetch("/api/settings")
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (data && data.maintenanceMode) {
-            setMaintenanceNotice(data.maintenanceNotice || "The platform is undergoing scheduled maintenance.");
-          } else {
-            setMaintenanceNotice(null);
-          }
-        })
-        .catch(() => {});
+    syncLiveSettings();
+
+    const interval = setInterval(syncLiveSettings, 15000);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "geonixa-settings-updated") syncLiveSettings();
+    };
+    window.addEventListener("storage", onStorage);
+
+    let ch: BroadcastChannel | null = null;
+    if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+      ch = new BroadcastChannel("geonixa-settings");
+      ch.onmessage = () => syncLiveSettings();
     }
 
     if (role === "student") {
@@ -65,8 +82,13 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
         .catch(() => {});
     }
 
-    return () => clearTimeout(timer);
-  }, [role, pathname]);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+      window.removeEventListener("storage", onStorage);
+      ch?.close();
+    };
+  }, [role, pathname, syncLiveSettings]);
 
   const getNavItems = () => {
     switch(role) {
@@ -138,6 +160,22 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
 
   return (
     <>
+      {/* Real-time Maintenance Mode Gate for Student Portal */}
+      {role === "student" && maintenanceNotice && (
+        <div className="fixed inset-0 z-[100] bg-white/95 backdrop-blur-xl flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white border border-black/15 rounded-3xl p-8 text-center shadow-2xl space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto font-black text-lg">
+              !
+            </div>
+            <h2 className="text-lg font-extrabold text-black">Scheduled Maintenance</h2>
+            <p className="text-sm text-slate-600 leading-relaxed">{maintenanceNotice}</p>
+            <p className="text-xs text-slate-400">
+              Need urgent help? Contact <span className="font-semibold text-slate-700">{supportEmail}</span>
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Mobile Overlay */}
       {isOpen && (
         <div 

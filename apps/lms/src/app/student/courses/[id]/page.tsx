@@ -51,6 +51,7 @@ export default function CourseDetailPage() {
   const [courseData, setCourseData] = useState<Course | null>(null);
   const [isCourseLoading, setIsCourseLoading] = useState<boolean>(true);
   const [ratingModalOpen, setRatingModalOpen] = useState(false);
+  const [allowCourseReviews, setAllowCourseReviews] = useState(true);
   const [currentRating, setCurrentRating] = useState<number>(0);
   const [totalRatingsCount, setTotalRatingsCount] = useState<number>(0);
   const [targetFolderId] = useState<string>(() => {
@@ -71,7 +72,7 @@ export default function CourseDetailPage() {
   const [liveDuration, setLiveDuration] = useState("");
   const [detectedDurations, setDetectedDurations] = useState<Record<string, string>>({});
 
-  // Fetch student progress for completed classes
+  // Fetch student progress and live course review policy
   useEffect(() => {
     const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
     fetch(`/api/student/progress?courseId=${encodeURIComponent(id)}`, {
@@ -81,6 +82,15 @@ export default function CourseDetailPage() {
       .then((data) => {
         if (data && Array.isArray(data.completedClasses)) {
           setCompletedClassIds(data.completedClasses);
+        }
+      })
+      .catch(() => {});
+
+    fetch("/api/settings", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((s) => {
+        if (s && typeof s.allowCourseReviews === "boolean") {
+          setAllowCourseReviews(s.allowCourseReviews);
         }
       })
       .catch(() => {});
@@ -590,14 +600,20 @@ export default function CourseDetailPage() {
                               : "Rate your experience"}
                           </span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => setRatingModalOpen(true)}
-                          className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Star size={14} className="fill-white" />
-                          <span>{currentRating > 0 ? "Edit Your Rating" : "Rate Course & Mentor"}</span>
-                        </button>
+                        {allowCourseReviews ? (
+                          <button
+                            type="button"
+                            onClick={() => setRatingModalOpen(true)}
+                            className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Star size={14} className="fill-white" />
+                            <span>{currentRating > 0 ? "Edit Your Rating" : "Rate Course & Mentor"}</span>
+                          </button>
+                        ) : (
+                          <span className="text-[11px] font-semibold text-slate-400">
+                            Course reviews disabled by administrator
+                          </span>
+                        )}
                       </div>
                     </div>
                   ) : (

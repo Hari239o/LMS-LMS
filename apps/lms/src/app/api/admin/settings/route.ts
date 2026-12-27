@@ -2,24 +2,29 @@ import { NextResponse } from 'next/server';
 import { getCollection } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
 import { SystemSettings, User, AdminAuthorizedUser } from '@/lib/server/types';
+import { CANONICAL_RBAC_PERMISSIONS, enforceRbacPermission, sanitizeRbacMatrix } from '@/lib/server/rbac';
 
 export const DEFAULT_PLATFORM_SETTINGS: Partial<SystemSettings> = {
   platformName: 'Geonixa LMS Enterprise Edition',
   supportEmail: 'operations@geonixa.com',
   supportPhone: '+1 (800) 555-0199',
-  defaultLanguage: 'English (United States)',
-  defaultTimeZone: 'Eastern Time (EST)',
-  defaultCurrency: 'USD — US Dollar',
   certificateIssuer: 'GEONIXA Learning Academy',
   studentSelfRegistration: true,
   allowCourseReviews: true,
   autoIssueCertificates: true,
   maintenanceMode: false,
   maintenanceNotice: 'The platform is undergoing scheduled maintenance. Please check back shortly.',
-  mentorSignupAdminOnly: true,
-  mentorApprovalRequired: true,
-  coursePublicationReviewRequired: true,
+  rbacMatrix: CANONICAL_RBAC_PERMISSIONS,
 };
+
+const OBSOLETE_SETTING_KEYS = [
+  'defaultLanguage',
+  'defaultTimeZone',
+  'defaultCurrency',
+  'mentorSignupAdminOnly',
+  'mentorApprovalRequired',
+  'coursePublicationReviewRequired',
+];
 
 export async function GET(req: Request) {
   try {
@@ -28,13 +33,44 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: authResult.error || 'Forbidden' }, { status: 403 });
     }
 
+    const rbacDenied = await enforceRbacPermission(authResult.user, 'p1');
+    if (rbacDenied) return rbacDenied;
+
     const settingsCol = await getCollection<SystemSettings>('system_settings');
     const settings = await settingsCol.findOne({});
+    const sanitizedMatrix = sanitizeRbacMatrix(settings?.rbacMatrix);
 
-    return NextResponse.json({
-      ...DEFAULT_PLATFORM_SETTINGS,
-      ...(settings || {}),
-    });
+    // Auto-clean stale RBAC rows (e.g. legacy Spin & Win) or obsolete fields if still stored in MongoDB
+    if (settings) {
+      const hadStaleMatrix =
+        !Array.isArray(settings.rbacMatrix) ||
+        settings.rbacMatrix.length !== sanitizedMatrix.length ||
+        settings.rbacMatrix.some((r, idx) => r?.id !== sanitizedMatrix[idx]?.id);
+      const hasObsoleteFields = OBSOLETE_SETTING_KEYS.some((k) => k in settings);
+
+      if (hadStaleMatrix || hasObsoleteFields) {
+        const unsetObj: Record<string, 1> = {};
+        OBSOLETE_SETTING_KEYS.forEach((k) => {
+          if (k in settings) unsetObj[k] = 1;
+        });
+        await settingsCol.updateOne(
+          {},
+          {
+            ...(hadStaleMatrix ? { $set: { rbacMatrix: sanitizedMatrix } } : {}),
+            ...(hasObsoleteFields ? { $unset: unsetObj } : {}),
+          }
+        ).catch(() => null);
+      }
+    }
+
+    return NextResponse.json(
+      {
+        ...DEFAULT_PLATFORM_SETTINGS,
+        ...(settings || {}),
+        rbacMatrix: sanitizedMatrix,
+      },
+      { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    );
   } catch (error: unknown) {
     console.error('Error fetching admin settings:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
@@ -48,13 +84,28 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: authResult.error || 'Forbidden' }, { status: 403 });
     }
 
+    const rbacDenied = await enforceRbacPermission(authResult.user, 'p1');
+    if (rbacDenied) return rbacDenied;
+
     const body = await req.json();
     const settingsCol = await getCollection<SystemSettings>('system_settings');
 
-    const updateFields = { ...body, updatedAt: Date.now() };
+    const updateFields: Record<string, unknown> = { ...body, updatedAt: Date.now() };
     delete updateFields._id;
+    OBSOLETE_SETTING_KEYS.forEach((k) => delete updateFields[k]);
 
-    await settingsCol.updateOne({}, { $set: updateFields }, { upsert: true });
+    if ('rbacMatrix' in updateFields) {
+      updateFields.rbacMatrix = sanitizeRbacMatrix(updateFields.rbacMatrix);
+    }
+
+    await settingsCol.updateOne(
+      {},
+      {
+        $set: updateFields,
+        $unset: OBSOLETE_SETTING_KEYS.reduce<Record<string, 1>>((acc, k) => ({ ...acc, [k]: 1 }), {}),
+      },
+      { upsert: true }
+    );
 
     // Dynamically sync Admin Portal whitelist with User accounts in MongoDB
     if (Array.isArray(updateFields.adminPortalAccessList)) {
@@ -97,10 +148,14 @@ export async function PUT(req: Request) {
     }
 
     const updated = await settingsCol.findOne({});
-    return NextResponse.json({
-      ...DEFAULT_PLATFORM_SETTINGS,
-      ...(updated || {}),
-    });
+    return NextResponse.json(
+      {
+        ...DEFAULT_PLATFORM_SETTINGS,
+        ...(updated || {}),
+        rbacMatrix: sanitizeRbacMatrix(updated?.rbacMatrix),
+      },
+      { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    );
   } catch (error: unknown) {
     console.error('Error updating admin settings:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

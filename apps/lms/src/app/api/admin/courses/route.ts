@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCollection } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
+import { enforceRbacPermission } from '@/lib/server/rbac';
 import { Course } from '@/lib/server/types';
 
 export async function POST(req: Request) {
@@ -9,6 +10,9 @@ export async function POST(req: Request) {
     if (!authResult.authenticated || !authResult.user) {
       return NextResponse.json({ error: authResult.error || 'Forbidden' }, { status: 403 });
     }
+
+    const rbacDenied = await enforceRbacPermission(authResult.user, 'p4');
+    if (rbacDenied) return rbacDenied;
 
     const body = await req.json();
     const { 

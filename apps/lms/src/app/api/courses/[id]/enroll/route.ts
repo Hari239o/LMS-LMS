@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCollection } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
+import { enforceRbacPermission } from '@/lib/server/rbac';
 import { Course, User } from '@/lib/server/types';
 import { ObjectId } from 'mongodb';
 
@@ -14,6 +15,9 @@ export async function POST(
     if (!authResult.authenticated || !authResult.user) {
       return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: 401 });
     }
+
+    const rbacDenied = await enforceRbacPermission(authResult.user, 'p8');
+    if (rbacDenied) return rbacDenied;
 
     const user = authResult.user;
     const coursesCol = await getCollection<Course>('courses');

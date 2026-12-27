@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { authenticateRequest } from '@/lib/server/auth';
+import { enforceRbacPermission } from '@/lib/server/rbac';
 import { getCollection } from '@/lib/server/db';
 import fs from 'fs';
 import path from 'path';
@@ -17,6 +18,11 @@ export async function POST(req: Request) {
     if (!authResult.authenticated || !authResult.user) {
       return NextResponse.json({ error: authResult.error || 'Forbidden' }, { status: 403 });
     }
+
+    const roleUpper = String(authResult.user.role || '').toUpperCase();
+    const permId = roleUpper.includes('STUDENT') ? 'p9' : 'p3';
+    const rbacDenied = await enforceRbacPermission(authResult.user, permId);
+    if (rbacDenied) return rbacDenied;
 
     const contentType = req.headers.get('content-type') || '';
     let fileBuffer: Buffer | null = null;

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCollection } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
+import { enforceRbacPermission } from '@/lib/server/rbac';
 import { AssignmentSubmission } from '@/lib/server/types';
 import { ObjectId } from 'mongodb';
 
@@ -14,6 +15,9 @@ export async function PUT(
     if (!authResult.authenticated || !authResult.user) {
       return NextResponse.json({ error: authResult.error || 'Forbidden' }, { status: 403 });
     }
+
+    const rbacDenied = await enforceRbacPermission(authResult.user, 'p5');
+    if (rbacDenied) return rbacDenied;
 
     const body = await req.json();
     const { grade, feedback } = body;

@@ -21,8 +21,6 @@ import {
   X, 
   Lock, 
   Globe, 
-  Clock, 
-  DollarSign, 
   Check, 
   RefreshCw, 
   RotateCcw,
@@ -54,16 +52,34 @@ export interface AdminAuthorizedUser {
 }
 
 export const DEFAULT_RBAC_PERMISSIONS: RbacPermissionRule[] = [
-  { id: "p1", perm: "Manage platform settings & security", description: "Configure system parameters, RBAC matrix, credentials, and integrations", category: "System Administration", admin: true, mentor: false, student: false },
-  { id: "p2", perm: "Approve user KYC & grant mentor access", description: "Review instructor credentials, approve KYC, and grant portal privileges", category: "User Governance", admin: true, mentor: false, student: false },
-  { id: "p3", perm: "Upload video media to Google Drive", description: "Publish lessons and manage Google Drive cloud storage", category: "Media & Storage", admin: true, mentor: true, student: false },
+  { id: "p1", perm: "Manage platform settings & security", description: "Configure system parameters, RBAC matrix, and admin portal access", category: "System Administration", admin: true, mentor: false, student: false },
+  { id: "p2", perm: "Approve user KYC & grant mentor access", description: "Review instructor credentials, approve KYC, and send mentor invitations", category: "User Governance", admin: true, mentor: false, student: false },
+  { id: "p3", perm: "Upload video media to Google Drive", description: "Publish class recordings and manage video media assets", category: "Media & Storage", admin: true, mentor: true, student: false },
   { id: "p4", perm: "Publish new courses & curriculum updates", description: "Create course syllabi, assign modules, and push live curriculum", category: "Course Operations", admin: true, mentor: false, student: false },
   { id: "p5", perm: "Create & grade batch exams / assignments", description: "Design question papers, assess submissions, and publish marks", category: "Examinations", admin: true, mentor: true, student: false },
-  { id: "p6", perm: "Publish monthly learner progress reports", description: "Generate PDF performance scorecards and progress metrics", category: "Analytics & Reporting", admin: true, mentor: true, student: false },
-  { id: "p7", perm: "Resolve support & grievance tickets", description: "Respond to student inquiries and escalate technical issues", category: "Support Helpdesk", admin: true, mentor: true, student: false },
-  { id: "p8", perm: "Enroll in courses & watch video lectures", description: "Access course materials, playback HD video streams, and download notes", category: "Learner Portal", admin: true, mentor: true, student: true },
-  { id: "p9", perm: "Submit project deliverables & quizzes", description: "Upload assignment zip files, take online quizzes, and view results", category: "Learner Portal", admin: true, mentor: false, student: true },
+  { id: "p6", perm: "Publish monthly learner progress reports", description: "Generate performance scorecards and publish monthly progress metrics", category: "Analytics & Reporting", admin: true, mentor: true, student: false },
+  { id: "p7", perm: "Resolve support & grievance tickets", description: "Respond to student inquiries and resolve technical tickets", category: "Support Helpdesk", admin: true, mentor: true, student: false },
+  { id: "p8", perm: "Enroll in courses & watch video lectures", description: "Access enrolled course materials, video streams, and class notes", category: "Learner Portal", admin: true, mentor: true, student: true },
+  { id: "p9", perm: "Submit project deliverables & quizzes", description: "Submit assignments, project deliverables, and exam responses", category: "Learner Portal", admin: true, mentor: false, student: true },
 ];
+
+function normalizeRbacMatrix(rawMatrix?: RbacPermissionRule[]): RbacPermissionRule[] {
+  const byId = new Map<string, RbacPermissionRule>();
+  if (Array.isArray(rawMatrix)) {
+    rawMatrix.forEach((item) => {
+      if (item && typeof item.id === "string") byId.set(item.id, item);
+    });
+  }
+  return DEFAULT_RBAC_PERMISSIONS.map((canonical) => {
+    const saved = byId.get(canonical.id);
+    return {
+      ...canonical,
+      admin: canonical.id === "p1" ? true : (typeof saved?.admin === "boolean" ? saved.admin : canonical.admin),
+      mentor: typeof saved?.mentor === "boolean" ? saved.mentor : canonical.mentor,
+      student: typeof saved?.student === "boolean" ? saved.student : canonical.student,
+    };
+  });
+}
 
 export const DEFAULT_ADMIN_ACCESS_LIST: AdminAuthorizedUser[] = [
   {
@@ -88,9 +104,6 @@ interface PlatformSettings {
   platformName?: string;
   supportEmail?: string;
   supportPhone?: string;
-  defaultLanguage?: string;
-  defaultTimeZone?: string;
-  defaultCurrency?: string;
   certificateIssuer?: string;
   studentSelfRegistration?: boolean;
   allowCourseReviews?: boolean;
@@ -101,38 +114,6 @@ interface PlatformSettings {
   // Roles & Permissions & Access Whitelist
   rbacMatrix?: RbacPermissionRule[];
   adminPortalAccessList?: AdminAuthorizedUser[];
-  mentorSignupAdminOnly?: boolean;
-  mentorApprovalRequired?: boolean;
-  coursePublicationReviewRequired?: boolean;
-  allowMentorDirectChat?: boolean;
-  allowStudentDiscussion?: boolean;
-
-  // Security Policies
-  require2FA?: boolean;
-  ssoEnabled?: boolean;
-  sessionTimeout?: number;
-  passwordMinLength?: number;
-  auditLogRetentionDays?: number;
-  failedSignInLimit?: number;
-  ipAllowlist?: string;
-
-  // Integrations
-  driveRootFolderId?: string;
-  driveAutoSync?: boolean;
-  maxVideoSizeMb?: number;
-  smtpHost?: string;
-  smtpPort?: number;
-  smtpUser?: string;
-  smtpFromEmail?: string;
-  stripeLiveMode?: boolean;
-
-  // Notification Routing
-  notifyMentorApplications?: boolean;
-  notifyHighPriorityTickets?: boolean;
-  notifyFinanceExceptions?: boolean;
-  notifyWeeklyDigest?: boolean;
-  notifyViaEmail?: boolean;
-  notifyViaInApp?: boolean;
 
   updatedAt?: number;
   [key: string]: unknown;
@@ -159,48 +140,14 @@ export default function AdminSettingsPage() {
     platformName: "Geonixa LMS Enterprise Edition",
     supportEmail: "operations@geonixa.com",
     supportPhone: "+1 (800) 555-0199",
-    defaultLanguage: "English (United States)",
-    defaultTimeZone: "Eastern Time (EST)",
-    defaultCurrency: "USD — US Dollar",
     certificateIssuer: "GEONIXA Learning Academy",
     studentSelfRegistration: true,
     allowCourseReviews: true,
     autoIssueCertificates: true,
     maintenanceMode: false,
     maintenanceNotice: "The platform is undergoing scheduled maintenance. Please check back shortly.",
-    
     rbacMatrix: DEFAULT_RBAC_PERMISSIONS,
     adminPortalAccessList: DEFAULT_ADMIN_ACCESS_LIST,
-
-    mentorSignupAdminOnly: true,
-    mentorApprovalRequired: true,
-    coursePublicationReviewRequired: true,
-    allowMentorDirectChat: true,
-    allowStudentDiscussion: true,
-
-    require2FA: true,
-    ssoEnabled: true,
-    sessionTimeout: 30,
-    passwordMinLength: 12,
-    auditLogRetentionDays: 365,
-    failedSignInLimit: 5,
-    ipAllowlist: "",
-
-    driveRootFolderId: "1XuI65NmTH9w_8FYM1LJZYLPCYvWg27N7",
-    driveAutoSync: true,
-    maxVideoSizeMb: 500,
-    smtpHost: "smtp.sendgrid.net",
-    smtpPort: 587,
-    smtpUser: "apikey",
-    smtpFromEmail: "noreply@geonixa.com",
-    stripeLiveMode: false,
-
-    notifyMentorApplications: true,
-    notifyHighPriorityTickets: true,
-    notifyFinanceExceptions: true,
-    notifyWeeklyDigest: true,
-    notifyViaEmail: true,
-    notifyViaInApp: true,
   });
 
   const [adminUser, setAdminUser] = useState<AdminProfile>({
@@ -212,6 +159,8 @@ export default function AdminSettingsPage() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [syncState, setSyncState] = useState<"synced" | "saving" | "error">("synced");
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
 
   // Admin Portal Access Management State
@@ -245,9 +194,23 @@ export default function AdminSettingsPage() {
     }, 4000);
   }, []);
 
-  const loadData = useCallback(async () => {
+  const broadcastSettingsUpdate = useCallback(() => {
+    if (typeof window === "undefined") return;
     try {
-      setLoading(true);
+      localStorage.setItem("geonixa-settings-updated", String(Date.now()));
+      if ("BroadcastChannel" in window) {
+        const ch = new BroadcastChannel("geonixa-settings");
+        ch.postMessage({ type: "UPDATED", at: Date.now() });
+        ch.close();
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const loadData = useCallback(async (silent = false) => {
+    try {
+      if (!silent) setLoading(true);
       const [settingsRes, userRes] = await Promise.allSettled([
         getAdminPlatformSettings(),
         getCurrentUserProfile()
@@ -256,13 +219,13 @@ export default function AdminSettingsPage() {
         setSettings((prev) => ({
           ...prev,
           ...settingsRes.value,
-          rbacMatrix: (settingsRes.value.rbacMatrix && settingsRes.value.rbacMatrix.length > 0)
-            ? settingsRes.value.rbacMatrix
-            : (prev.rbacMatrix && prev.rbacMatrix.length > 0 ? prev.rbacMatrix : DEFAULT_RBAC_PERMISSIONS),
+          rbacMatrix: normalizeRbacMatrix(settingsRes.value.rbacMatrix),
           adminPortalAccessList: (settingsRes.value.adminPortalAccessList && settingsRes.value.adminPortalAccessList.length > 0)
             ? settingsRes.value.adminPortalAccessList
             : (prev.adminPortalAccessList && prev.adminPortalAccessList.length > 0 ? prev.adminPortalAccessList : DEFAULT_ADMIN_ACCESS_LIST),
         }));
+        setSyncState("synced");
+        setLastSyncedAt(settingsRes.value.updatedAt || Date.now());
       }
       if (userRes.status === "fulfilled" && userRes.value) {
         setAdminUser(userRes.value);
@@ -271,48 +234,87 @@ export default function AdminSettingsPage() {
       }
     } catch (err) {
       console.error("Error loading settings:", err);
+      setSyncState("error");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     loadData();
+    // Live multi-tab sync so settings stay current across open admin tabs
+    if (typeof window === "undefined") return;
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "geonixa-settings-updated") loadData(true);
+    };
+    window.addEventListener("storage", onStorage);
+    let ch: BroadcastChannel | null = null;
+    if ("BroadcastChannel" in window) {
+      ch = new BroadcastChannel("geonixa-settings");
+      ch.onmessage = () => loadData(true);
+    }
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      ch?.close();
+    };
   }, [loadData]);
 
-  const persistImmediately = useCallback(async (nextSettings: PlatformSettings, toastMsg?: string) => {
+  const persistPatch = useCallback(async (patch: Partial<PlatformSettings>, toastMsg?: string) => {
+    setSyncState("saving");
     try {
-      await updateAdminPlatformSettings(nextSettings);
+      const saved = await updateAdminPlatformSettings(patch);
+      if (saved) {
+        setSettings((prev) => ({
+          ...prev,
+          ...saved,
+          rbacMatrix: normalizeRbacMatrix(saved.rbacMatrix),
+        }));
+      }
+      setSyncState("synced");
+      setLastSyncedAt(Date.now());
+      broadcastSettingsUpdate();
       if (toastMsg) showToast(toastMsg, "success");
     } catch (err) {
       console.error("Failed to auto-save settings:", err);
+      setSyncState("error");
       showToast("Failed to save change to database.", "error");
     }
-  }, [showToast]);
+  }, [broadcastSettingsUpdate, showToast]);
 
-  // RBAC Dynamic Permission Toggle (instant DB persistence)
+  // RBAC Dynamic Permission Toggle (functional update + instant partial DB sync)
   const handleTogglePermission = (permId: string, roleKey: "admin" | "mentor" | "student") => {
-    const currentMatrix = settings.rbacMatrix && settings.rbacMatrix.length > 0 ? settings.rbacMatrix : DEFAULT_RBAC_PERMISSIONS;
-    const updated = currentMatrix.map((r) => (r.id === permId ? { ...r, [roleKey]: !r[roleKey] } : r));
-    const nextSettings = { ...settings, rbacMatrix: updated };
-    setSettings(nextSettings);
-    void persistImmediately(nextSettings);
+    if (permId === "p1" && roleKey === "admin") {
+      showToast("Super Admin platform management permission cannot be disabled.", "error");
+      return;
+    }
+    setSettings((prev) => {
+      const currentMatrix = normalizeRbacMatrix(prev.rbacMatrix);
+      const updated = currentMatrix.map((r) => (r.id === permId ? { ...r, [roleKey]: !r[roleKey] } : r));
+      void persistPatch({ rbacMatrix: updated });
+      return { ...prev, rbacMatrix: updated };
+    });
   };
 
   // RBAC Toggle All Permissions for a Role Column
   const handleToggleAllForRole = (roleKey: "admin" | "mentor" | "student", turnOn: boolean) => {
-    const currentMatrix = settings.rbacMatrix && settings.rbacMatrix.length > 0 ? settings.rbacMatrix : DEFAULT_RBAC_PERMISSIONS;
-    const updated = currentMatrix.map((r) => ({ ...r, [roleKey]: turnOn }));
-    const nextSettings = { ...settings, rbacMatrix: updated };
-    setSettings(nextSettings);
-    void persistImmediately(nextSettings, `All permissions for ${roleKey.toUpperCase()} set to ${turnOn ? "ENABLED" : "DISABLED"}.`);
+    setSettings((prev) => {
+      const currentMatrix = normalizeRbacMatrix(prev.rbacMatrix);
+      const updated = currentMatrix.map((r) => ({
+        ...r,
+        [roleKey]: roleKey === "admin" && r.id === "p1" ? true : turnOn,
+      }));
+      void persistPatch(
+        { rbacMatrix: updated },
+        `All ${roleKey.toUpperCase()} permissions ${turnOn ? "enabled" : "disabled"} and applied live.`
+      );
+      return { ...prev, rbacMatrix: updated };
+    });
   };
 
   // Reset RBAC Matrix to System Defaults
   const handleResetRbac = () => {
-    const nextSettings = { ...settings, rbacMatrix: DEFAULT_RBAC_PERMISSIONS };
-    setSettings(nextSettings);
-    void persistImmediately(nextSettings, "RBAC matrix reset and saved.");
+    setSettings((prev) => ({ ...prev, rbacMatrix: DEFAULT_RBAC_PERMISSIONS }));
+    void persistPatch({ rbacMatrix: DEFAULT_RBAC_PERMISSIONS }, "RBAC matrix reset and saved live.");
   };
 
   // Update Admin Role inline in Whitelist
@@ -323,9 +325,11 @@ export default function AdminSettingsPage() {
     const updatedList = currentList.map((u) =>
       u.email.toLowerCase() === targetEmail.toLowerCase() ? { ...u, role: nextRole } : u
     );
-    const nextSettings = { ...settings, adminPortalAccessList: updatedList };
-    setSettings(nextSettings);
-    await persistImmediately(nextSettings, `Updated role for ${targetEmail} to ${nextRole === "SUPER_ADMIN" ? "Super Admin" : "Admin"}.`);
+    setSettings((prev) => ({ ...prev, adminPortalAccessList: updatedList }));
+    await persistPatch(
+      { adminPortalAccessList: updatedList },
+      `Updated role for ${targetEmail} to ${nextRole === "SUPER_ADMIN" ? "Super Admin" : "Admin"}.`
+    );
   };
 
   // Grant Admin Portal Access to User
@@ -359,18 +363,12 @@ export default function AdminSettingsPage() {
       };
 
       const updatedList = [...currentList, newUser];
-      const updatedSettings = {
-        ...settings,
-        adminPortalAccessList: updatedList,
-      };
-
-      setSettings(updatedSettings);
-      await updateAdminPlatformSettings(updatedSettings);
+      setSettings((prev) => ({ ...prev, adminPortalAccessList: updatedList }));
+      await persistPatch({ adminPortalAccessList: updatedList }, `Admin portal access successfully granted to ${emailClean}!`);
 
       setNewAdminEmail("");
       setNewAdminName("");
       setNewAdminRole("ADMIN");
-      showToast(`Admin portal access successfully granted to ${emailClean}!`, "success");
     } catch (err) {
       console.error("Failed to grant admin access:", err);
       showToast("Failed to grant admin access. Please try again.", "error");
@@ -392,31 +390,42 @@ export default function AdminSettingsPage() {
       : DEFAULT_ADMIN_ACCESS_LIST;
 
     const updatedList = currentList.filter((u) => u.email.toLowerCase() !== cleanTarget);
-    const updatedSettings = {
-      ...settings,
-      adminPortalAccessList: updatedList,
-    };
-
-    setSettings(updatedSettings);
-    try {
-      await updateAdminPlatformSettings(updatedSettings);
-      showToast(`Admin portal access revoked for ${cleanTarget}.`, "success");
-    } catch (err) {
-      console.error("Failed to revoke admin access:", err);
-      showToast("Failed to update access list in database.", "error");
-    }
+    setSettings((prev) => ({ ...prev, adminPortalAccessList: updatedList }));
+    await persistPatch({ adminPortalAccessList: updatedList }, `Admin portal access revoked for ${cleanTarget}.`);
   };
 
   const handleSaveSettings = async () => {
     setSaving(true);
+    setSyncState("saving");
     try {
-      const res = await updateAdminPlatformSettings(settings);
+      const cleanPayload: PlatformSettings = {
+        platformName: settings.platformName,
+        supportEmail: settings.supportEmail,
+        supportPhone: settings.supportPhone,
+        certificateIssuer: settings.certificateIssuer,
+        studentSelfRegistration: settings.studentSelfRegistration ?? true,
+        allowCourseReviews: settings.allowCourseReviews ?? true,
+        autoIssueCertificates: settings.autoIssueCertificates ?? true,
+        maintenanceMode: settings.maintenanceMode ?? false,
+        maintenanceNotice: settings.maintenanceNotice,
+        rbacMatrix: normalizeRbacMatrix(settings.rbacMatrix),
+        adminPortalAccessList: settings.adminPortalAccessList || DEFAULT_ADMIN_ACCESS_LIST,
+      };
+      const res = await updateAdminPlatformSettings(cleanPayload);
       if (res) {
-        setSettings((prev) => ({ ...prev, ...res }));
+        setSettings((prev) => ({
+          ...prev,
+          ...res,
+          rbacMatrix: normalizeRbacMatrix(res.rbacMatrix),
+        }));
       }
-      showToast("Platform settings successfully saved to MongoDB Atlas!", "success");
+      setSyncState("synced");
+      setLastSyncedAt(Date.now());
+      broadcastSettingsUpdate();
+      showToast("Platform settings saved and synced live across all portals!", "success");
     } catch (err) {
       console.error(err);
+      setSyncState("error");
       showToast("Failed to save settings. Please try again.", "error");
     } finally {
       setSaving(false);
@@ -518,9 +527,8 @@ export default function AdminSettingsPage() {
             </div>
             <button
               onClick={() => {
-                const next = { ...settings, maintenanceMode: false };
-                setSettings(next);
-                void persistImmediately(next, "Maintenance mode disabled.");
+                setSettings((prev) => ({ ...prev, maintenanceMode: false }));
+                void persistPatch({ maintenanceMode: false }, "Maintenance mode disabled.");
               }}
               className="px-2.5 py-1 bg-amber-500 text-white font-bold rounded-lg hover:bg-amber-600 text-[11px] cursor-pointer"
             >
@@ -555,12 +563,37 @@ export default function AdminSettingsPage() {
               })}
             </div>
 
-            <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+            <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-auto">
+              <span
+                className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                  syncState === "saving"
+                    ? "bg-amber-50 border-amber-200 text-amber-700"
+                    : syncState === "error"
+                    ? "bg-rose-50 border-rose-200 text-rose-700"
+                    : "bg-emerald-50 border-emerald-200 text-emerald-700"
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    syncState === "saving"
+                      ? "bg-amber-500 animate-pulse"
+                      : syncState === "error"
+                      ? "bg-rose-500"
+                      : "bg-emerald-500"
+                  }`}
+                />
+                <span>
+                  {syncState === "saving"
+                    ? "Syncing..."
+                    : syncState === "error"
+                    ? "Sync error"
+                    : lastSyncedAt
+                    ? "Live DB Synced"
+                    : "Live"}
+                </span>
+              </span>
               <button
-                onClick={() => {
-                  setLoading(true);
-                  loadData();
-                }}
+                onClick={() => loadData(false)}
                 disabled={loading}
                 title="Refresh settings"
                 className="p-2 bg-white/80 border border-[#E2E8F0] hover:bg-white text-[#64748B] rounded-xl shadow-2xs transition-colors disabled:opacity-50 cursor-pointer"
@@ -591,7 +624,7 @@ export default function AdminSettingsPage() {
                         <Globe className="w-4 h-4 text-[#FF5500]" />
                         <span>Platform Identity & Branding</span>
                       </h3>
-                      <span className="text-[11px] font-bold text-slate-400">Core Configuration</span>
+                      <span className="text-[11px] font-bold text-slate-400">Auto-saves on blur</span>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
@@ -600,7 +633,8 @@ export default function AdminSettingsPage() {
                         <input
                           type="text"
                           value={settings.platformName || ""}
-                          onChange={(e) => setSettings({ ...settings, platformName: e.target.value })}
+                          onChange={(e) => setSettings((prev) => ({ ...prev, platformName: e.target.value }))}
+                          onBlur={(e) => void persistPatch({ platformName: e.target.value.trim() || "Geonixa LMS Enterprise Edition" })}
                           className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-bold text-[#0F172A] focus:outline-[#FF5500]"
                           placeholder="e.g. Geonixa LMS Enterprise Edition"
                         />
@@ -610,7 +644,8 @@ export default function AdminSettingsPage() {
                         <input
                           type="email"
                           value={settings.supportEmail || ""}
-                          onChange={(e) => setSettings({ ...settings, supportEmail: e.target.value })}
+                          onChange={(e) => setSettings((prev) => ({ ...prev, supportEmail: e.target.value }))}
+                          onBlur={(e) => void persistPatch({ supportEmail: e.target.value.trim() })}
                           className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-bold text-[#0F172A] focus:outline-[#FF5500]"
                           placeholder="e.g. operations@geonixa.com"
                         />
@@ -620,7 +655,8 @@ export default function AdminSettingsPage() {
                         <input
                           type="text"
                           value={settings.supportPhone || ""}
-                          onChange={(e) => setSettings({ ...settings, supportPhone: e.target.value })}
+                          onChange={(e) => setSettings((prev) => ({ ...prev, supportPhone: e.target.value }))}
+                          onBlur={(e) => void persistPatch({ supportPhone: e.target.value.trim() })}
                           className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-semibold text-[#0F172A] focus:outline-[#FF5500]"
                           placeholder="e.g. +1 (800) 555-0199"
                         />
@@ -630,7 +666,8 @@ export default function AdminSettingsPage() {
                         <input
                           type="text"
                           value={settings.certificateIssuer || ""}
-                          onChange={(e) => setSettings({ ...settings, certificateIssuer: e.target.value })}
+                          onChange={(e) => setSettings((prev) => ({ ...prev, certificateIssuer: e.target.value }))}
+                          onBlur={(e) => void persistPatch({ certificateIssuer: e.target.value.trim() || "GEONIXA Learning Academy" })}
                           className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-semibold text-[#0F172A] focus:outline-[#FF5500]"
                           placeholder="e.g. GEONIXA Learning Academy"
                         />
@@ -638,119 +675,67 @@ export default function AdminSettingsPage() {
                     </div>
                   </div>
 
-                  {/* Localization & Formats */}
-                  <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-                    <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
-                      <Clock className="w-4 h-4 text-[#FF5500]" />
-                      <span>Localization & Regional Defaults</span>
-                    </h3>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-                      <div>
-                        <label className="block text-[#64748B] font-bold mb-1">Primary Language</label>
-                        <select
-                          value={settings.defaultLanguage || "English (United States)"}
-                          onChange={(e) => setSettings({ ...settings, defaultLanguage: e.target.value })}
-                          className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-bold text-[#0F172A] focus:outline-[#FF5500]"
-                        >
-                          <option value="English (United States)">English (United States)</option>
-                          <option value="English (United Kingdom)">English (United Kingdom)</option>
-                          <option value="Hindi (India)">Hindi (India)</option>
-                          <option value="Spanish (Spain)">Spanish (Spain)</option>
-                          <option value="French (France)">French (France)</option>
-                          <option value="German (Germany)">German (Germany)</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-[#64748B] font-bold mb-1">Default Time Zone</label>
-                        <select
-                          value={settings.defaultTimeZone || "Eastern Time (EST)"}
-                          onChange={(e) => setSettings({ ...settings, defaultTimeZone: e.target.value })}
-                          className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-bold text-[#0F172A] focus:outline-[#FF5500]"
-                        >
-                          <option value="Eastern Time (EST)">Eastern Time (EST, UTC-5)</option>
-                          <option value="Pacific Time (PST)">Pacific Time (PST, UTC-8)</option>
-                          <option value="Indian Standard Time (IST)">Indian Standard Time (IST, UTC+5:30)</option>
-                          <option value="Greenwich Mean Time (GMT)">Greenwich Mean Time (GMT, UTC+0)</option>
-                          <option value="Central European Time (CET)">Central European Time (CET, UTC+1)</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-[#64748B] font-bold mb-1">Default Currency</label>
-                        <select
-                          value={settings.defaultCurrency || "USD — US Dollar"}
-                          onChange={(e) => setSettings({ ...settings, defaultCurrency: e.target.value })}
-                          className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-bold text-[#0F172A] focus:outline-[#FF5500]"
-                        >
-                          <option value="USD — US Dollar">USD — US Dollar ($)</option>
-                          <option value="INR — Indian Rupee (₹)">INR — Indian Rupee (₹)</option>
-                          <option value="EUR — Euro (€)">EUR — Euro (€)</option>
-                          <option value="GBP — British Pound (£)">GBP — British Pound (£)</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-
                   {/* Student & Academic Policies */}
                   <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-                    <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
-                      <DollarSign className="w-4 h-4 text-[#FF5500]" />
-                      <span>Academic & Enrollment Policies</span>
-                    </h3>
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-2">
+                        <ShieldCheck className="w-4 h-4 text-[#FF5500]" />
+                        <span>Live Enrollment & Portal Policies</span>
+                      </h3>
+                      <span className="text-[11px] font-bold text-emerald-600">Enforced in real time</span>
+                    </div>
 
-                    <div className="space-y-3 text-xs">
-                      <div className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
+                    <div className="divide-y divide-slate-100 border border-[#E2E8F0] rounded-xl overflow-hidden text-xs">
+                      <label className="flex items-center justify-between p-4 bg-white hover:bg-slate-50/70 transition-colors cursor-pointer">
                         <div>
                           <p className="font-bold text-[#0F172A]">Student Open Self-Registration</p>
-                          <p className="text-[11px] text-[#64748B]">Allow learners to sign up for public accounts without requiring administrative invites.</p>
+                          <p className="text-[11px] text-[#64748B]">Controls public student sign-up on `/signup` and `/api/auth/register`.</p>
                         </div>
                         <input
                           type="checkbox"
                           checked={settings.studentSelfRegistration ?? true}
                           onChange={(e) => {
-                            const next = { ...settings, studentSelfRegistration: e.target.checked };
-                            setSettings(next);
-                            void persistImmediately(next, `Student self-registration ${e.target.checked ? "enabled" : "paused"}.`);
+                            const checked = e.target.checked;
+                            setSettings((prev) => ({ ...prev, studentSelfRegistration: checked }));
+                            void persistPatch({ studentSelfRegistration: checked }, `Student self-registration ${checked ? "enabled" : "paused"}.`);
                           }}
-                          className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
+                          className="w-4 h-4 rounded accent-black cursor-pointer"
                         />
-                      </div>
+                      </label>
 
-                      <div className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
+                      <label className="flex items-center justify-between p-4 bg-white hover:bg-slate-50/70 transition-colors cursor-pointer">
                         <div>
                           <p className="font-bold text-[#0F172A]">Public Course Reviews & Ratings</p>
-                          <p className="text-[11px] text-[#64748B]">Permit enrolled students to submit testimonials and star ratings on course pages.</p>
+                          <p className="text-[11px] text-[#64748B]">Controls whether students can submit ratings on `/student/courses` and `/api/student/courses/[id]/rating`.</p>
                         </div>
                         <input
                           type="checkbox"
                           checked={settings.allowCourseReviews ?? true}
                           onChange={(e) => {
-                            const next = { ...settings, allowCourseReviews: e.target.checked };
-                            setSettings(next);
-                            void persistImmediately(next, `Course reviews ${e.target.checked ? "enabled" : "disabled"}.`);
+                            const checked = e.target.checked;
+                            setSettings((prev) => ({ ...prev, allowCourseReviews: checked }));
+                            void persistPatch({ allowCourseReviews: checked }, `Course reviews ${checked ? "enabled" : "disabled"}.`);
                           }}
-                          className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
+                          className="w-4 h-4 rounded accent-black cursor-pointer"
                         />
-                      </div>
+                      </label>
 
-                      <div className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
+                      <label className="flex items-center justify-between p-4 bg-white hover:bg-slate-50/70 transition-colors cursor-pointer">
                         <div>
                           <p className="font-bold text-[#0F172A]">Auto-Generate Completion Certificates</p>
-                          <p className="text-[11px] text-[#64748B]">Automatically issue verifiable digital certificates once a learner finishes 100% of curriculum modules.</p>
+                          <p className="text-[11px] text-[#64748B]">Controls automated certificate issuance on `/student/certificates`.</p>
                         </div>
                         <input
                           type="checkbox"
                           checked={settings.autoIssueCertificates ?? true}
                           onChange={(e) => {
-                            const next = { ...settings, autoIssueCertificates: e.target.checked };
-                            setSettings(next);
-                            void persistImmediately(next, `Auto-certificates ${e.target.checked ? "enabled" : "paused"}.`);
+                            const checked = e.target.checked;
+                            setSettings((prev) => ({ ...prev, autoIssueCertificates: checked }));
+                            void persistPatch({ autoIssueCertificates: checked }, `Auto-certificates ${checked ? "enabled" : "paused"}.`);
                           }}
-                          className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
+                          className="w-4 h-4 rounded accent-black cursor-pointer"
                         />
-                      </div>
+                      </label>
                     </div>
                   </div>
 
@@ -762,20 +747,20 @@ export default function AdminSettingsPage() {
                           <Server className="w-4 h-4 text-amber-500" />
                           <span>Platform Maintenance Mode</span>
                         </h3>
-                        <p className="text-xs text-[#64748B] mt-0.5">Temporarily pause student access during updates or database migrations.</p>
+                        <p className="text-xs text-[#64748B] mt-0.5">Immediately pauses student portal access and displays the notice below in real time.</p>
                       </div>
                       <label className="relative inline-flex items-center cursor-pointer">
                         <input
                           type="checkbox"
                           checked={settings.maintenanceMode || false}
                           onChange={(e) => {
-                            const next = { ...settings, maintenanceMode: e.target.checked };
-                            setSettings(next);
-                            void persistImmediately(next, `Maintenance mode ${e.target.checked ? "activated" : "disabled"}.`);
+                            const checked = e.target.checked;
+                            setSettings((prev) => ({ ...prev, maintenanceMode: checked }));
+                            void persistPatch({ maintenanceMode: checked }, `Maintenance mode ${checked ? "activated" : "disabled"}.`);
                           }}
                           className="sr-only peer"
                         />
-                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#FF5500]"></div>
+                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-black"></div>
                       </label>
                     </div>
 
@@ -784,7 +769,8 @@ export default function AdminSettingsPage() {
                       <input
                         type="text"
                         value={settings.maintenanceNotice || ""}
-                        onChange={(e) => setSettings({ ...settings, maintenanceNotice: e.target.value })}
+                        onChange={(e) => setSettings((prev) => ({ ...prev, maintenanceNotice: e.target.value }))}
+                        onBlur={(e) => void persistPatch({ maintenanceNotice: e.target.value.trim() || "The platform is undergoing scheduled maintenance. Please check back shortly." })}
                         className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl font-medium text-[#0F172A] focus:outline-[#FF5500]"
                         placeholder="e.g. Platform undergoing maintenance until 04:00 AM UTC"
                       />
@@ -1114,7 +1100,7 @@ export default function AdminSettingsPage() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#F1F5F9]">
-                          {(settings.rbacMatrix && settings.rbacMatrix.length > 0 ? settings.rbacMatrix : DEFAULT_RBAC_PERMISSIONS).map((r) => (
+                          {normalizeRbacMatrix(settings.rbacMatrix).map((r) => (
                             <tr key={r.id} className="hover:bg-[#F8FAFC]/80 transition-colors">
                               <td className="py-3 px-4">
                                 <div className="space-y-0.5">
@@ -1134,10 +1120,11 @@ export default function AdminSettingsPage() {
 
                               {/* Super Admin Interactive Checkbox */}
                               <td className="py-3 px-3 text-center">
-                                <label className="inline-flex items-center justify-center p-1.5 rounded-xl cursor-pointer hover:bg-orange-50 transition-all group">
+                                <label className={`inline-flex items-center justify-center p-1.5 rounded-xl transition-all group ${r.id === "p1" ? "opacity-75 cursor-not-allowed" : "cursor-pointer hover:bg-orange-50"}`}>
                                   <input
                                     type="checkbox"
                                     checked={r.admin}
+                                    disabled={r.id === "p1"}
                                     onChange={() => handleTogglePermission(r.id, "admin")}
                                     className="sr-only peer"
                                   />
@@ -1192,64 +1179,6 @@ export default function AdminSettingsPage() {
                           ))}
                         </tbody>
                       </table>
-                    </div>
-                  </div>
-
-                  {/* Mentor Governance Rules */}
-                  <div className="p-6 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm space-y-4">
-                    <h3 className="text-sm font-extrabold text-[#0F172A]">Mentor Onboarding & Content Safeguards</h3>
-
-                    <div className="space-y-3 text-xs">
-                      <div className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-                        <div>
-                          <p className="font-bold text-[#0F172A]">Mentor Signup: Admin Invitation Only</p>
-                          <p className="text-[11px] text-[#64748B]">New mentors require an explicit invitation issued by Super Admin. Self-registration is prevented.</p>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={settings.mentorSignupAdminOnly ?? true}
-                          onChange={(e) => {
-                            const next = { ...settings, mentorSignupAdminOnly: e.target.checked };
-                            setSettings(next);
-                            void persistImmediately(next, "Mentor signup rule saved.");
-                          }}
-                          className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
-                        />
-                      </div>
-
-                      <div className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-                        <div>
-                          <p className="font-bold text-[#0F172A]">Mentor Identity Verification (KYC) Required</p>
-                          <p className="text-[11px] text-[#64748B]">Review instructor credentials and official ID before granting course publishing permissions.</p>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={settings.mentorApprovalRequired ?? true}
-                          onChange={(e) => {
-                            const next = { ...settings, mentorApprovalRequired: e.target.checked };
-                            setSettings(next);
-                            void persistImmediately(next, "Mentor KYC rule saved.");
-                          }}
-                          className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
-                        />
-                      </div>
-
-                      <div className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-                        <div>
-                          <p className="font-bold text-[#0F172A]">Course Publication Administrative Review</p>
-                          <p className="text-[11px] text-[#64748B]">All newly drafted courses or modules must be approved by an administrator before appearing in catalog.</p>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={settings.coursePublicationReviewRequired ?? true}
-                          onChange={(e) => {
-                            const next = { ...settings, coursePublicationReviewRequired: e.target.checked };
-                            setSettings(next);
-                            void persistImmediately(next, "Course publication rule saved.");
-                          }}
-                          className="w-4 h-4 rounded text-[#FF5500] focus:ring-[#FF5500] cursor-pointer"
-                        />
-                      </div>
                     </div>
                   </div>
                 </div>
