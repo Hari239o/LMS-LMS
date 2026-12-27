@@ -99,7 +99,7 @@ interface CourseItem {
     mentorName?: string;
     month?: string;
     level?: string;
-    classes?: Array<{ id?: string; title?: string; duration?: string; driveUrl?: string }>;
+    classes?: Array<{ id?: string; title?: string; duration?: string; driveUrl?: string; classNumber?: number }>;
   }>;
 }
 
@@ -110,6 +110,7 @@ interface SubCourseOption {
   month?: string;
   level?: string;
   classesCount: number;
+  classes: Array<{ id?: string; title?: string; duration?: string; classNumber?: number }>;
   studentCount?: number;
   source: "folder" | "batch";
 }
@@ -137,6 +138,9 @@ function AdminUsersContent() {
   const [selectedCourseId, setSelectedCourseId] = useState("");
   const [selectedBatches, setSelectedBatches] = useState<Array<{ name: string; folderId?: string }>>([]);
   const [assignCourseSearch, setAssignCourseSearch] = useState("");
+  const [subCourseSearch, setSubCourseSearch] = useState("");
+  const [trackFilter, setTrackFilter] = useState<"all" | "enrolled" | "available">("all");
+  const [focusedSubCourseName, setFocusedSubCourseName] = useState("");
   const [isCustomBatch, setIsCustomBatch] = useState(false);
   const [customBatchInput, setCustomBatchInput] = useState("");
   const [assigningLoading, setAssigningLoading] = useState(false);
@@ -418,6 +422,14 @@ function AdminUsersContent() {
               month: f.month,
               level: f.level,
               classesCount: Array.isArray(f.classes) ? f.classes.length : 0,
+              classes: Array.isArray(f.classes)
+                ? f.classes.map((cls, idx) => ({
+                    id: cls.id,
+                    title: cls.title || `Class ${idx + 1}`,
+                    duration: cls.duration,
+                    classNumber: cls.classNumber ?? idx + 1,
+                  }))
+                : [],
               source: "folder",
             });
           }
@@ -435,6 +447,7 @@ function AdminUsersContent() {
               name: b.name,
               mentorName: "Batch Cohort",
               classesCount: 0,
+              classes: [],
               studentCount: b.studentCount || 0,
               source: "batch",
             });
@@ -473,16 +486,27 @@ function AdminUsersContent() {
     [selectedCourseName, getSubCoursesForTrack]
   );
 
+  useEffect(() => {
+    if (!assignModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAssignModalOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [assignModalOpen]);
+
   const selectTrackWithSubCourses = (trackName: string, trackId?: string, student?: StudentUser | null) => {
     setSelectedCourseName(trackName);
     setSelectedCourseId(trackId || "");
     setIsCustomBatch(false);
     setCustomBatchInput("");
+    setSubCourseSearch("");
 
     const subList = getSubCoursesForTrack(trackName);
     const enrolledSubs = student ? getStudentSubCourses(student, courses).map((s) => s.toLowerCase()) : [];
     const preMatched = subList.filter((s) => enrolledSubs.includes(s.name.toLowerCase()));
 
+    setFocusedSubCourseName(subList[0]?.name || "");
     if (preMatched.length > 0) {
       setSelectedBatches(preMatched.map((s) => ({ name: s.name, folderId: s.id })));
     } else if (subList.length > 0) {
@@ -498,6 +522,7 @@ function AdminUsersContent() {
   };
 
   const toggleSubCourseBatch = (batchName: string, folderId?: string) => {
+    setFocusedSubCourseName(batchName);
     setSelectedBatches((prev) => {
       const exists = prev.some((b) => b.name.toLowerCase() === batchName.toLowerCase());
       if (exists) {
@@ -517,6 +542,8 @@ function AdminUsersContent() {
       courseTracks.find((t) => !existingMain.includes(t.name.toLowerCase())) || courseTracks[0];
 
     setAssignCourseSearch("");
+    setSubCourseSearch("");
+    setTrackFilter("all");
     selectTrackWithSubCourses(candidate?.name || "JAVA", candidate?.id || "", student);
     setAssignModalOpen(true);
   };
@@ -1237,7 +1264,7 @@ function AdminUsersContent() {
         </div>
       </div>
 
-      {/* ADVANCED COURSE & SUB-COURSE ENROLLMENT MODAL */}
+      {/* FULL-SCREEN 3-PANE COURSE & SUB-COURSE ENROLLMENT WORKSPACE */}
       {assignModalOpen && targetStudent && (() => {
         const activeMainCourses = getStudentMainCourses(targetStudent, courses);
         const activeSubCourses = getStudentSubCourses(targetStudent, courses);
@@ -1245,7 +1272,22 @@ function AdminUsersContent() {
         const initials = getStudentInitials(targetStudent.name);
         const stuId = (targetStudent.studentIdNumber || targetStudent.id.slice(-5)).toUpperCase();
         const filteredTracks = courseTracks.filter((t) => {
-          return !assignCourseSearch.trim() || t.name.toLowerCase().includes(assignCourseSearch.toLowerCase());
+          const matchesSearch = !assignCourseSearch.trim() || t.name.toLowerCase().includes(assignCourseSearch.toLowerCase());
+          const isEnrolled = activeMainCourses.some((amc) => amc.toLowerCase() === t.name.toLowerCase());
+          const matchesFilter =
+            trackFilter === "all" ||
+            (trackFilter === "enrolled" && isEnrolled) ||
+            (trackFilter === "available" && !isEnrolled);
+          return matchesSearch && matchesFilter;
+        });
+        const filteredSubCourses = currentAvailableSubCourses.filter((f) => {
+          const q = subCourseSearch.trim().toLowerCase();
+          if (!q) return true;
+          return (
+            f.name.toLowerCase().includes(q) ||
+            (f.mentorName || "").toLowerCase().includes(q) ||
+            (f.month || "").toLowerCase().includes(q)
+          );
         });
         const activeTrackObj = courseTracks.find(
           (t) => t.name.toLowerCase() === selectedCourseName.toLowerCase()
@@ -1260,156 +1302,161 @@ function AdminUsersContent() {
         const totalSelectedCount =
           selectedBatches.length +
           (isCustomBatch && customBatchInput.trim() && !selectedBatches.some((b) => b.name.toLowerCase() === customBatchInput.trim().toLowerCase()) ? 1 : 0);
+        const focusedSubCourse =
+          currentAvailableSubCourses.find((s) => s.name.toLowerCase() === focusedSubCourseName.toLowerCase()) ||
+          currentAvailableSubCourses[0] ||
+          null;
 
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/30 backdrop-blur-sm animate-in fade-in duration-150">
-            <div className="bg-white/90 backdrop-blur-2xl rounded-3xl shadow-[0_24px_64px_-16px_rgba(15,23,42,0.22)] border border-black/15 ring-1 ring-inset ring-white/80 max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150 divide-y divide-slate-200/80">
+          <div className="fixed inset-0 z-50 w-screen h-screen h-[100dvh] bg-white/95 backdrop-blur-2xl flex flex-col overflow-hidden divide-y divide-slate-200/80 animate-in fade-in duration-150">
 
-              {/* Clean Minimal Header */}
-              <div className="px-5 py-4 sm:px-6 flex items-center justify-between gap-3 shrink-0">
-                <div className="flex items-center gap-3 min-w-0">
-                  {avatarSrc ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img src={avatarSrc} alt={targetStudent.name} className="w-9 h-9 rounded-full object-cover border border-black/15 shrink-0" />
-                  ) : (
-                    <div className="w-9 h-9 rounded-full bg-black text-white font-bold text-xs flex items-center justify-center shrink-0">
-                      {initials}
-                    </div>
-                  )}
-                  <div className="min-w-0">
-                    <h3 className="text-sm sm:text-base font-extrabold text-black tracking-tight truncate">
-                      Assign Course & Sub-Courses
-                    </h3>
-                    <p className="text-xs text-slate-500 truncate">
-                      <span className="font-semibold text-slate-800">{targetStudent.name}</span> · #{stuId} · {targetStudent.email}
-                    </p>
+            {/* Full-Screen Top Bar */}
+            <div className="px-4 sm:px-6 lg:px-8 py-3.5 bg-white/80 flex items-center justify-between gap-4 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                {avatarSrc ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img src={avatarSrc} alt={targetStudent.name} className="w-10 h-10 rounded-full object-cover border border-black/15 shrink-0" />
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-black text-white font-bold text-xs flex items-center justify-center shrink-0">
+                    {initials}
                   </div>
+                )}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm sm:text-base font-extrabold text-black tracking-tight truncate">
+                      Course & Sub-Course Enrollment
+                    </h3>
+                    <span className="hidden sm:inline-flex px-2 py-0.5 border border-slate-200 rounded-md text-[10px] font-bold text-slate-600 uppercase">
+                      {targetStudent.status || "ACTIVE"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 truncate">
+                    <span className="font-semibold text-slate-800">{targetStudent.name}</span> · #{stuId} · {targetStudent.email}
+                  </p>
                 </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 shrink-0">
+                {/* Quick Student Switcher */}
+                {students.length > 1 && (
+                  <select
+                    aria-label="Switch student"
+                    value={targetStudent.id || targetStudent._id || ""}
+                    onChange={(e) => {
+                      const nextStu = students.find((s) => (s.id || s._id) === e.target.value);
+                      if (nextStu) openAssignModal(nextStu);
+                    }}
+                    className="hidden md:block max-w-[220px] px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-black outline-none focus:border-black cursor-pointer"
+                  >
+                    {students.map((s) => (
+                      <option key={s.id || s._id || s.email} value={s.id || s._id || ""}>
+                        {s.name} ({s.email})
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <button
                   type="button"
                   onClick={() => setAssignModalOpen(false)}
-                  className="p-2 rounded-xl text-slate-500 hover:text-black hover:bg-black/5 transition-colors cursor-pointer shrink-0"
-                  aria-label="Close modal"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:text-black hover:border-black/30 transition-colors cursor-pointer"
+                  aria-label="Close workspace"
                 >
+                  <span className="hidden sm:inline text-[11px] text-slate-400">Esc</span>
                   <X className="w-4 h-4" />
                 </button>
               </div>
+            </div>
 
-              {/* Compact Inline Enrolled Strip (no extra box) */}
-              {activeMainCourses.length > 0 && (
-                <div className="px-5 py-2.5 sm:px-6 bg-slate-50/60 flex items-center gap-2 flex-wrap shrink-0">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
-                    Enrolled ({activeMainCourses.length}):
-                  </span>
-                  {activeMainCourses.map((cName, idx) => {
-                    const batchDisplay = activeSubCourses[idx] || activeSubCourses[0] || "";
-                    const isRevoking = revokingCourse === cName;
+            {/* 3-Pane Full-Screen Split Workspace */}
+            <form
+              onSubmit={handleAssignCourseSubmit}
+              id="subcourse-assign-form"
+              className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200/80 overflow-hidden"
+            >
+              {/* PANE 1: Course Tracks */}
+              <div className="lg:col-span-3 flex flex-col min-h-0 bg-slate-50/40">
+                <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200/70 space-y-2.5 shrink-0">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      1. Course Tracks
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
+                      {filteredTracks.length}/{courseTracks.length}
+                    </span>
+                  </div>
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Search course tracks..."
+                      value={assignCourseSearch}
+                      onChange={(e) => setAssignCourseSearch(e.target.value)}
+                      className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-black placeholder:text-slate-400 outline-none focus:border-black transition-colors"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1 text-[11px]">
+                    {(["all", "enrolled", "available"] as const).map((tab) => (
+                      <button
+                        key={tab}
+                        type="button"
+                        onClick={() => setTrackFilter(tab)}
+                        className={`px-2.5 py-1 rounded-lg font-semibold capitalize transition-colors cursor-pointer ${
+                          trackFilter === tab
+                            ? "bg-black text-white"
+                            : "text-slate-500 hover:text-black hover:bg-black/5"
+                        }`}
+                      >
+                        {tab}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex-1 overflow-y-auto divide-y divide-slate-100 custom-scrollbar">
+                  {filteredTracks.map((track) => {
+                    const isSelected = selectedCourseName.toLowerCase() === track.name.toLowerCase();
+                    const isAlready = activeMainCourses.some((amc) => amc.toLowerCase() === track.name.toLowerCase());
 
                     return (
-                      <span
-                        key={cName}
-                        className="inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 bg-white border border-slate-200 rounded-lg text-xs text-slate-800"
+                      <button
+                        key={track.id || track.name}
+                        type="button"
+                        onClick={() => handleCourseChange(track.name)}
+                        className={`w-full text-left px-4 sm:px-5 py-3.5 transition-colors flex items-center justify-between gap-2 cursor-pointer ${
+                          isSelected
+                            ? "bg-black text-white"
+                            : "hover:bg-black/[0.03] text-slate-800"
+                        }`}
                       >
-                        <span className="font-bold text-black">{cName}</span>
-                        {batchDisplay && (
-                          <span className="text-[11px] text-slate-500">· {batchDisplay}</span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            handleRevokeCourse(cName);
-                          }}
-                          disabled={isRevoking}
-                          className="p-1 text-slate-400 hover:text-red-600 rounded-md transition-colors disabled:opacity-50 cursor-pointer"
-                          title={`Revoke ${cName}`}
-                        >
-                          {isRevoking ? (
-                            <RefreshCw className="w-3 h-3 animate-spin" />
-                          ) : (
-                            <Trash2 className="w-3 h-3" />
-                          )}
-                        </button>
-                      </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className={`text-xs font-extrabold truncate ${isSelected ? "text-white" : "text-black"}`}>
+                              {track.name}
+                            </span>
+                            {isAlready && (
+                              <span className={`text-[10px] font-semibold ${isSelected ? "text-white/70" : "text-slate-400"}`}>
+                                · Enrolled
+                              </span>
+                            )}
+                          </div>
+                          <p className={`text-[11px] mt-0.5 tabular-nums ${isSelected ? "text-white/75" : "text-slate-500"}`}>
+                            {track.subCourses.length} {track.subCourses.length === 1 ? "sub-course" : "sub-courses"} · {track.totalClasses} {track.totalClasses === 1 ? "class" : "classes"}
+                          </p>
+                        </div>
+                        <ArrowRight className={`w-3.5 h-3.5 shrink-0 ${isSelected ? "text-white" : "text-slate-300"}`} />
+                      </button>
                     );
                   })}
+                  {filteredTracks.length === 0 && (
+                    <p className="py-10 text-center text-xs text-slate-400">No matching course tracks.</p>
+                  )}
                 </div>
-              )}
+              </div>
 
-              {/* Unified Split Workspace (Hairline divider only, zero nested boxes) */}
-              <form
-                onSubmit={handleAssignCourseSubmit}
-                id="subcourse-assign-form"
-                className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-slate-200/80 overflow-hidden"
-              >
-                {/* LEFT COLUMN: Course Tracks */}
-                <div className="md:col-span-5 flex flex-col min-h-0 bg-slate-50/40">
-                  <div className="px-4 py-3 border-b border-slate-200/70 space-y-2.5 shrink-0">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                        1. Course Track
-                      </span>
-                      <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
-                        {courseTracks.length} {courseTracks.length === 1 ? "Track" : "Tracks"}
-                      </span>
-                    </div>
-                    <div className="relative">
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        placeholder="Search tracks..."
-                        value={assignCourseSearch}
-                        onChange={(e) => setAssignCourseSearch(e.target.value)}
-                        className="w-full pl-8 pr-3 py-1.5 bg-white/80 border border-slate-200 rounded-xl text-xs text-black placeholder:text-slate-400 outline-none focus:border-black transition-colors"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex-1 overflow-y-auto divide-y divide-slate-100 custom-scrollbar">
-                    {filteredTracks.map((track) => {
-                      const isSelected = selectedCourseName.toLowerCase() === track.name.toLowerCase();
-                      const isAlready = activeMainCourses.some((amc) => amc.toLowerCase() === track.name.toLowerCase());
-
-                      return (
-                        <button
-                          key={track.id || track.name}
-                          type="button"
-                          onClick={() => handleCourseChange(track.name)}
-                          className={`w-full text-left px-4 py-3 transition-colors flex items-center justify-between gap-2 cursor-pointer ${
-                            isSelected
-                              ? "bg-black text-white"
-                              : "hover:bg-black/[0.03] text-slate-800"
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className={`text-xs font-extrabold truncate ${isSelected ? "text-white" : "text-black"}`}>
-                                {track.name}
-                              </span>
-                              {isAlready && (
-                                <span className={`text-[10px] font-semibold ${isSelected ? "text-white/70" : "text-slate-400"}`}>
-                                  · Enrolled
-                                </span>
-                              )}
-                            </div>
-                            <p className={`text-[11px] mt-0.5 tabular-nums ${isSelected ? "text-white/75" : "text-slate-500"}`}>
-                              {track.subCourses.length} {track.subCourses.length === 1 ? "sub-course" : "sub-courses"} · {track.totalClasses} {track.totalClasses === 1 ? "class" : "classes"}
-                            </p>
-                          </div>
-                          <ArrowRight className={`w-3.5 h-3.5 shrink-0 ${isSelected ? "text-white" : "text-slate-300"}`} />
-                        </button>
-                      );
-                    })}
-                    {filteredTracks.length === 0 && (
-                      <p className="py-8 text-center text-xs text-slate-400">No matching course tracks.</p>
-                    )}
-                  </div>
-                </div>
-
-                {/* RIGHT COLUMN: Sub-Courses with Total Classes */}
-                <div className="md:col-span-7 flex flex-col min-h-0 bg-white/60">
-                  <div className="px-4 py-3 border-b border-slate-200/70 flex items-center justify-between gap-2 shrink-0">
+              {/* PANE 2: Sub-Courses & Class Counts */}
+              <div className="lg:col-span-5 flex flex-col min-h-0 bg-white/70">
+                <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200/70 space-y-2.5 shrink-0">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
                         2. Sub-Courses · {selectedCourseName || "Track"}
@@ -1434,116 +1481,234 @@ function AdminUsersContent() {
                       </button>
                     )}
                   </div>
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Filter sub-courses or mentor..."
+                      value={subCourseSearch}
+                      onChange={(e) => setSubCourseSearch(e.target.value)}
+                      className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-black placeholder:text-slate-400 outline-none focus:border-black transition-colors"
+                    />
+                  </div>
+                </div>
 
-                  <div className="flex-1 overflow-y-auto divide-y divide-slate-100 custom-scrollbar">
-                    {currentAvailableSubCourses.length > 0 ? (
-                      currentAvailableSubCourses.map((f) => {
-                        const isChecked = selectedBatches.some(
-                          (b) => b.name.toLowerCase() === f.name.toLowerCase()
-                        );
+                <div className="flex-1 overflow-y-auto divide-y divide-slate-100 custom-scrollbar">
+                  {filteredSubCourses.length > 0 ? (
+                    filteredSubCourses.map((f) => {
+                      const isChecked = selectedBatches.some(
+                        (b) => b.name.toLowerCase() === f.name.toLowerCase()
+                      );
+                      const isFocused = focusedSubCourse?.name.toLowerCase() === f.name.toLowerCase();
 
-                        return (
+                      return (
+                        <div
+                          key={f.id || f.name}
+                          onMouseEnter={() => setFocusedSubCourseName(f.name)}
+                          className={`flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 transition-colors ${
+                            isFocused ? "bg-slate-900/[0.04]" : "hover:bg-slate-50/70"
+                          }`}
+                        >
                           <button
-                            key={f.id || f.name}
                             type="button"
                             onClick={() => toggleSubCourseBatch(f.name, f.id)}
-                            className={`w-full text-left flex items-center justify-between gap-3 px-4 py-3 transition-colors cursor-pointer ${
-                              isChecked ? "bg-slate-900/[0.04]" : "hover:bg-slate-50/70"
-                            }`}
+                            className="flex-1 min-w-0 text-left flex items-center gap-3 cursor-pointer"
                           >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <span
-                                className={`w-4 h-4 rounded flex items-center justify-center border transition-colors shrink-0 ${
-                                  isChecked
-                                    ? "bg-black border-black text-white"
-                                    : "bg-white border-slate-300 text-transparent"
-                                }`}
-                              >
-                                <Check className="w-3 h-3 stroke-[3]" />
-                              </span>
-                              <div className="min-w-0">
-                                <p className={`text-xs font-bold truncate ${isChecked ? "text-black" : "text-slate-700"}`}>
-                                  {f.name}
-                                </p>
-                                <p className="text-[11px] text-slate-500 truncate">
-                                  {f.mentorName || "Faculty"}
-                                  {f.month ? ` · ${f.month}` : ""}
-                                </p>
-                              </div>
-                            </div>
-                            <span className="text-[11px] font-bold text-slate-700 tabular-nums shrink-0">
-                              {f.source === "batch" && f.classesCount === 0
-                                ? `${f.studentCount ?? 0} ${f.studentCount === 1 ? "student" : "students"}`
-                                : `${f.classesCount} ${f.classesCount === 1 ? "class" : "classes"}`}
+                            <span
+                              className={`w-4 h-4 rounded flex items-center justify-center border transition-colors shrink-0 ${
+                                isChecked
+                                  ? "bg-black border-black text-white"
+                                  : "bg-white border-slate-300 text-transparent"
+                              }`}
+                            >
+                              <Check className="w-3 h-3 stroke-[3]" />
                             </span>
+                            <div className="min-w-0">
+                              <p className={`text-xs font-bold truncate ${isChecked ? "text-black" : "text-slate-700"}`}>
+                                {f.name}
+                              </p>
+                              <p className="text-[11px] text-slate-500 truncate">
+                                {f.mentorName || "Faculty"}
+                                {f.month ? ` · ${f.month}` : ""}
+                                {f.level ? ` · ${f.level}` : ""}
+                              </p>
+                            </div>
                           </button>
-                        );
-                      })
+                          <button
+                            type="button"
+                            onClick={() => setFocusedSubCourseName(f.name)}
+                            className="text-[11px] font-bold text-slate-700 hover:text-black tabular-nums shrink-0 cursor-pointer"
+                            title="Inspect classes"
+                          >
+                            {f.source === "batch" && f.classesCount === 0
+                              ? `${f.studentCount ?? 0} ${f.studentCount === 1 ? "student" : "students"}`
+                              : `${f.classesCount} ${f.classesCount === 1 ? "class" : "classes"}`}
+                          </button>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div className="p-10 text-center text-xs text-slate-400">
+                      {currentAvailableSubCourses.length === 0
+                        ? `No sub-courses found under ${selectedCourseName}. Add a custom batch below.`
+                        : "No sub-courses match your search."}
+                    </div>
+                  )}
+                </div>
+
+                {/* Slim Inline Custom Batch Input */}
+                <div className="px-4 sm:px-5 py-3 border-t border-slate-200/70 bg-slate-50/40 space-y-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsCustomBatch((prev) => {
+                        if (prev) setCustomBatchInput("");
+                        return !prev;
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-black cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{isCustomBatch ? "Hide Custom Sub-Course" : "Add Custom Sub-Course"}</span>
+                  </button>
+                  {isCustomBatch && (
+                    <input
+                      type="text"
+                      placeholder="e.g. Morning Batch or Fast Track"
+                      value={customBatchInput}
+                      onChange={(e) => setCustomBatchInput(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-black outline-none focus:border-black"
+                    />
+                  )}
+                </div>
+              </div>
+
+              {/* PANE 3: Class Curriculum Inspector & Active Enrollments */}
+              <div className="lg:col-span-4 flex flex-col min-h-0 bg-slate-50/30 divide-y divide-slate-200/80">
+                {/* Sub-Course Class List Preview */}
+                <div className="flex-1 min-h-0 flex flex-col">
+                  <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200/70 flex items-center justify-between gap-2 shrink-0">
+                    <div className="min-w-0">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                        3. Classes Breakdown
+                      </span>
+                      <span className="text-xs font-bold text-black truncate block">
+                        {focusedSubCourse ? focusedSubCourse.name : "Select a sub-course"}
+                      </span>
+                    </div>
+                    {focusedSubCourse && (
+                      <span className="text-[11px] font-bold text-slate-600 tabular-nums shrink-0">
+                        {focusedSubCourse.classesCount} {focusedSubCourse.classesCount === 1 ? "class" : "classes"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex-1 overflow-y-auto divide-y divide-slate-100 custom-scrollbar">
+                    {focusedSubCourse && focusedSubCourse.classes.length > 0 ? (
+                      focusedSubCourse.classes.map((cls, idx) => (
+                        <div key={cls.id || `${cls.title}-${idx}`} className="px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="text-[11px] font-bold text-slate-400 tabular-nums w-5 shrink-0">
+                              {String(cls.classNumber ?? idx + 1).padStart(2, "0")}
+                            </span>
+                            <span className="text-xs font-medium text-slate-800 truncate">
+                              {cls.title}
+                            </span>
+                          </div>
+                          {cls.duration && (
+                            <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
+                              {cls.duration}
+                            </span>
+                          )}
+                        </div>
+                      ))
                     ) : (
-                      <div className="p-8 text-center text-xs text-slate-400">
-                        No sub-courses found under {selectedCourseName}. Add a custom batch below.
+                      <div className="p-6 text-center text-xs text-slate-400">
+                        {focusedSubCourse
+                          ? "No classes uploaded in this sub-course yet."
+                          : "Hover or click a sub-course to inspect its classes."}
                       </div>
                     )}
                   </div>
+                </div>
 
-                  {/* Slim Inline Custom Batch Input */}
-                  <div className="px-4 py-2.5 border-t border-slate-200/70 bg-slate-50/40 space-y-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsCustomBatch((prev) => {
-                          if (prev) setCustomBatchInput("");
-                          return !prev;
-                        });
-                      }}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-black cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>{isCustomBatch ? "Hide Custom Batch" : "Add Custom Sub-Course"}</span>
-                    </button>
-                    {isCustomBatch && (
-                      <input
-                        type="text"
-                        placeholder="e.g. Morning Batch or Fast Track"
-                        value={customBatchInput}
-                        onChange={(e) => setCustomBatchInput(e.target.value)}
-                        className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-black outline-none focus:border-black"
-                      />
+                {/* Active Student Enrollments */}
+                <div className="max-h-[40%] min-h-[140px] flex flex-col bg-white/60">
+                  <div className="px-4 sm:px-5 py-2.5 border-b border-slate-200/70 flex items-center justify-between shrink-0">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Active Enrollments ({activeMainCourses.length})
+                    </span>
+                    <span className="text-[11px] text-slate-400">Revoke anytime</span>
+                  </div>
+                  <div className="flex-1 overflow-y-auto divide-y divide-slate-100 custom-scrollbar">
+                    {activeMainCourses.length > 0 ? (
+                      activeMainCourses.map((cName, idx) => {
+                        const batchDisplay = activeSubCourses[idx] || activeSubCourses[0] || "";
+                        const isRevoking = revokingCourse === cName;
+
+                        return (
+                          <div key={cName} className="px-4 sm:px-5 py-2.5 flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-black truncate">{cName}</p>
+                              {batchDisplay && (
+                                <p className="text-[11px] text-slate-500 truncate">{batchDisplay}</p>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRevokeCourse(cName)}
+                              disabled={isRevoking}
+                              className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                              title={`Revoke ${cName}`}
+                            >
+                              {isRevoking ? (
+                                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Trash2 className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <p className="p-5 text-center text-xs text-slate-400">
+                        No courses currently assigned to this student.
+                      </p>
                     )}
                   </div>
                 </div>
-              </form>
+              </div>
+            </form>
 
-              {/* Clean Footer */}
-              <div className="px-5 py-3.5 sm:px-6 bg-white/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
-                <div className="text-xs text-slate-500 tabular-nums">
-                  <strong className="text-black">{selectedCourseName || "None"}</strong>
-                  {" · "}
-                  <span className="font-semibold text-slate-800">
-                    {totalSelectedCount} {totalSelectedCount === 1 ? "sub-course" : "sub-courses"}
-                  </span>
-                  {" · "}
-                  <span className="font-semibold text-slate-800">
-                    {selectedSubCoursesClasses} {selectedSubCoursesClasses === 1 ? "class" : "classes"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setAssignModalOpen(false)}
-                    className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 transition-colors cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    form="subcourse-assign-form"
-                    disabled={assigningLoading || totalSelectedCount === 0}
-                    className="px-5 py-2 bg-black hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    {assigningLoading ? "Assigning..." : "Assign Course"}
-                  </button>
-                </div>
+            {/* Full-Screen Bottom Action Bar */}
+            <div className="px-4 sm:px-6 lg:px-8 py-3.5 bg-white/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+              <div className="text-xs text-slate-500 tabular-nums">
+                Ready to assign:{" "}
+                <strong className="text-black">{selectedCourseName || "None"}</strong>
+                {" · "}
+                <span className="font-semibold text-slate-800">
+                  {totalSelectedCount} {totalSelectedCount === 1 ? "sub-course" : "sub-courses"}
+                </span>
+                {" · "}
+                <span className="font-semibold text-slate-800">
+                  {selectedSubCoursesClasses} {selectedSubCoursesClasses === 1 ? "class" : "classes"}
+                </span>
+              </div>
+              <div className="flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setAssignModalOpen(false)}
+                  className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  form="subcourse-assign-form"
+                  disabled={assigningLoading || totalSelectedCount === 0}
+                  className="px-6 py-2 bg-black hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {assigningLoading ? "Assigning..." : "Assign Course"}
+                </button>
               </div>
             </div>
           </div>
