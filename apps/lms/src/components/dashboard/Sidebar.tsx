@@ -3,7 +3,7 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { 
-  LayoutDashboard, BookOpen, Search, Video, FileText, FileCheck, Award, 
+  LayoutDashboard, BookOpen, Search, Video, FileCheck, Award, 
   UserCheck, FileBarChart, FolderOpen, Layers, 
   MessageSquare, HelpCircle, Settings, Users, BookMarked
 } from "lucide-react";
@@ -100,10 +100,8 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
             { icon: Search, label: "Browse", href: "/student/courses/explore" },
             { icon: Video, label: "Live Classes", href: "/student/live-classes" },
             { icon: FileCheck, label: "Assignments", href: "/student/assignments" },
-            { icon: Award, label: "Exams", href: "/student/exams" },
           ]},
           { title: "COURSE WORKSPACE", items: [
-            { icon: UserCheck, label: "Attendance", href: "/student/attendance" },
             { icon: FolderOpen, label: "Projects", href: "/student/projects" },
             { icon: Layers, label: "Resources", href: "/student/resources" },
           ]},
@@ -149,6 +147,12 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
     if (role === "mentor") {
       return [
         { icon: Settings, label: "Settings", href: "/mentor/settings" },
+      ];
+    }
+    if (role === "student") {
+      return [
+        { icon: HelpCircle, label: "Help", href: "/student/help" },
+        { icon: Settings, label: "Settings", href: "/student/settings" },
       ];
     }
     return [

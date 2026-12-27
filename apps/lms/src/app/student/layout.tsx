@@ -55,6 +55,14 @@ export default function StudentLayout({
     }
 
     setIsAuthenticated(true);
+
+    if (
+      pathname?.startsWith("/student/exams") ||
+      pathname?.startsWith("/student/attendance") ||
+      pathname?.startsWith("/student/messages")
+    ) {
+      router.replace("/student");
+    }
   }, [router, pathname]);
 
   // Check student profile completeness whenever authenticated or navigating
