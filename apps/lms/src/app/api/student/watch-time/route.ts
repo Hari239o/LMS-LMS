@@ -25,15 +25,21 @@ export async function POST(req: Request) {
       ? { _id: new ObjectId(user._id.toString()) }
       : { email: (user.email || '').toLowerCase().trim() };
 
-    const hoursToAdd = Math.round((hoursWatched) * 100) / 100;
+    const hoursToAdd = hoursWatched;
+    const todayStr = new Date().toISOString().split('T')[0];
 
     await db.collection('users').updateOne(filter, {
       $inc: {
+        watchedSeconds: secondsWatched,
         learningHours: hoursToAdd,
         watchedHours: hoursToAdd,
       },
+      $addToSet: {
+        activeStudyDates: todayStr,
+      } as Record<string, unknown>,
       $set: {
         lastWatchedAt: Date.now(),
+        lastActiveDate: todayStr,
         updatedAt: Date.now(),
       },
     });

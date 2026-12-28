@@ -48,6 +48,12 @@ interface StudentDashboardData {
     enrolledCourses: string;
     learningHours: string;
     studyStreak: string;
+    enrolledCount?: number;
+    totalMinutes?: number;
+    completedClassesCount?: number;
+    totalClassesCount?: number;
+    avgProgress?: number;
+    activeDaysCount?: number;
   };
   enrolledCourses: EnrolledCourse[];
   upcomingSessions: UpcomingSession[];
@@ -131,28 +137,40 @@ export default function StudentDashboard() {
     };
   }, [loadData]);
 
-  // 3 Dynamic Stats Cards (Verified Certificates removed as requested in Image 4)
+  // 3 Interactive Dynamic KPI Stats Cards synced live from DB
+  const enrolledCountNum = data?.enrolledCourses?.length ?? data?.stats?.enrolledCount ?? 0;
+  const completedCls = data?.stats?.completedClassesCount ?? 0;
+  const totalCls = data?.stats?.totalClassesCount ?? 0;
+  const avgPct = data?.stats?.avgProgress ?? 0;
+  const activeDaysNum = data?.stats?.activeDaysCount ?? 1;
+
   const stats = [
     { 
       icon: BookOpen, 
       iconColor: "text-orange-500", 
       iconBg: "bg-orange-50", 
       label: "Enrolled Courses", 
-      value: data?.stats?.enrolledCourses || "0 Courses" 
+      value: loading ? "..." : (data?.stats?.enrolledCourses || "0 Courses"),
+      subtext: enrolledCountNum > 0 ? `${avgPct}% avg progress` : "Browse catalog →",
+      href: enrolledCountNum > 0 ? "/student/courses" : "/student/courses/explore",
     },
     { 
       icon: Clock, 
       iconColor: "text-orange-500", 
       iconBg: "bg-orange-50", 
       label: "Learning Hours", 
-      value: data?.stats?.learningHours || "0 Hours" 
+      value: loading ? "..." : (data?.stats?.learningHours || "0 Hours"),
+      subtext: totalCls > 0 ? `${completedCls}/${totalCls} classes done` : "Resume watching →",
+      href: enrolledCountNum > 0 ? `/student/courses/${data?.enrolledCourses?.[0]?.id || ""}` : "/student/courses",
     },
     { 
       icon: Flame, 
       iconColor: "text-orange-500", 
       iconBg: "bg-orange-50", 
       label: "Study Streak", 
-      value: data?.stats?.studyStreak || "0 Days" 
+      value: loading ? "..." : (data?.stats?.studyStreak || "1 Day"),
+      subtext: `${activeDaysNum} active ${activeDaysNum === 1 ? "day" : "days"} · Today active`,
+      href: "/student/live-classes",
     },
   ];
 
@@ -305,20 +323,28 @@ export default function StudentDashboard() {
           
           {/* Main Left Content: Stats & Enrolled Courses */}
           <div className="flex-1 flex flex-col gap-5 lg:gap-8 w-full min-w-0">
-            {/* 3 Dynamic Stats Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+            {/* 3 Interactive Dynamic Stats Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
               {stats.map((stat, i) => {
                 const Icon = stat.icon;
                 return (
-                  <div key={i} className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-xs flex items-center gap-3.5 sm:gap-4 min-w-0">
-                    <div className={`w-11 h-11 sm:w-12 sm:h-12 ${stat.iconBg} rounded-xl flex items-center justify-center shrink-0`}>
-                      <Icon size={20} className={stat.iconColor} />
+                  <Link
+                    key={i}
+                    href={stat.href}
+                    className="bg-white p-3.5 sm:p-5 rounded-2xl border border-gray-100 hover:border-orange-200 hover:shadow-md transition-all shadow-xs flex items-center justify-between gap-3 min-w-0 group"
+                  >
+                    <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
+                      <div className={`w-10 h-10 sm:w-12 sm:h-12 ${stat.iconBg} rounded-xl flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform`}>
+                        <Icon size={20} className={stat.iconColor} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[10px] sm:text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-0.5 truncate">{stat.label}</p>
+                        <p className="text-base sm:text-xl lg:text-2xl font-black text-gray-900 truncate">{stat.value}</p>
+                        <p className="text-[11px] font-semibold text-[#FF5500] truncate mt-0.5">{stat.subtext}</p>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-0.5 truncate">{stat.label}</p>
-                      <p className="text-lg sm:text-xl lg:text-2xl font-black text-gray-900 truncate">{stat.value}</p>
-                    </div>
-                  </div>
+                    <ChevronRight size={16} className="text-gray-300 group-hover:text-[#FF5500] group-hover:translate-x-0.5 transition-all shrink-0" />
+                  </Link>
                 );
               })}
             </div>

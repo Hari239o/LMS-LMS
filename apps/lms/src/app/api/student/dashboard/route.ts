@@ -45,11 +45,17 @@ export async function GET(req: Request) {
         if (Array.isArray((userDoc as Record<string, unknown>).mainCourses)) {
           userEnrolledIds.push(...((userDoc as Record<string, unknown>).mainCourses as string[]));
         }
+        if (Array.isArray((userDoc as Record<string, unknown>).referenceCourses)) {
+          userEnrolledIds.push(...((userDoc as Record<string, unknown>).referenceCourses as string[]));
+        }
         if ((userDoc as Record<string, unknown>).batch) {
           userEnrolledIds.push((userDoc as Record<string, unknown>).batch as string);
         }
         if ((userDoc as Record<string, unknown>).courseId) {
           userEnrolledIds.push((userDoc as Record<string, unknown>).courseId as string);
+        }
+        if ((userDoc as Record<string, unknown>).referenceCourse) {
+          userEnrolledIds.push((userDoc as Record<string, unknown>).referenceCourse as string);
         }
       } else {
         studentName = user.name || 'Student';
@@ -64,6 +70,7 @@ export async function GET(req: Request) {
       liveList,
       mentorLiveList,
       progressList,
+      studentBatches,
     ] = await Promise.all([
       db.collection('courses').find({}).toArray().catch(() => []),
       db.collection('live_classes').find({}).sort({ createdAt: -1 }).toArray().catch(() => []),
@@ -75,7 +82,18 @@ export async function GET(req: Request) {
         ],
         completed: true
       }).toArray().catch(() => []),
+      userEmail
+        ? db.collection('batches').find({
+            studentEmails: { $regex: `^${userEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' }
+          }).toArray().catch(() => [])
+        : Promise.resolve([]),
     ]);
+
+    for (const b of studentBatches as Document[]) {
+      if (b.name) userEnrolledIds.push(String(b.name));
+      if (b.courseName) userEnrolledIds.push(String(b.courseName));
+      if (b.courseId) userEnrolledIds.push(String(b.courseId));
+    }
 
     const completedClassSet = new Set<string>([
       ...progressList.map((p) => String(p.classId || '')),
@@ -85,17 +103,22 @@ export async function GET(req: Request) {
     const userCourseProgressMap = (userDoc?.courseProgress || {}) as Record<string, number>;
 
     // Build enrolled list based on courses and subfolders that user has access to
-    const normalizedEnrolled = Array.from(new Set(userEnrolledIds.map((s) => String(s).trim().toLowerCase())));
+    const normalizedEnrolled = Array.from(new Set(userEnrolledIds.map((s) => String(s).trim().toLowerCase()).filter(Boolean)));
     const enrolledCourses: Array<{
       id: string;
       title: string;
       lesson: string;
       progress: number;
       image: string;
+      totalClasses?: number;
+      completedClasses?: number;
     }> = [];
 
     allCourses.forEach((c: Document) => {
-      const cId = (c._id?.toString() || (c.id as string) || '').toLowerCase();
+      const cObjId = (c._id?.toString() || '').toLowerCase();
+      const cCustomId = ((c.id as string) || '').toLowerCase();
+      const cCode = ((c.code as string) || '').toLowerCase();
+      const cId = cObjId || cCustomId;
       const cTitle = (c.title as string) || (c.name as string) || 'Masterclass';
       const cTitleLower = cTitle.toLowerCase();
       const cImage = (c.thumbnail as string) || '/images/course_machine_learning.png';
@@ -108,7 +131,9 @@ export async function GET(req: Request) {
       const isEnrolledAtCourseLevel = 
         (userEmail && enrolledStudentList.includes(userEmail)) ||
         (userId && enrolledStudentList.includes(userId)) ||
-        normalizedEnrolled.includes(cId) ||
+        (cObjId && normalizedEnrolled.includes(cObjId)) ||
+        (cCustomId && normalizedEnrolled.includes(cCustomId)) ||
+        (cCode && normalizedEnrolled.includes(cCode)) ||
         normalizedEnrolled.includes(cTitleLower);
 
       if (Array.isArray(c.mentorFolders) && c.mentorFolders.length > 0) {
@@ -128,11 +153,13 @@ export async function GET(req: Request) {
             (userId && folderStudents.includes(userId)) ||
             normalizedEnrolled.some((sub) => {
               return (
-                sub === fId ||
-                sub === fName ||
+                (fId && sub === fId) ||
+                (fName && sub === fName) ||
                 sub === `${cTitleLower} - ${fName}` ||
-                sub === `${cId}:${fId}` ||
-                sub === cId ||
+                (cObjId && fId && sub === `${cObjId}:${fId}`) ||
+                (cCustomId && fId && sub === `${cCustomId}:${fId}`) ||
+                (cObjId && sub === cObjId) ||
+                (cCustomId && sub === cCustomId) ||
                 sub === cTitleLower
               );
             });
@@ -178,7 +205,9 @@ export async function GET(req: Request) {
               title: `${cTitle}: ${f.name}`,
               lesson: lessonSummary,
               progress: finalProgress,
-              image: cImage
+              image: cImage,
+              totalClasses: totalClassesCount,
+              completedClasses: completedCount,
             });
           }
         });
@@ -204,7 +233,9 @@ export async function GET(req: Request) {
           title: cTitle,
           lesson: `${(c.category as string) || 'Specialized Track'}`,
           progress: finalProgress,
-          image: cImage
+          image: cImage,
+          totalClasses: totalClassesCount,
+          completedClasses: completedCount,
         });
       }
     });
@@ -262,7 +293,7 @@ export async function GET(req: Request) {
     const enrolledCount = enrolledCourses.length;
     const enrolledCoursesDisplay = `${enrolledCount} ${enrolledCount === 1 ? 'Course' : 'Courses'}`;
 
-    // 2. How many hours they watched (dynamic from user's actual watched learning hours)
+    // 2. How many hours / minutes they watched (dynamic from user's actual watched learning hours)
     const watchedHoursRaw = typeof userDoc?.learningHours === 'number'
       ? userDoc.learningHours
       : typeof userDoc?.watchedHours === 'number'
@@ -270,22 +301,63 @@ export async function GET(req: Request) {
       : typeof userDoc?.watchTimeHours === 'number'
       ? userDoc.watchTimeHours
       : 0;
+    const watchedSecondsRaw = typeof (userDoc as Record<string, unknown>)?.watchedSeconds === 'number'
+      ? ((userDoc as Record<string, unknown>).watchedSeconds as number)
+      : Math.round(watchedHoursRaw * 3600);
+    const totalMinutes = Math.round(watchedSecondsRaw / 60);
 
-    const formattedLearningHours = (watchedHoursRaw % 1 === 0)
-      ? `${watchedHoursRaw} Hours`
-      : `${watchedHoursRaw.toFixed(1)} Hours`;
+    const formattedLearningHours = watchedSecondsRaw <= 0
+      ? '0 Hours'
+      : watchedSecondsRaw < 3600
+      ? `${Math.max(1, totalMinutes)} ${Math.max(1, totalMinutes) === 1 ? 'Min' : 'Mins'}`
+      : `${(watchedSecondsRaw / 3600).toFixed(1).replace(/\.0$/, '')} Hours`;
 
-    // 3. How many days they are using the LMS (dynamic from account createdAt)
+    // 3. Real-time dynamic Study Streak (record today's visit & compute consecutive active days)
+    const todayStr = new Date().toISOString().split('T')[0];
+    const existingDatesRaw = Array.isArray((userDoc as Record<string, unknown>)?.activeStudyDates)
+      ? ((userDoc as Record<string, unknown>).activeStudyDates as unknown[]).map(String)
+      : [];
+    const activeDatesSet = new Set<string>([...existingDatesRaw, todayStr]);
+
+    if (userDoc?._id) {
+      await db.collection('users').updateOne(
+        { _id: userDoc._id },
+        {
+          $addToSet: { activeStudyDates: todayStr } as Record<string, unknown>,
+          $set: { lastActiveDate: todayStr },
+        }
+      ).catch(() => {});
+    }
+
+    // Compute consecutive days ending today
+    let consecutiveStreak = 0;
+    const cursorDate = new Date();
+    for (let i = 0; i < 365; i++) {
+      const dateKey = cursorDate.toISOString().split('T')[0];
+      if (activeDatesSet.has(dateKey)) {
+        consecutiveStreak += 1;
+        cursorDate.setUTCDate(cursorDate.getUTCDate() - 1);
+      } else {
+        break;
+      }
+    }
+
     const userCreatedAt = userDoc?.createdAt ? new Date(userDoc.createdAt).getTime() : Date.now();
     const diffMs = Math.max(0, Date.now() - userCreatedAt);
     const calculatedDays = Math.max(1, Math.floor(diffMs / (1000 * 60 * 60 * 24)) + 1);
-    const daysUsingLms = typeof userDoc?.studyStreak === 'number' && userDoc.studyStreak > 0
-      ? userDoc.studyStreak
-      : typeof userDoc?.daysUsingLms === 'number' && userDoc.daysUsingLms > 0
-      ? userDoc.daysUsingLms
-      : calculatedDays;
+    const daysUsingLms = Math.max(
+      consecutiveStreak,
+      typeof userDoc?.studyStreak === 'number' && userDoc.studyStreak > 0 ? userDoc.studyStreak : 0,
+      existingDatesRaw.length > 0 ? consecutiveStreak : calculatedDays
+    );
 
     const studyStreakDisplay = `${daysUsingLms} ${daysUsingLms === 1 ? 'Day' : 'Days'}`;
+
+    const totalClassesCount = enrolledCourses.reduce((sum, ec) => sum + (ec.totalClasses || 0), 0);
+    const completedClassesCount = enrolledCourses.reduce((sum, ec) => sum + (ec.completedClasses || 0), 0);
+    const avgProgress = enrolledCount > 0
+      ? Math.round(enrolledCourses.reduce((sum, ec) => sum + (ec.progress || 0), 0) / enrolledCount)
+      : 0;
 
     const isProfileCompleted = Boolean(
       userDoc?.isProfileCompleted || (
@@ -306,6 +378,12 @@ export async function GET(req: Request) {
           enrolledCourses: enrolledCoursesDisplay,
           learningHours: formattedLearningHours,
           studyStreak: studyStreakDisplay,
+          enrolledCount,
+          totalMinutes,
+          completedClassesCount,
+          totalClassesCount,
+          avgProgress,
+          activeDaysCount: activeDatesSet.size,
         },
         enrolledCourses,
         upcomingSessions,
