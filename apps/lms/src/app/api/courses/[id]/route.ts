@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCollection, getDb } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
-import { getStudentEnrollmentContext, sanitizeCourseForViewer } from '@/lib/server/course-access';
+import { getStudentEnrollmentContext, sanitizeCourseForViewer, attachCourseStreamTickets } from '@/lib/server/course-access';
 import { Course } from '@/lib/server/types';
 import { ObjectId } from 'mongodb';
 
@@ -42,7 +42,9 @@ export async function GET(
     }
 
     const ctx = await getStudentEnrollmentContext(db, viewer);
-    return NextResponse.json(sanitizeCourseForViewer(course, ctx), {
+    const sanitized = sanitizeCourseForViewer(course, ctx);
+    const withTickets = await attachCourseStreamTickets(sanitized, ctx);
+    return NextResponse.json(withTickets, {
       headers: { 'Cache-Control': 'no-store, max-age=0' },
     });
   } catch (error: unknown) {

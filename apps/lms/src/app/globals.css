@@ -296,3 +296,22 @@
 .animation-delay-200 {
   animation-delay: 200ms;
 }
+
+/* Protected Video & Screenshot / Print Prevention */
+.geonixa-protected-media,
+.geonixa-protected-stage {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+@media print {
+  .geonixa-protected-stage,
+  .geonixa-protected-media,
+  video {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+  }
+}

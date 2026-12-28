@@ -1,5 +1,6 @@
 import { Db, Document, ObjectId } from 'mongodb';
 import { Course, CourseClass, MentorFolder, User } from './types';
+import { signStreamTicket } from './stream-token';
 
 export type NormalizedRole = 'ADMIN' | 'MENTOR' | 'STUDENT' | 'GUEST';
 
@@ -341,6 +342,66 @@ export function sanitizeCourseForViewer(
   };
 }
 
+export function extractClassDriveFileId(cls: CourseClass): string {
+  if (cls.driveFileId && cls.driveFileId.trim()) return cls.driveFileId.trim();
+  const candidates = [cls.videoUrl, cls.driveUrl, cls.streamUrl, cls.previewUrl].filter(Boolean) as string[];
+  for (const raw of candidates) {
+    const matchD = raw.match(/\/file\/d\/([a-zA-Z0-9_-]{15,100})/);
+    if (matchD?.[1]) return matchD[1];
+    const matchId = raw.match(/[?&]id=([a-zA-Z0-9_-]{15,100})/);
+    if (matchId?.[1]) return matchId[1];
+    if (/^[a-zA-Z0-9_-]{20,80}$/.test(raw.trim())) return raw.trim();
+  }
+  return '';
+}
+
+export async function attachCourseStreamTickets(
+  sanitized: Record<string, unknown>,
+  ctx: StudentEnrollmentContext
+): Promise<Record<string, unknown>> {
+  if (ctx.role === 'GUEST') return sanitized;
+  const uid = ctx.userId || ctx.userEmail;
+  if (!uid && !ctx.userEmail) return sanitized;
+
+  const signClasses = async (classes: CourseClass[], unlocked: boolean): Promise<CourseClass[]> => {
+    if (!unlocked || !Array.isArray(classes) || classes.length === 0) return classes;
+    return Promise.all(
+      classes.map(async (cls) => {
+        const fid = extractClassDriveFileId(cls);
+        if (!fid) return cls;
+        const streamToken = await signStreamTicket({
+          uid: ctx.userId,
+          email: ctx.userEmail,
+          fileId: fid,
+        });
+        return { ...cls, streamToken };
+      })
+    );
+  };
+
+  const hasAccess = Boolean(sanitized.hasAccess);
+  const rawClasses = Array.isArray(sanitized.classes) ? (sanitized.classes as CourseClass[]) : [];
+  const rawFolders = Array.isArray(sanitized.mentorFolders)
+    ? (sanitized.mentorFolders as (MentorFolder & { isUnlocked?: boolean })[])
+    : [];
+
+  const [signedClasses, signedFolders] = await Promise.all([
+    signClasses(rawClasses, hasAccess),
+    Promise.all(
+      rawFolders.map(async (folder) => ({
+        ...folder,
+        classes: await signClasses(folder.classes || [], Boolean(folder.isUnlocked)),
+      }))
+    ),
+  ]);
+
+  return {
+    ...sanitized,
+    classes: signedClasses,
+    mentorFolders: signedFolders,
+  };
+}
+
 export async function canUserStreamMedia(
   db: Db,
   ctx: StudentEnrollmentContext,
@@ -350,9 +411,38 @@ export async function canUserStreamMedia(
   if (ctx.role === 'ADMIN') return true;
   if (ctx.role === 'GUEST') return false;
 
-  const courses = await db.collection<Course>('courses').find({}).toArray().catch(() => []);
   const cleanFileId = (targetFileId || '').trim();
   const cleanRawUrl = (rawUrl || '').trim();
+  if (!cleanFileId && !cleanRawUrl) return false;
+
+  const orConditions: Record<string, unknown>[] = [];
+  if (cleanFileId) {
+    const escaped = cleanFileId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    orConditions.push(
+      { 'mentorFolders.classes.driveFileId': cleanFileId },
+      { 'mentorFolders.classes.videoUrl': { $regex: escaped } },
+      { 'mentorFolders.classes.driveUrl': { $regex: escaped } },
+      { 'mentorFolders.classes.streamUrl': { $regex: escaped } },
+      { 'classes.driveFileId': cleanFileId },
+      { 'classes.videoUrl': { $regex: escaped } },
+      { 'classes.driveUrl': { $regex: escaped } },
+      { 'classes.streamUrl': { $regex: escaped } }
+    );
+  }
+  if (cleanRawUrl) {
+    orConditions.push(
+      { 'mentorFolders.classes.videoUrl': cleanRawUrl },
+      { 'mentorFolders.classes.driveUrl': cleanRawUrl },
+      { 'classes.videoUrl': cleanRawUrl },
+      { 'classes.driveUrl': cleanRawUrl }
+    );
+  }
+
+  const courses = await db
+    .collection<Course>('courses')
+    .find(orConditions.length > 0 ? { $or: orConditions } : {})
+    .toArray()
+    .catch(() => []);
 
   const classMatchesMedia = (cls: CourseClass): boolean => {
     if (cleanFileId) {

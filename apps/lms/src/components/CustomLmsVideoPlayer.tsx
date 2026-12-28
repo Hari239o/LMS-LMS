@@ -17,7 +17,9 @@ import {
   PictureInPicture,
   Check,
   ChevronRight,
-  ListVideo
+  ListVideo,
+  ShieldAlert,
+  RefreshCw
 } from 'lucide-react';
 
 export interface CustomLmsVideoPlayerProps {
@@ -29,6 +31,8 @@ export interface CustomLmsVideoPlayerProps {
   onOpenChapters?: () => void;
   onEnded?: () => void;
   autoPlay?: boolean;
+  protectContent?: boolean;
+  watermarkText?: string;
 }
 
 export function formatTimeMMSS(sec: number): string {
@@ -53,6 +57,8 @@ export default function CustomLmsVideoPlayer({
   onOpenChapters,
   onEnded,
   autoPlay = true,
+  protectContent = true,
+  watermarkText,
 }: CustomLmsVideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -69,6 +75,13 @@ export default function CustomLmsVideoPlayer({
   const [quality, setQuality] = useState<string>('Auto (1080p)');
   const [isCaptionsOn, setIsCaptionsOn] = useState<boolean>(false);
   const [isBuffering, setIsBuffering] = useState<boolean>(true);
+  const [hasLoadError, setHasLoadError] = useState<boolean>(false);
+  const [retryCount, setRetryCount] = useState<number>(0);
+
+  // Content protection (anti-screenshot / anti-screen-recording blackout shield + watermark)
+  const [securityShieldReason, setSecurityShieldReason] = useState<string | null>(null);
+  const [privacyCurtain, setPrivacyCurtain] = useState<boolean>(false);
+  const [watermarkSlot, setWatermarkSlot] = useState<number>(0);
 
   // Settings menu states
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
@@ -349,6 +362,104 @@ export default function CustomLmsVideoPlayer({
     setHoverTime(null);
   }, []);
 
+  // Anti-screenshot, anti-screen-recording, focus blackout & forensic watermark rotation
+  useEffect(() => {
+    if (!protectContent) return;
+
+    const triggerSecurityLock = (reason: string) => {
+      const video = videoRef.current;
+      if (video && !video.paused) {
+        video.pause();
+      }
+      setIsPlaying(false);
+      setSecurityShieldReason(reason);
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText('Protected Geonixa Academy Video').catch(() => {});
+        }
+      } catch {}
+    };
+
+    const handleVisibility = () => {
+      if (document.hidden) {
+        const video = videoRef.current;
+        if (video && !video.paused) video.pause();
+        setIsPlaying(false);
+        setPrivacyCurtain(true);
+      } else {
+        setPrivacyCurtain(false);
+      }
+    };
+
+    const handleWindowBlur = () => {
+      const video = videoRef.current;
+      if (video && !video.paused) video.pause();
+      setIsPlaying(false);
+      setPrivacyCurtain(true);
+    };
+
+    const handleWindowFocus = () => {
+      setPrivacyCurtain(false);
+    };
+
+    const handleCaptureKey = (e: KeyboardEvent) => {
+      const key = (e.key || '').toLowerCase();
+      const isPrintScreen = e.key === 'PrintScreen' || e.code === 'PrintScreen';
+      const isWinSnip = (e.metaKey || e.ctrlKey) && e.shiftKey && ['s', 'r'].includes(key);
+      const isMacCapture = e.metaKey && e.shiftKey && ['3', '4', '5', '6'].includes(key);
+      const isPrintOrSave = (e.ctrlKey || e.metaKey) && ['p', 's', 'u'].includes(key);
+      const isDevTools =
+        e.key === 'F12' ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'j', 'c'].includes(key));
+
+      if (isPrintScreen || isWinSnip || isMacCapture || isPrintOrSave || isDevTools) {
+        e.preventDefault();
+        e.stopPropagation();
+        triggerSecurityLock(
+          isPrintScreen || isWinSnip || isMacCapture
+            ? 'Screenshots & screen capture are blocked during class playback.'
+            : 'Saving, printing, or inspecting protected class video is disabled.'
+        );
+      }
+    };
+
+    // Guard against browser getDisplayMedia tab/screen recording attempts
+    const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
+    const originalGetDisplayMedia = mediaDevices?.getDisplayMedia?.bind(mediaDevices);
+    if (mediaDevices && originalGetDisplayMedia) {
+      try {
+        mediaDevices.getDisplayMedia = async () => {
+          triggerSecurityLock('Screen recording is disabled while watching protected classes.');
+          throw new DOMException('Screen capture is disabled for protected course videos.', 'NotAllowedError');
+        };
+      } catch {}
+    }
+
+    const watermarkTimer = setInterval(() => {
+      setWatermarkSlot((prev) => (prev + 1) % 6);
+    }, 7000);
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('blur', handleWindowBlur);
+    window.addEventListener('focus', handleWindowFocus);
+    window.addEventListener('keydown', handleCaptureKey, { capture: true });
+    window.addEventListener('keyup', handleCaptureKey, { capture: true });
+
+    return () => {
+      clearInterval(watermarkTimer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('blur', handleWindowBlur);
+      window.removeEventListener('focus', handleWindowFocus);
+      window.removeEventListener('keydown', handleCaptureKey, { capture: true });
+      window.removeEventListener('keyup', handleCaptureKey, { capture: true });
+      if (mediaDevices && originalGetDisplayMedia) {
+        try {
+          mediaDevices.getDisplayMedia = originalGetDisplayMedia;
+        } catch {}
+      }
+    };
+  }, [protectContent]);
+
   // Keyboard controls
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -379,44 +490,149 @@ export default function CustomLmsVideoPlayer({
 
   const displayedTime = isScrubbing ? scrubTime : currentTime;
   const playedPercent = Number.isFinite(duration) && duration > 0 ? Math.max(0, Math.min(100, (displayedTime / duration) * 100)) : 0;
+  const effectiveSrc = retryCount > 0 ? `${src}${src.includes('?') ? '&' : '?'}retry=${retryCount}` : src;
+  const watermarkPositions = [
+    'top-6 left-6',
+    'top-6 right-6',
+    'top-1/2 left-1/4 -translate-y-1/2',
+    'top-1/3 right-1/4',
+    'bottom-20 left-6',
+    'bottom-20 right-6',
+  ];
+  const isProtectedShieldActive = protectContent && (privacyCurtain || Boolean(securityShieldReason));
 
   return (
     <div
       ref={containerRef}
       onMouseMove={triggerActivity}
       onTouchStart={triggerActivity}
+      onContextMenu={(e) => protectContent && e.preventDefault()}
+      onCopy={(e) => protectContent && e.preventDefault()}
+      onCut={(e) => protectContent && e.preventDefault()}
+      onDragStart={(e) => protectContent && e.preventDefault()}
       onMouseLeave={() => {
         if (isPlaying && !settingsOpen && !isScrubbing) setShowControls(false);
       }}
-      className="relative w-full aspect-video bg-black rounded-xl sm:rounded-2xl overflow-hidden shadow-2xl select-none group max-h-[560px] flex items-center justify-center"
+      style={
+        protectContent
+          ? { WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' }
+          : undefined
+      }
+      className="geonixa-protected-media relative w-full aspect-video bg-black rounded-xl sm:rounded-2xl overflow-hidden shadow-2xl select-none group max-h-[560px] flex items-center justify-center"
     >
       {/* Video Element */}
       <video
         ref={videoRef}
-        src={src}
+        src={effectiveSrc}
         autoPlay={autoPlay}
-        preload="metadata"
+        preload={autoPlay ? 'auto' : 'metadata'}
         playsInline
-        crossOrigin="anonymous"
+        draggable={false}
         controlsList="nodownload"
+        disablePictureInPicture={protectContent}
+        disableRemotePlayback={protectContent}
+        onContextMenu={(e) => protectContent && e.preventDefault()}
+        onDragStart={(e) => protectContent && e.preventDefault()}
         onLoadedMetadata={handleLoadedMetadata}
+        onLoadedData={() => {
+          setIsBuffering(false);
+          setHasLoadError(false);
+        }}
+        onCanPlay={() => {
+          setIsBuffering(false);
+          setHasLoadError(false);
+        }}
+        onCanPlayThrough={() => setIsBuffering(false)}
         onTimeUpdate={handleTimeUpdate}
         onEnded={onEnded}
         onWaiting={() => setIsBuffering(true)}
         onPlaying={() => {
           setIsBuffering(false);
+          setHasLoadError(false);
           setIsPlaying(true);
         }}
         onPause={() => setIsPlaying(false)}
+        onError={() => {
+          setIsBuffering(false);
+          setHasLoadError(true);
+        }}
         onClick={togglePlay}
         onDoubleClick={toggleFullscreen}
-        className="w-full h-full object-contain cursor-pointer"
+        className={`w-full h-full object-contain cursor-pointer transition-opacity duration-75 ${
+          isProtectedShieldActive ? 'opacity-0 invisible' : 'opacity-100 visible'
+        }`}
       />
 
+      {/* Dynamic Drifting Forensic Watermark (visible in normal + fullscreen mode) */}
+      {protectContent && watermarkText && !isProtectedShieldActive && (
+        <div
+          aria-hidden="true"
+          className={`absolute ${watermarkPositions[watermarkSlot]} pointer-events-none select-none z-10 px-2.5 py-1 rounded bg-black/25 backdrop-blur-[1px] text-[10px] sm:text-[11px] font-mono font-semibold text-white/55 tracking-wide transition-all duration-1000`}
+        >
+          {watermarkText}
+        </div>
+      )}
+
       {/* Buffering Spinner */}
-      {isBuffering && (
+      {isBuffering && !hasLoadError && !isProtectedShieldActive && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/20 pointer-events-none z-10">
           <div className="w-14 h-14 border-4 border-white/20 border-t-[#FF5500] rounded-full animate-spin"></div>
+        </div>
+      )}
+
+      {/* Stream Error & Instant Retry Overlay */}
+      {hasLoadError && !isProtectedShieldActive && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/85 text-white p-4 text-center z-30 gap-3">
+          <p className="text-xs sm:text-sm font-semibold text-white/85 max-w-sm">
+            Video stream interrupted. Click retry to reconnect immediately.
+          </p>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setHasLoadError(false);
+              setIsBuffering(true);
+              setRetryCount((c) => c + 1);
+            }}
+            className="px-4 py-2 rounded-xl bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shadow-lg"
+          >
+            <RefreshCw className="w-4 h-4" />
+            <span>Retry Stream</span>
+          </button>
+        </div>
+      )}
+
+      {/* Anti-Screenshot & Anti-Screen-Recording Blackout Curtain */}
+      {isProtectedShieldActive && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="absolute inset-0 bg-black flex flex-col items-center justify-center text-white p-5 text-center z-40 gap-3 select-none"
+        >
+          <div className="w-12 h-12 rounded-2xl bg-red-500/15 border border-red-500/40 flex items-center justify-center text-red-400">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <div className="space-y-1 max-w-md">
+            <h4 className="text-sm sm:text-base font-extrabold tracking-tight text-white">
+              Content Protected · Capture Restricted
+            </h4>
+            <p className="text-xs text-white/70 leading-relaxed">
+              {securityShieldReason ||
+                'Video playback paused and hidden while window focus left or capture tools were detected.'}
+            </p>
+          </div>
+          {securityShieldReason && (
+            <button
+              type="button"
+              onClick={() => {
+                setSecurityShieldReason(null);
+                setPrivacyCurtain(false);
+                videoRef.current?.play().catch(() => {});
+              }}
+              className="mt-1 px-4 py-2 rounded-xl bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-extrabold cursor-pointer transition-colors"
+            >
+              Resume Class
+            </button>
+          )}
         </div>
       )}
 
@@ -637,17 +853,19 @@ export default function CustomLmsVideoPlayer({
                 >
                   {activeSubMenu === 'main' && (
                     <>
-                      {/* Picture-in-picture */}
-                      <button
-                        type="button"
-                        onClick={togglePip}
-                        className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-white/10 transition-colors text-left"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <PictureInPicture className="w-4 h-4 text-white/70" />
-                          <span className="font-medium">Picture-in-picture</span>
-                        </div>
-                      </button>
+                      {/* Picture-in-picture (hidden when content protection is enabled) */}
+                      {!protectContent && (
+                        <button
+                          type="button"
+                          onClick={togglePip}
+                          className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-white/10 transition-colors text-left"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <PictureInPicture className="w-4 h-4 text-white/70" />
+                            <span className="font-medium">Picture-in-picture</span>
+                          </div>
+                        </button>
+                      )}
 
                       {/* Subtitles/CC */}
                       <button

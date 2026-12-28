@@ -75,6 +75,7 @@ export interface CourseClass {
   driveFileId?: string;
   streamUrl?: string;
   previewUrl?: string;
+  streamToken?: string;
   isLocked?: boolean;
   notes?: string;
   notesPdfUrl?: string;

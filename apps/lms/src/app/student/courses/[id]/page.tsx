@@ -149,12 +149,16 @@ export default function CourseDetailPage() {
   }, [activePlayingClass, markClassComplete]);
 
   const getStudentVideoSrc = useCallback((cls: CourseClass) => {
-    const fileId = cls.driveFileId || (cls.videoUrl || cls.driveUrl || "").match(/\/file\/d\/([a-zA-Z0-9_-]{15,100})/)?.[1] || (cls.videoUrl || cls.driveUrl || "").match(/[?&]id=([a-zA-Z0-9_-]{15,100})/)?.[1];
+    const fileId =
+      cls.driveFileId ||
+      (cls.videoUrl || cls.driveUrl || "").match(/\/file\/d\/([a-zA-Z0-9_-]{15,100})/)?.[1] ||
+      (cls.videoUrl || cls.driveUrl || "").match(/[?&]id=([a-zA-Z0-9_-]{15,100})/)?.[1];
+    const stParam = cls.streamToken ? `&st=${encodeURIComponent(cls.streamToken)}` : "";
     if (fileId) {
-      return `/api/video-stream?id=${fileId}`;
+      return `/api/video-stream?id=${encodeURIComponent(fileId)}${stParam}`;
     }
     if (cls.videoUrl && cls.videoUrl.includes("drive.google.com")) {
-      return `/api/video-stream?url=${encodeURIComponent(cls.videoUrl)}`;
+      return `/api/video-stream?url=${encodeURIComponent(cls.videoUrl)}${stParam}`;
     }
     return cls.videoUrl || "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
   }, []);
@@ -220,6 +224,9 @@ export default function CourseDetailPage() {
     }
 
     const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+    if (typeof document !== "undefined" && token && !document.cookie.includes("token=")) {
+      document.cookie = `token=${encodeURIComponent(token)}; path=/; max-age=604800; SameSite=Lax`;
+    }
     const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
     // 2. Fetch fresh user verification from /api/auth/me and course data with auth headers
@@ -660,7 +667,10 @@ export default function CourseDetailPage() {
 
       {/* SECURE STUDENT CINEMA VIDEO PLAYER MODAL */}
       {activePlayingClass && hasAccess && (!activePlayingFolder || checkFolderAccess(activePlayingFolder)) && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-2 sm:p-6 animate-in fade-in">
+        <div
+          onContextMenu={(e) => e.preventDefault()}
+          className="geonixa-protected-stage fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-2 sm:p-6 animate-in fade-in select-none"
+        >
           {(() => {
             const currentClassIndex = cohortClasses.findIndex((c: CourseClass) => c.id === activePlayingClass.id);
             const hasPrev = currentClassIndex > 0;
@@ -743,12 +753,18 @@ export default function CourseDetailPage() {
                   {/* LEFT COLUMN: Main Stage (Video + Navigation + Overview & Notes) */}
                   <div className="lg:col-span-8 space-y-4">
                     {/* Professional Cinema Theater Custom Video Player */}
-                    <div className="relative w-full rounded-2xl overflow-hidden shadow-2xl bg-black">
+                    <div className="relative w-full rounded-2xl overflow-hidden shadow-2xl bg-black geonixa-protected-media">
                       <CustomLmsVideoPlayer
                         key={activePlayingClass.id || "student-custom-player"}
                         src={getStudentVideoSrc(activePlayingClass)}
                         title={activePlayingClass.title}
                         autoPlay={true}
+                        protectContent={true}
+                        watermarkText={
+                          currentUserEmail
+                            ? `${currentUserEmail}${currentUserId ? ` • #${currentUserId.slice(-6)}` : ""} • PROTECTED`
+                            : "GEONIXA PROTECTED STREAM"
+                        }
                         onTimeUpdate={handleTimeUpdate}
                         onEnded={handleVideoEnded}
                         onDurationDetected={(durFormatted) => {
