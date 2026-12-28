@@ -205,7 +205,7 @@ export default function StudentAssignments() {
                     </h3>
                   </div>
 
-                  <div className="divide-y divide-[#f1f5f9]">
+                  <div className="divide-y divide-[#f1f5f9] max-h-[300px] lg:max-h-none overflow-y-auto custom-scrollbar">
                     {assignments.map((a) => {
                       const isSelected = a.id === selectedAssignment?.id;
                       const hasSubmitted = !!a.submission;
@@ -307,7 +307,7 @@ export default function StudentAssignments() {
                     {/* Graded Evaluation Card */}
                     {selectedAssignment.submission?.status === "GRADED" && (
                       <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 flex flex-col gap-2">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs font-bold text-emerald-800 uppercase flex items-center gap-1.5">
                             <CheckCircle2 size={16} />
                             Evaluated by Mentor
@@ -328,7 +328,7 @@ export default function StudentAssignments() {
                     {/* Submission Section: Read-Only when Graded, or Form when Pending/Not Submitted */}
                     {selectedAssignment.submission?.status === "GRADED" || selectedAssignment.submission?.grade != null ? (
                       <div className="flex flex-col gap-4 pt-3 border-t border-[#f1f5f9]">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <h3 className="text-base font-bold text-[#0f172a]">
                             Your Submitted Solution
                           </h3>

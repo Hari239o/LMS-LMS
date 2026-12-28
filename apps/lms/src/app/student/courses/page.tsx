@@ -472,20 +472,20 @@ export default function MyCoursesPage() {
         <div className="px-4 lg:px-10 pt-4 lg:pt-0 pb-6 flex flex-col gap-5 sm:gap-6">
           {/* Summary Cards (Only shown on "My Courses" tab) */}
           {activeTab === "all" && (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              <div className="bg-white border border-[#E2E8F0] p-3.5 sm:p-5 rounded-2xl flex flex-col shadow-xs min-w-0">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+              <div className="bg-white border border-[#E2E8F0] p-3 sm:p-5 rounded-2xl flex flex-col shadow-xs min-w-0">
                 <p className="text-[11px] sm:text-xs font-semibold text-[#64748B] mb-1 truncate">Enrolled Batches</p>
-                <p className="text-lg sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1">{courses.length} Courses</p>
+                <p className="text-base sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1 truncate">{courses.length} Courses</p>
                 <p className="text-[10px] sm:text-[11px] font-bold text-[#FF5500] truncate">Assigned mentor cohorts</p>
               </div>
-              <div className="bg-white border border-[#E2E8F0] p-3.5 sm:p-5 rounded-2xl flex flex-col shadow-xs min-w-0">
+              <div className="bg-white border border-[#E2E8F0] p-3 sm:p-5 rounded-2xl flex flex-col shadow-xs min-w-0">
                 <p className="text-[11px] sm:text-xs font-semibold text-[#64748B] mb-1 truncate">Learning Hours</p>
-                <p className="text-lg sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1">{learningHours} Hours</p>
+                <p className="text-base sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1 truncate">{learningHours} Hours</p>
                 <p className="text-[10px] sm:text-[11px] font-bold text-[#FF5500] truncate">Time invested</p>
               </div>
-              <div className="bg-white border border-[#E2E8F0] p-3.5 sm:p-5 rounded-2xl flex flex-col shadow-xs min-w-0">
+              <div className="bg-white border border-[#E2E8F0] p-3 sm:p-5 rounded-2xl flex flex-col shadow-xs min-w-0">
                 <p className="text-[11px] sm:text-xs font-semibold text-[#64748B] mb-1 truncate">Certificates</p>
-                <p className="text-lg sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1">
+                <p className="text-base sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1 truncate">
                   {(() => {
                     const earned = courses.filter((c) => c.progress >= 100).length;
                     return earned > 0 ? `${earned} Earned` : "0 Earned";
@@ -493,9 +493,9 @@ export default function MyCoursesPage() {
                 </p>
                 <p className="text-[10px] sm:text-[11px] font-bold text-emerald-600 truncate">Upon 100% completion</p>
               </div>
-              <div className="bg-white border border-[#E2E8F0] p-3.5 sm:p-5 rounded-2xl flex flex-col shadow-xs min-w-0">
+              <div className="bg-white border border-[#E2E8F0] p-3 sm:p-5 rounded-2xl flex flex-col shadow-xs min-w-0">
                 <p className="text-[11px] sm:text-xs font-semibold text-[#64748B] mb-1 truncate">Study Status</p>
-                <p className="text-lg sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1">{courses.length > 0 ? "Active" : "Pending"}</p>
+                <p className="text-base sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1 truncate">{courses.length > 0 ? "Active" : "Pending"}</p>
                 <p className="text-[10px] sm:text-[11px] font-bold text-amber-600 truncate">Access verified</p>
               </div>
             </div>

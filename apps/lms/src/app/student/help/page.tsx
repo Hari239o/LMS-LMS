@@ -668,8 +668,8 @@ export default function StudentSupport() {
               </button>
             </div>
 
-            <div className="flex items-center gap-2 w-full md:w-auto">
-              <div className="relative flex-1 md:w-64">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
+              <div className="relative flex-1 md:w-64 min-w-0">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -1118,9 +1118,9 @@ export default function StudentSupport() {
             <div className="w-full xl:w-[380px] flex flex-col gap-6 shrink-0">
               <form
                 onSubmit={handleSubmitTicket}
-                className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-6 space-y-5"
+                className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 sm:p-6 space-y-5"
               >
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                   <h3 className="text-base font-bold text-[#0F172A]">Create a new ticket</h3>
                   <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">
                     Direct to Admin &amp; Mentor

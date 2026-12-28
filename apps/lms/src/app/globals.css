@@ -63,9 +63,13 @@ body {
 }
 
 /* Ensure images, svgs, and videos never exceed parent boundaries */
-img, svg, video, canvas, audio, iframe, embed, object {
+img, svg, video, canvas, audio {
   max-width: 100%;
   height: auto;
+}
+
+iframe, embed, object {
+  max-width: 100%;
 }
 
 /* Fluid Typography Utilities */

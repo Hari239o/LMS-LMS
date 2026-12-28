@@ -204,7 +204,7 @@ export default function StudentProjectsPage() {
                     </h3>
                   </div>
 
-                  <div className="divide-y divide-[#f1f5f9]">
+                  <div className="divide-y divide-[#f1f5f9] max-h-[300px] lg:max-h-none overflow-y-auto custom-scrollbar">
                     {projects.map((p) => {
                       const isSelected = p.id === selectedProject?.id;
                       const hasSubmitted = !!p.submission;
@@ -322,7 +322,7 @@ export default function StudentProjectsPage() {
                     {/* Submission Section: Read-Only when Reviewed/Graded, or Form when Pending/Not Submitted */}
                     {selectedProject.submission?.status === "REVIEWED" || selectedProject.submission?.status === "GRADED" || selectedProject.submission?.grade != null ? (
                       <div className="flex flex-col gap-4 pt-3 border-t border-[#f1f5f9]">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <h3 className="text-base font-bold text-[#0f172a]">
                             Your Submitted Project
                           </h3>

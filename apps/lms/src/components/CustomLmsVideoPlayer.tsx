@@ -303,10 +303,11 @@ export default function CustomLmsVideoPlayer({
     <div
       ref={containerRef}
       onMouseMove={triggerActivity}
+      onTouchStart={triggerActivity}
       onMouseLeave={() => {
         if (isPlaying && !settingsOpen) setShowControls(false);
       }}
-      className="relative w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl select-none group max-h-[560px] flex items-center justify-center"
+      className="relative w-full aspect-video bg-black rounded-xl sm:rounded-2xl overflow-hidden shadow-2xl select-none group max-h-[560px] flex items-center justify-center"
     >
       {/* Video Element */}
       <video
@@ -356,14 +357,15 @@ export default function CustomLmsVideoPlayer({
           showControls || !isPlaying ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       >
-        {/* Full-width Scrubber Bar (Image 2) */}
-        <div
-          ref={progressContainerRef}
-          onClick={handleSeek}
-          onMouseMove={handleMouseMoveScrub}
-          onMouseLeave={() => setHoverTime(null)}
-          className="relative w-full h-1.5 hover:h-2.5 bg-white/25 hover:bg-white/35 rounded-full cursor-pointer transition-all flex items-center group/scrubber"
-        >
+        {/* Full-width Scrubber Bar with mobile touch target */}
+        <div className="py-1.5 -my-1.5">
+          <div
+            ref={progressContainerRef}
+            onClick={handleSeek}
+            onMouseMove={handleMouseMoveScrub}
+            onMouseLeave={() => setHoverTime(null)}
+            className="relative w-full h-1.5 hover:h-2.5 bg-white/25 hover:bg-white/35 rounded-full cursor-pointer transition-all flex items-center group/scrubber"
+          >
           {/* Buffered Progress */}
           <div
             style={{ width: `${bufferedPercent}%` }}
@@ -391,6 +393,7 @@ export default function CustomLmsVideoPlayer({
               {formatTimeMMSS(hoverTime)}
             </div>
           )}
+          </div>
         </div>
 
         {/* Floating Controls Bar: Left Pill, Center Chapters, Right Controls Pill */}
@@ -441,11 +444,11 @@ export default function CustomLmsVideoPlayer({
               <span className="absolute text-[7px] sm:text-[8px] font-black -bottom-0.5">10</span>
             </button>
 
-            {/* Dynamic Time Counter matching Image 2: 0:03 / 14:28 */}
+            {/* Dynamic Time Counter */}
             <div className="text-[10px] sm:text-xs font-mono font-medium text-white/90 tabular-nums px-0.5 sm:px-1 whitespace-nowrap">
               <span>{formatTimeMMSS(currentTime)}</span>
               <span className="mx-0.5 sm:mx-1 text-white/50">/</span>
-              <span>{Number.isFinite(duration) && duration > 0 ? formatTimeMMSS(duration) : '14:28'}</span>
+              <span>{Number.isFinite(duration) && duration > 0 ? formatTimeMMSS(duration) : '0:00'}</span>
             </div>
           </div>
 

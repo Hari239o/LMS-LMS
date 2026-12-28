@@ -100,23 +100,23 @@ export default function StudentCertificates() {
       <Sidebar role="student" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
       <main className="flex-1 lg:ml-[260px] flex flex-col h-full overflow-y-auto overflow-x-hidden custom-scrollbar w-full min-w-0 pb-24 lg:pb-8">
-        <header className="px-4 lg:px-8 py-4 lg:py-6 flex justify-between items-center bg-[#F9FAFB] sticky top-0 z-10 border-b lg:border-none border-gray-200">
-          <div className="flex items-center gap-3">
+        <header className="px-3 sm:px-6 lg:px-8 py-3.5 lg:py-6 flex justify-between items-center gap-2 bg-[#F9FAFB] sticky top-0 z-10 border-b lg:border-none border-gray-200">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
-              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center"
+              className="lg:hidden p-2 -ml-1.5 text-gray-600 hover:bg-gray-100 rounded-lg cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0"
               onClick={() => setIsSidebarOpen(true)}
               aria-label="Toggle navigation menu"
             >
               <Menu size={22} />
             </button>
-            <h1 className="text-xl lg:text-3xl font-extrabold text-gray-900 tracking-tight">
+            <h1 className="text-lg sm:text-xl lg:text-3xl font-extrabold text-gray-900 tracking-tight truncate">
               Certificates
             </h1>
           </div>
           <button
             onClick={loadCertificates}
             disabled={loading}
-            className="px-3.5 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 hover:bg-gray-50 flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 min-h-[40px] bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 hover:bg-gray-50 flex items-center gap-1.5 cursor-pointer shrink-0"
           >
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
             <span>Refresh</span>

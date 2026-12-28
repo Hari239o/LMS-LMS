@@ -592,12 +592,12 @@ export default function StudentLiveClasses() {
                 />
               </div>
 
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1 sm:flex-initial">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative flex-1 min-w-[180px] sm:flex-initial">
                   <select
                     value={courseFilter}
                     onChange={(e) => setCourseFilter(e.target.value)}
-                    className="w-full sm:w-auto bg-[#F8FAFC] border border-[#E2E8F0] px-3.5 pr-8 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-[#475569] cursor-pointer appearance-none outline-none focus:border-[#FF5500]"
+                    className="w-full max-w-full sm:w-auto bg-[#F8FAFC] border border-[#E2E8F0] px-3.5 pr-8 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-[#475569] cursor-pointer appearance-none outline-none focus:border-[#FF5500]"
                   >
                     <option value="ALL">All Enrolled Courses</option>
                     {distinctCourses.map((c) => (

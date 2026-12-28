@@ -251,10 +251,10 @@ export default function StudentDashboard() {
 
       <main className="flex-1 lg:ml-[260px] flex flex-col h-full overflow-hidden min-w-0">
         {/* Top Fixed Header */}
-        <header className="px-4 lg:px-8 py-3.5 lg:py-5 flex justify-between items-center gap-2 bg-[#F9FAFB] shrink-0 z-10 border-b border-gray-200/80">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+        <header className="px-3 sm:px-6 lg:px-8 py-3 lg:py-5 flex justify-between items-center gap-2 bg-[#F9FAFB] shrink-0 z-10 border-b border-gray-200/80">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
-              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer shrink-0"
+              className="lg:hidden p-2 -ml-1.5 text-gray-600 hover:bg-gray-100 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer shrink-0"
               onClick={() => setIsSidebarOpen(true)}
               aria-label="Open navigation menu"
             >
@@ -262,17 +262,17 @@ export default function StudentDashboard() {
             </button>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 min-w-0">
-                <h1 className="text-lg sm:text-xl lg:text-3xl font-extrabold text-gray-900 tracking-tight truncate">
+                <h1 className="text-base sm:text-xl lg:text-3xl font-extrabold text-gray-900 tracking-tight truncate">
                   Welcome, {data?.studentName || cachedName || "Student"}!
                 </h1>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <button
               onClick={() => { setLoading(true); loadData(); }}
-              className="p-2.5 sm:px-3.5 sm:py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 shadow-xs hover:bg-gray-50 transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-w-[40px] min-h-[40px]"
+              className="p-2 sm:px-3.5 sm:py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 shadow-xs hover:bg-gray-50 transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-w-[38px] min-h-[38px] sm:min-w-[40px] sm:min-h-[40px]"
               title="Refresh dashboard"
               aria-label="Refresh dashboard"
             >
@@ -281,19 +281,19 @@ export default function StudentDashboard() {
             </button>
             <Link 
               href="/student/settings"
-              className="w-10 h-10 bg-white rounded-full flex items-center justify-center border border-gray-200 shadow-xs text-gray-600 hover:text-gray-900 transition-colors relative shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 bg-white rounded-full flex items-center justify-center border border-gray-200 shadow-xs text-gray-600 hover:text-gray-900 transition-colors relative shrink-0"
               title="Settings & Notifications"
               aria-label="Settings & Notifications"
             >
-              <Bell size={18} />
+              <Bell size={17} />
             </Link>
             <Link
               href="/student/courses/explore"
-              className="w-10 h-10 bg-white rounded-full flex items-center justify-center border border-gray-200 shadow-xs text-gray-600 hover:text-gray-900 transition-colors shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 bg-white rounded-full flex items-center justify-center border border-gray-200 shadow-xs text-gray-600 hover:text-gray-900 transition-colors shrink-0"
               title="Search and Browse Courses"
               aria-label="Search and Browse Courses"
             >
-              <Search size={18} />
+              <Search size={17} />
             </Link>
           </div>
         </header>
@@ -364,11 +364,12 @@ export default function StudentDashboard() {
                       key={course.id || i} 
                       className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-5 hover:border-orange-200 transition-colors"
                     >
-                      <div className="w-full sm:w-[110px] h-[150px] sm:h-[90px] rounded-xl bg-gray-100 overflow-hidden relative shrink-0">
+                      <div className="w-full sm:w-[110px] h-[160px] sm:h-[90px] rounded-xl bg-gray-100 overflow-hidden relative shrink-0">
                         <Image 
                           src={course.image || "/images/course_machine_learning.png"} 
                           alt={course.title} 
                           fill 
+                          sizes="(max-width: 640px) 100vw, 110px"
                           className="object-cover" 
                           unoptimized={course.image?.startsWith("http")}
                         />
@@ -477,7 +478,7 @@ export default function StudentDashboard() {
                     <button
                       key={`day-${dayNum}`}
                       onClick={() => setSelectedCalendarDay(isSelected ? null : dayNum)}
-                      className={`relative p-2 rounded-xl text-xs font-semibold transition-all cursor-pointer flex flex-col items-center justify-center ${
+                      className={`relative aspect-square w-full min-h-[36px] sm:min-h-[40px] p-1 rounded-xl text-xs font-semibold transition-all cursor-pointer flex flex-col items-center justify-center ${
                         isSelected
                           ? "bg-[#FF5A26] text-white shadow-xs font-bold"
                           : isToday

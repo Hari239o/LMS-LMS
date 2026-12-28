@@ -235,8 +235,8 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
         />
       )}
       
-      {/* Sidebar with Image 2 Dot-Grid Matrix */}
-      <div className={`w-[260px] h-screen h-[100dvh] border-r border-[#E2E8F0] bg-[#F8FAFC] flex flex-col fixed left-0 top-0 z-50 overflow-hidden shrink-0 select-none transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
+      {/* Sidebar */}
+      <div className={`w-[260px] max-w-[85vw] h-screen h-[100dvh] border-r border-[#E2E8F0] bg-[#F8FAFC] flex flex-col fixed left-0 top-0 z-50 overflow-hidden shrink-0 select-none transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
         {/* Logo */}
         <div className="h-20 px-4 sm:px-5 shrink-0 border-b border-[#E2E8F0] flex justify-between items-center bg-white/90 backdrop-blur-md">
           <Link href={`/${role}`} className="flex items-center min-w-0">
@@ -354,7 +354,7 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
     {role === "student" && (
       <nav
         aria-label="Mobile quick navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E2E8F0] px-1.5 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-[0_-4px_20px_rgba(15,23,42,0.06)]"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E2E8F0] px-1 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] flex items-center justify-around gap-0.5 shadow-[0_-4px_20px_rgba(15,23,42,0.06)]"
       >
         {[
           { icon: LayoutDashboard, label: "Home", href: "/student", matchExact: true },
@@ -371,7 +371,7 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
             <Link
               key={nav.href}
               href={nav.href}
-              className={`flex flex-col items-center justify-center min-w-[54px] py-1 px-2 rounded-xl transition-colors ${
+              className={`flex-1 min-w-0 flex flex-col items-center justify-center min-h-[44px] py-1 px-1 rounded-xl transition-colors ${
                 active ? "text-[#FF5500] bg-[#FFF4ED]" : "text-slate-500 hover:text-slate-900"
               }`}
             >

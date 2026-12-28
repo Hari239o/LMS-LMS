@@ -517,6 +517,18 @@ export default function CourseDetailPage() {
             </div>
           </div>
 
+          {/* Mobile Search Box for Classes (< md) */}
+          <div className="relative md:hidden">
+            <Search className="w-4 h-4 text-[#A0AEC0] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={curriculumSearch}
+              onChange={(e) => setCurriculumSearch(e.target.value)}
+              placeholder="Search classes, mentor folders..."
+              className="w-full pl-9 pr-4 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-base sm:text-xs focus:outline-none focus:border-[#FF5500] shadow-xs"
+            />
+          </div>
+
           {/* Navigation Tabs */}
           <div className="flex border-b border-[#E2E8F0] gap-4 sm:gap-8 overflow-x-auto no-scrollbar">
             <button
@@ -1137,12 +1149,12 @@ export default function CourseDetailPage() {
                       {/* Content Section: Notes & PDF on Right Side */}
                       {playerTab === "notes" ? (
                         <div className="space-y-3.5 text-xs animate-in fade-in duration-200 flex-1 flex flex-col">
-                          <div className="flex items-center justify-between pb-2 border-b border-slate-200/80 gap-2">
-                            <span className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                              <FileText className="w-4 h-4 text-[#FF5500]" />
-                              <span>{activePlayingClass.title} Notes</span>
+                          <div className="flex flex-wrap items-center justify-between pb-2 border-b border-slate-200/80 gap-2">
+                            <span className="text-xs font-black text-slate-800 flex items-center gap-1.5 min-w-0 truncate">
+                              <FileText className="w-4 h-4 text-[#FF5500] shrink-0" />
+                              <span className="truncate">{activePlayingClass.title} Notes</span>
                             </span>
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               {activePlayingClass.notesPdfUrl && (
                                 <a
                                   href={activePlayingClass.notesPdfUrl}
@@ -1179,7 +1191,7 @@ export default function CourseDetailPage() {
 
                           {activePlayingClass.notesPdfUrl ? (
                             <div className="flex-1 flex flex-col gap-2.5">
-                              <div className="flex items-center justify-between px-3 py-2 bg-white border border-slate-200 rounded-xl">
+                              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white border border-slate-200 rounded-xl">
                                 <span className="text-[11px] font-bold text-slate-700 truncate">
                                   {activePlayingClass.notesPdfName || "Class Notes.pdf"}
                                 </span>

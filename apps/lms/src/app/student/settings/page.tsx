@@ -569,7 +569,7 @@ export default function StudentSettings() {
                   </p>
                 </div>
 
-                <div className="p-6">
+                <div className="p-4 sm:p-6">
                   <div className="flex items-center gap-4 mb-6">
                     <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-[#FF5A26] p-[2px] shrink-0">
                       <div className="w-full h-full rounded-full overflow-hidden bg-[#FFF4ED] flex items-center justify-center">
