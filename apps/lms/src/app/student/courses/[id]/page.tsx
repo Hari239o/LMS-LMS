@@ -5,13 +5,10 @@ import CustomLmsVideoPlayer from "@/components/CustomLmsVideoPlayer";
 import { 
   Bell, 
   Search, 
-  Clock, 
-  Award, 
   PlayCircle, 
   ChevronDown, 
   ChevronUp, 
   Lock, 
-  Video,
   X,
   CheckCircle2,
   FileText,
@@ -25,7 +22,6 @@ import {
   Menu,
   Download
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Course, CourseClass, MentorFolder } from "@/lib/server/types";
@@ -248,7 +244,6 @@ export default function CourseDetailPage() {
   }, [id]);
 
   const courseTitle = courseData?.title || courseData?.name || "Course Masterclass";
-  const courseCategory = courseData?.category || "Software Development";
   const courseId = courseData?.id || courseData?._id?.toString() || id;
 
   const mentorFolders: MentorFolder[] = (courseData?.mentorFolders && courseData.mentorFolders.length > 0)
@@ -311,8 +306,6 @@ export default function CourseDetailPage() {
   const toggleFolder = (folderId: string) => {
     setOpenFolders((prev: Record<string, boolean>) => ({ ...prev, [folderId]: !prev[folderId] }));
   };
-
-  const totalClassesCount = mentorFolders.reduce((sum: number, f: MentorFolder) => sum + (f.classes?.length || 0), 0);
 
   const activePlayingFolder = useMemo(() => {
     if (!activePlayingClass || !courseData?.mentorFolders) return null;
@@ -387,37 +380,6 @@ export default function CourseDetailPage() {
             </div>
           ) : (
             <>
-              {/* Light Clean Course Header Banner */}
-              <div className="bg-white border border-[#E2E8F0] rounded-2xl shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 sm:p-6 text-[#0F172A]">
-            <div className="flex items-start sm:items-center gap-4 min-w-0 flex-1">
-              {courseData?.thumbnail && (
-                <div className="relative w-16 h-16 sm:w-20 sm:h-16 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shrink-0 hidden sm:block">
-                  <Image
-                    src={courseData.thumbnail}
-                    alt={courseTitle}
-                    fill
-                    sizes="80px"
-                    className="object-cover"
-                  />
-                </div>
-              )}
-              <div className="max-w-2xl min-w-0">
-                <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-[#FFF4ED] text-[#FF5500] border border-[#FFE0CC] uppercase tracking-wider">
-                  {courseCategory}
-                </span>
-                <h2 className="text-xl sm:text-2xl font-black mt-2 tracking-tight break-words text-[#0F172A]">{courseTitle}</h2>
-                <p className="text-xs text-[#64748B] mt-1 line-clamp-2">
-                  {courseData?.description || "Course modules, recorded classes, and downloadable notes."}
-                </p>
-              </div>
-            </div>
-            <div className="md:ml-auto flex flex-wrap items-center gap-3 sm:gap-4 text-[11px] sm:text-xs font-bold text-[#475569] shrink-0">
-              <span className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[#FAFBFD] border border-slate-200 rounded-xl"><Clock className="w-3.5 h-3.5 text-[#FF5500]" /> {mentorFolders.length} Batches</span>
-              <span className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[#FAFBFD] border border-slate-200 rounded-xl"><Video className="w-3.5 h-3.5 text-[#FF5500]" /> {totalClassesCount} Classes</span>
-              <span className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[#FAFBFD] border border-slate-200 rounded-xl"><Award className="w-3.5 h-3.5 text-[#FF5500]" /> Certificate</span>
-            </div>
-          </div>
-
           {/* Mobile Search Box for Classes (< md) */}
           <div className="relative md:hidden">
             <Search className="w-4 h-4 text-[#A0AEC0] absolute left-3 top-1/2 -translate-y-1/2" />
