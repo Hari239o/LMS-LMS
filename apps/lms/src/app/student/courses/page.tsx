@@ -12,7 +12,6 @@ import {
   Lock,
   Folder,
   UserCheck,
-  Star,
   CheckCircle2,
   X,
   ChevronLeft
@@ -20,7 +19,6 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { MentorFolder } from "@/lib/server/types";
-import CourseRatingModal from "@/components/student/CourseRatingModal";
 
 interface RawCourseCatalogItem {
   id?: string;
@@ -124,10 +122,8 @@ export default function MyCoursesPage() {
     }
     return "all";
   });
-  const [selectedTopic, setSelectedTopic] = useState("All Topics");
-  const [ratingModalCourse, setRatingModalCourse] = useState<EnrolledCourseItem | null>(null);
+  const [selectedTopic] = useState("All Topics");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [learningHours, setLearningHours] = useState<number>(0);
 
   const triggerToast = (msg: string) => {
     setToastMessage(msg);
@@ -171,9 +167,6 @@ export default function MyCoursesPage() {
             const me = await meRes.json();
             if (me && me.email) userEmail = String(me.email).toLowerCase().trim();
             if (me && (me.id || me._id)) userId = String(me.id || me._id).trim();
-            if (isMounted && typeof me.learningHours === "number") {
-              setLearningHours(me.learningHours);
-            }
             const freshIds: string[] = [];
             if (Array.isArray(me.enrolledCourses)) freshIds.push(...me.enrolledCourses);
             if (Array.isArray(me.assignedCourses)) freshIds.push(...me.assignedCourses);
@@ -458,37 +451,6 @@ export default function MyCoursesPage() {
         </header>
 
         <div className="px-4 lg:px-10 pt-4 lg:pt-0 pb-6 flex flex-col gap-5 sm:gap-6">
-          {/* Summary Cards (Only shown on "My Courses" tab) */}
-          {activeTab === "all" && (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-              <div className="bg-white border border-[#E2E8F0] p-3 sm:p-5 rounded-2xl flex flex-col shadow-xs min-w-0">
-                <p className="text-[11px] sm:text-xs font-semibold text-[#64748B] mb-1 truncate">Enrolled Batches</p>
-                <p className="text-base sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1 truncate">{courses.length} Courses</p>
-                <p className="text-[10px] sm:text-[11px] font-bold text-[#FF5500] truncate">Assigned mentor cohorts</p>
-              </div>
-              <div className="bg-white border border-[#E2E8F0] p-3 sm:p-5 rounded-2xl flex flex-col shadow-xs min-w-0">
-                <p className="text-[11px] sm:text-xs font-semibold text-[#64748B] mb-1 truncate">Learning Hours</p>
-                <p className="text-base sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1 truncate">{learningHours} Hours</p>
-                <p className="text-[10px] sm:text-[11px] font-bold text-[#FF5500] truncate">Time invested</p>
-              </div>
-              <div className="bg-white border border-[#E2E8F0] p-3 sm:p-5 rounded-2xl flex flex-col shadow-xs min-w-0">
-                <p className="text-[11px] sm:text-xs font-semibold text-[#64748B] mb-1 truncate">Certificates</p>
-                <p className="text-base sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1 truncate">
-                  {(() => {
-                    const earned = courses.filter((c) => c.progress >= 100).length;
-                    return earned > 0 ? `${earned} Earned` : "0 Earned";
-                  })()}
-                </p>
-                <p className="text-[10px] sm:text-[11px] font-bold text-emerald-600 truncate">Upon 100% completion</p>
-              </div>
-              <div className="bg-white border border-[#E2E8F0] p-3 sm:p-5 rounded-2xl flex flex-col shadow-xs min-w-0">
-                <p className="text-[11px] sm:text-xs font-semibold text-[#64748B] mb-1 truncate">Study Status</p>
-                <p className="text-base sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1 truncate">{courses.length > 0 ? "Active" : "Pending"}</p>
-                <p className="text-[10px] sm:text-[11px] font-bold text-amber-600 truncate">Access verified</p>
-              </div>
-            </div>
-          )}
-
           {/* Search & Filter Tabs */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-[#E2E8F0] pb-4">
             <div className="flex items-center gap-6 overflow-x-auto w-full sm:w-auto scrollbar-none">
@@ -705,31 +667,21 @@ export default function MyCoursesPage() {
                         {course.folderName ? course.folderName : course.title}
                       </h3>
 
-                      {/* Mentor & Classes metadata */}
-                      <div className="mt-2 text-xs text-[#64748B] flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+                      {/* Mentor metadata */}
+                      <div className="mt-2 text-xs text-[#64748B] flex flex-wrap items-center gap-1.5 sm:gap-2">
                         <span className="truncate min-w-0">Mentor: <strong className="text-slate-800">{course.instructor}</strong></span>
-                        <span className="font-bold text-[#FF5500] shrink-0">{course.classesCount} Classes</span>
                       </div>
                     </div>
 
-                    {/* Action Buttons */}
-                    <div className="mt-5 pt-3 border-t border-[#F1F5F9] flex items-center gap-2">
+                    {/* Action Button */}
+                    <div className="mt-5 pt-3 border-t border-[#F1F5F9]">
                       <Link 
                         href={`/student/courses/${course.id}`} 
-                        className="flex-1 py-2.5 px-3 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-extrabold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="w-full py-2.5 px-3 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-extrabold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <PlayCircle className="w-4 h-4" />
                         <span>Open Course</span>
                       </Link>
-                      <button
-                        type="button"
-                        onClick={() => setRatingModalCourse(course)}
-                        className="py-2.5 px-3 bg-slate-100 hover:bg-amber-50 hover:text-amber-700 text-slate-700 text-xs font-bold rounded-xl transition-colors flex items-center gap-1 shrink-0 border border-slate-200 cursor-pointer"
-                        title="Rate this course & mentor"
-                      >
-                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                        <span>Rate</span>
-                      </button>
                     </div>
                   </div>
                 </div>
@@ -738,17 +690,6 @@ export default function MyCoursesPage() {
           )}
         </div>
       </main>
-
-      {ratingModalCourse && (
-        <CourseRatingModal
-          isOpen={Boolean(ratingModalCourse)}
-          onClose={() => setRatingModalCourse(null)}
-          courseId={ratingModalCourse.courseId || ratingModalCourse.id}
-          courseTitle={ratingModalCourse.title}
-          folderId={ratingModalCourse.folderId}
-          mentorName={ratingModalCourse.instructor}
-        />
-      )}
     </div>
   );
 }
