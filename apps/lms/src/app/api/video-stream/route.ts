@@ -44,25 +44,11 @@ export async function GET(req: NextRequest) {
 
     const streamUrl = `https://drive.usercontent.google.com/download?id=${targetFileId}&export=download&confirm=t`;
     
-    // Forward bounded Range header so seeking to any timestamp works reliably on serverless runtimes
-    const MAX_CHUNK_BYTES = 2 * 1024 * 1024; // 2 MB per chunk keeps 206 seeks instant under Vercel limits
+    // Forward Range header if browser requested partial content for video seeking
     const rangeHeader = req.headers.get('range');
     const fetchHeaders: Record<string, string> = {};
     if (rangeHeader) {
-      const rangeMatch = rangeHeader.match(/bytes=(\d+)-(\d*)/i);
-      if (rangeMatch) {
-        const start = Number(rangeMatch[1]);
-        const requestedEnd = rangeMatch[2] ? Number(rangeMatch[2]) : null;
-        const cappedEnd =
-          requestedEnd !== null && requestedEnd >= start
-            ? Math.min(requestedEnd, start + MAX_CHUNK_BYTES - 1)
-            : start + MAX_CHUNK_BYTES - 1;
-        fetchHeaders['Range'] = `bytes=${start}-${cappedEnd}`;
-      } else {
-        fetchHeaders['Range'] = rangeHeader;
-      }
-    } else {
-      fetchHeaders['Range'] = `bytes=0-${MAX_CHUNK_BYTES - 1}`;
+      fetchHeaders['Range'] = rangeHeader;
     }
 
     const driveRes = await fetch(streamUrl, {
@@ -92,7 +78,7 @@ export async function GET(req: NextRequest) {
 
     responseHeaders.set('Content-Type', mimeType);
     responseHeaders.set('Accept-Ranges', 'bytes');
-    responseHeaders.set('Cache-Control', 'private, no-store');
+    responseHeaders.set('Cache-Control', 'private, max-age=3600');
 
     const contentLength = driveRes.headers.get('content-length');
     if (contentLength) {

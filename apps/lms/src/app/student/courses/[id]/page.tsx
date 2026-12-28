@@ -101,7 +101,7 @@ export default function CourseDetailPage() {
     });
   }, [id, targetFolderId]);
 
-  const markClassCompleted = useCallback((classId: string) => {
+  const markClassComplete = useCallback((classId: string) => {
     if (!classId) return;
     setCompletedClassIds((prev) => {
       if (prev.includes(classId)) return prev;
@@ -129,11 +129,24 @@ export default function CourseDetailPage() {
     });
   }, [id, targetFolderId]);
 
+  // Track continuous actual playback per active class so partial watches or seeking never falsely auto-complete
+  const lastPlaybackPosRef = useRef<number>(0);
+  const watchedSecondsInClassRef = useRef<number>(0);
+  const lastDurationRef = useRef<number>(0);
+
+  useEffect(() => {
+    lastPlaybackPosRef.current = 0;
+    watchedSecondsInClassRef.current = 0;
+    lastDurationRef.current = 0;
+  }, [activePlayingClass?.id]);
+
   const handleVideoEnded = useCallback(() => {
-    if (activePlayingClass?.id) {
-      markClassCompleted(activePlayingClass.id);
+    if (!activePlayingClass?.id) return;
+    const dur = lastDurationRef.current;
+    if (dur > 0 && watchedSecondsInClassRef.current >= dur * 0.85) {
+      markClassComplete(activePlayingClass.id);
     }
-  }, [activePlayingClass, markClassCompleted]);
+  }, [activePlayingClass, markClassComplete]);
 
   const getStudentVideoSrc = useCallback((cls: CourseClass) => {
     const fileId = cls.driveFileId || (cls.videoUrl || cls.driveUrl || "").match(/\/file\/d\/([a-zA-Z0-9_-]{15,100})/)?.[1] || (cls.videoUrl || cls.driveUrl || "").match(/[?&]id=([a-zA-Z0-9_-]{15,100})/)?.[1];
@@ -153,15 +166,25 @@ export default function CourseDetailPage() {
     setTimeout(() => setCopiedNotes(false), 2000);
   }, []);
 
-  // Dynamic Watch Time Logger: only auto-marks complete when the full video is watched (>= 98% or ended)
+  // Dynamic Watch Time Logger: only auto-marks complete after watching full video (>= 95% with >= 85% continuous playback)
   const lastRecordedTimeRef = useRef<number>(0);
-  useEffect(() => {
-    lastRecordedTimeRef.current = 0;
-  }, [activePlayingClass?.id]);
-
   const handleTimeUpdate = useCallback((currentTime: number, duration?: number) => {
-    if (activePlayingClass?.id && duration && duration > 0 && currentTime / duration >= 0.98) {
-      markClassCompleted(activePlayingClass.id);
+    const delta = currentTime - lastPlaybackPosRef.current;
+    if (delta > 0 && delta <= 2.5) {
+      watchedSecondsInClassRef.current += delta;
+    }
+    lastPlaybackPosRef.current = currentTime;
+    if (duration && duration > 0) {
+      lastDurationRef.current = duration;
+    }
+
+    if (activePlayingClass?.id && duration && duration > 0) {
+      if (
+        currentTime / duration >= 0.95 &&
+        watchedSecondsInClassRef.current >= duration * 0.85
+      ) {
+        markClassComplete(activePlayingClass.id);
+      }
     }
 
     if (Math.abs(currentTime - lastRecordedTimeRef.current) >= 20) {
@@ -179,7 +202,7 @@ export default function CourseDetailPage() {
         }).catch(() => {});
       }
     }
-  }, [activePlayingClass, markClassCompleted]);
+  }, [activePlayingClass, markClassComplete]);
 
   const [userRole, setUserRole] = useState<string>("STUDENT");
   const [currentUserEmail, setCurrentUserEmail] = useState<string>("");
@@ -473,7 +496,7 @@ export default function CourseDetailPage() {
                         
                         {/* Subfolder Classes */}
                         {isOpen && (
-                          <div className="p-3 sm:p-4 space-y-2.5 bg-[#F8FAFC]/70">
+                          <div className="p-3 sm:p-4 space-y-2.5 bg-white">
                             {(() => {
                               const q = curriculumSearch.trim().toLowerCase();
                               const visibleClasses = q
@@ -493,19 +516,22 @@ export default function CourseDetailPage() {
                               return visibleClasses.map((cls: CourseClass, idx: number) => {
                                 const isPlaying = activePlayingClass?.id === cls.id;
                                 const isCompleted = completedClassIds.includes(cls.id);
+                                const lessonNum = String(cls.order || idx + 1).padStart(2, "0");
                                 const cleanDesc = cls.description?.replace(/Duration:\s*45\s*mins/gi, "").trim();
+                                const displayDur = detectedDurations[cls.id] || (cls.duration && cls.duration !== "45 mins" ? cls.duration : "Stream Ready");
 
                                 return (
-                                  <div 
+                                  <div
                                     key={cls.id || idx}
-                                    className={`rounded-xl border bg-white p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${
+                                    className={`p-3.5 sm:p-4 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                                       isPlaying
-                                        ? "border-[#FF5500] ring-1 ring-[#FF5500]/20 shadow-xs"
+                                        ? "border-[#FF5500] bg-[#FFF9F5] shadow-xs"
                                         : isCompleted
-                                        ? "border-emerald-200/90 hover:border-emerald-300"
-                                        : "border-slate-200/90 hover:border-slate-300"
+                                        ? "border-emerald-200/90 bg-emerald-50/25"
+                                        : "border-slate-200/90 bg-[#FAFBFC] hover:bg-white hover:border-slate-300"
                                     }`}
                                   >
+                                    {/* Top / Left: Lesson Number Badge + Info */}
                                     <div className="flex items-start gap-3 min-w-0 flex-1">
                                       {isFolderUnlocked ? (
                                         <button
@@ -515,29 +541,25 @@ export default function CourseDetailPage() {
                                             setPlayerTab("overview");
                                           }}
                                           className={`w-9 h-9 rounded-xl font-black text-xs flex items-center justify-center shrink-0 transition-transform cursor-pointer ${
-                                            isPlaying 
-                                              ? "bg-[#FF5500] text-white shadow-xs" 
+                                            isPlaying
+                                              ? "bg-[#FF5500] text-white shadow-xs"
                                               : isCompleted
-                                              ? "bg-emerald-50 text-emerald-600 border border-emerald-200"
-                                              : "bg-[#FFF4ED] text-[#FF5500] border border-[#FFE0CC]"
+                                              ? "bg-emerald-600 text-white"
+                                              : "bg-[#FFF4ED] text-[#FF5500] border border-[#FFD6BF] hover:scale-105"
                                           }`}
                                           aria-label={`Play ${cls.title}`}
                                         >
-                                          {isCompleted && !isPlaying ? (
-                                            <CheckCircle2 size={16} />
-                                          ) : (
-                                            <span>{String(cls.order || idx + 1).padStart(2, "0")}</span>
-                                          )}
+                                          {isCompleted ? <CheckCircle2 size={16} /> : lessonNum}
                                         </button>
                                       ) : (
-                                        <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center shrink-0">
+                                        <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center shrink-0 border border-slate-200">
                                           <Lock size={15} className="text-amber-600" />
                                         </div>
                                       )}
 
                                       <div className="min-w-0 flex-1">
-                                        <div className="flex items-start justify-between gap-2">
-                                          <h4 
+                                        <div className="flex items-center justify-between gap-2">
+                                          <h4
                                             onClick={() => {
                                               if (isFolderUnlocked) {
                                                 setActivePlayingClass(cls);
@@ -546,37 +568,43 @@ export default function CourseDetailPage() {
                                                 alert(`Access Restricted: You are not assigned to the "${folder.name}" batch. Only enrolled students can watch classes in this batch.`);
                                               }
                                             }}
-                                            className={`text-sm font-extrabold leading-snug break-words ${
-                                              isFolderUnlocked 
-                                                ? "text-[#0F172A] hover:text-[#FF5500] cursor-pointer" 
+                                            className={`text-sm font-extrabold break-words leading-snug ${
+                                              isFolderUnlocked
+                                                ? "text-[#0F172A] hover:text-[#FF5500] cursor-pointer"
                                                 : "text-slate-400 cursor-not-allowed"
                                             }`}
                                           >
                                             {cls.title}
                                           </h4>
-                                          {cls.status && cls.status !== "Ready" && (
-                                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 shrink-0">
-                                              {cls.status}
-                                            </span>
-                                          )}
-                                        </div>
-                                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#64748B] mt-1">
-                                          <span className="font-semibold text-slate-600">
-                                            ⏱ {cls.duration && cls.duration !== "45 mins" ? cls.duration : "Stream Ready"}
+                                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 shrink-0">
+                                            {displayDur}
                                           </span>
-                                          {cleanDesc && (
-                                            <>
-                                              <span className="text-slate-300">•</span>
-                                              <span className="text-slate-500 line-clamp-1">{cleanDesc}</span>
-                                            </>
-                                          )}
                                         </div>
+
+                                        {cleanDesc && (
+                                          <p className="text-xs text-[#64748B] mt-1 line-clamp-2 leading-relaxed">
+                                            {cleanDesc}
+                                          </p>
+                                        )}
                                       </div>
                                     </div>
 
-                                    <div className="flex items-center gap-2 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                                    {/* Bottom / Right: Balanced Action Bar */}
+                                    <div className="flex items-center gap-2 w-full sm:w-auto pt-2 sm:pt-0 border-t border-slate-200/70 sm:border-t-0">
                                       {isFolderUnlocked ? (
-                                        <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap sm:flex-nowrap">
+                                        <>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setActivePlayingClass(cls);
+                                              setPlayerTab("overview");
+                                            }}
+                                            className="flex-1 sm:flex-initial min-h-[38px] px-3.5 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-extrabold rounded-xl shadow-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                          >
+                                            <PlayCircle size={14} />
+                                            <span>{isPlaying ? "Watching" : "Watch Class"}</span>
+                                          </button>
+
                                           {cls.notesPdfUrl && (
                                             <button
                                               type="button"
@@ -584,45 +612,32 @@ export default function CourseDetailPage() {
                                                 setActivePlayingClass(cls);
                                                 setPlayerTab("notes");
                                               }}
-                                              className="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                                              className="min-h-[38px] px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold rounded-xl flex items-center justify-center gap-1 transition-colors cursor-pointer shrink-0"
                                               title={cls.notesPdfName || "View Class Notes PDF"}
                                             >
-                                              <FileText size={14} />
-                                              <span>Notes</span>
+                                              <FileText size={13} />
+                                              <span className="hidden xs:inline sm:inline">Notes</span>
                                             </button>
                                           )}
 
-                                          {/* Real-time Class Completion Toggle */}
                                           <button
                                             type="button"
                                             onClick={(e) => handleToggleComplete(cls.id, e)}
-                                            className={`px-3 py-2 text-xs font-bold rounded-xl border flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0 ${
+                                            className={`min-h-[38px] px-3 py-2 text-xs font-bold rounded-xl border flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0 ${
                                               isCompleted
                                                 ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100"
-                                                : "bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300 hover:text-slate-900"
+                                                : "bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:text-slate-900"
                                             }`}
                                             title={isCompleted ? "Completed (Click to unmark)" : "Click to mark as complete"}
                                           >
                                             <CheckCircle2 size={14} className={isCompleted ? "text-emerald-600 fill-emerald-100" : "text-slate-400"} />
                                             <span>{isCompleted ? "Completed" : "Mark Complete"}</span>
                                           </button>
-
-                                          <button
-                                            type="button"
-                                            onClick={() => {
-                                              setActivePlayingClass(cls);
-                                              setPlayerTab("overview");
-                                            }}
-                                            className="flex-1 sm:flex-initial px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-extrabold rounded-xl shadow-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                                          >
-                                            <PlayCircle size={14} />
-                                            <span>Watch Class</span>
-                                          </button>
-                                        </div>
+                                        </>
                                       ) : (
-                                        <span className="px-3 py-1.5 bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold rounded-lg flex items-center gap-1">
+                                        <span className="w-full sm:w-auto px-3 py-2 bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold rounded-xl flex items-center justify-center gap-1.5">
                                           <Lock size={12} />
-                                          <span>Locked</span>
+                                          <span>Locked · Admin Assignment Required</span>
                                         </span>
                                       )}
                                     </div>
