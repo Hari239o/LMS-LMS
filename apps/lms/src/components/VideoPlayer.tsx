@@ -240,10 +240,10 @@ export default function VideoPlayer({ src, onError, onTimeUpdate, downloadEnable
       })}
 
       {/* Controls Overlay */}
-      <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+      <div className="absolute bottom-0 left-0 right-0 p-2.5 sm:p-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300">
         
         {/* Progress Bar */}
-        <div className="flex items-center gap-2 mb-4 group/progress cursor-pointer">
+        <div className="flex items-center gap-2 mb-2.5 sm:mb-4 group/progress cursor-pointer">
           <input 
             type="range" 
             min="0" 
@@ -255,15 +255,15 @@ export default function VideoPlayer({ src, onError, onTimeUpdate, downloadEnable
           />
         </div>
 
-        <div className="flex items-center justify-between text-white">
-          <div className="flex items-center gap-4">
-            <button onClick={togglePlay} className="hover:text-indigo-400 transition-colors">
-              {isPlaying ? <Pause className="w-6 h-6 fill-current" /> : <Play className="w-6 h-6 fill-current" />}
+        <div className="flex items-center justify-between gap-2 text-white">
+          <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+            <button onClick={togglePlay} className="hover:text-indigo-400 transition-colors shrink-0">
+              {isPlaying ? <Pause className="w-5 h-5 sm:w-6 sm:h-6 fill-current" /> : <Play className="w-5 h-5 sm:w-6 sm:h-6 fill-current" />}
             </button>
             
-            <div className="flex items-center gap-2 group/volume">
+            <div className="flex items-center gap-2 group/volume shrink-0">
               <button onClick={toggleMute} className="hover:text-indigo-400 transition-colors">
-                {isMuted || volume === 0 ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+                {isMuted || volume === 0 ? <VolumeX className="w-4 h-4 sm:w-5 sm:h-5" /> : <Volume2 className="w-4 h-4 sm:w-5 sm:h-5" />}
               </button>
               <input 
                 type="range" 
@@ -272,16 +272,16 @@ export default function VideoPlayer({ src, onError, onTimeUpdate, downloadEnable
                 step="0.05"
                 value={volume}
                 onChange={handleVolumeChange}
-                className="w-0 opacity-0 group-hover/volume:w-20 group-hover/volume:opacity-100 transition-all duration-300 h-1.5 bg-white/30 rounded-full appearance-none accent-indigo-500"
+                className="hidden sm:block w-0 opacity-0 group-hover/volume:w-20 group-hover/volume:opacity-100 transition-all duration-300 h-1.5 bg-white/30 rounded-full appearance-none accent-indigo-500"
               />
             </div>
             
-            <span className="text-xs font-medium tabular-nums opacity-80">
+            <span className="text-[11px] sm:text-xs font-medium tabular-nums opacity-80 whitespace-nowrap">
               {formatTime(currentTime)} / {formatTime(duration)}
             </span>
           </div>
 
-          <div className="flex items-center gap-4 relative">
+          <div className="flex items-center gap-2.5 sm:gap-4 relative shrink-0">
             
             {/* Quality Selector */}
             <div className="relative">
@@ -290,7 +290,7 @@ export default function VideoPlayer({ src, onError, onTimeUpdate, downloadEnable
                   setShowQualityMenu(!showQualityMenu);
                   setShowSpeedMenu(false);
                 }}
-                className="hover:text-indigo-400 transition-colors text-sm font-medium opacity-80"
+                className="hover:text-indigo-400 transition-colors text-xs sm:text-sm font-medium opacity-80"
               >
                 {quality}
               </button>
@@ -321,14 +321,14 @@ export default function VideoPlayer({ src, onError, onTimeUpdate, downloadEnable
                   setShowSpeedMenu(!showSpeedMenu);
                   setShowQualityMenu(false);
                 }}
-                className="flex items-center gap-1 hover:text-indigo-400 transition-colors text-sm font-medium opacity-80"
+                className="flex items-center gap-1 hover:text-indigo-400 transition-colors text-xs sm:text-sm font-medium opacity-80"
               >
-                {playbackSpeed}x <Settings className="w-4 h-4 ml-1" />
+                {playbackSpeed}x <Settings className="w-4 h-4 ml-0.5 sm:ml-1" />
               </button>
             </div>
 
             <button onClick={toggleFullscreen} className="hover:text-indigo-400 transition-colors opacity-80">
-              <Maximize className="w-5 h-5" />
+              <Maximize className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
           </div>
         </div>
@@ -336,8 +336,8 @@ export default function VideoPlayer({ src, onError, onTimeUpdate, downloadEnable
 
       {/* Floating Speed Control Overlay */}
       {showSpeedMenu && (
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 translate-y-16 bg-[#1f2023] rounded-xl shadow-2xl p-4 flex flex-col items-center gap-3 z-50 min-w-[300px] border border-white/10 animate-in fade-in zoom-in-95 duration-200">
-          <div className="flex items-center justify-center gap-3 font-semibold text-white/90">
+        <div className="absolute bottom-14 left-1/2 -translate-x-1/2 bg-[#1f2023] rounded-xl shadow-2xl p-3 sm:p-4 flex flex-col items-center gap-2.5 sm:gap-3 z-50 w-[min(300px,92%)] border border-white/10 animate-in fade-in zoom-in-95 duration-200">
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 font-semibold text-xs sm:text-sm text-white/90">
             {[0.8, 1, 1.2, 1.5, 1.7, 2, 2.5].map(speed => (
               <button 
                 key={speed}

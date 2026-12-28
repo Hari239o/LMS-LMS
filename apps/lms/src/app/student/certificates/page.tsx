@@ -171,40 +171,40 @@ export default function StudentCertificates() {
             </div>
           ) : (
             <div className="flex flex-col xl:flex-row gap-8 items-start">
-              <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-6 w-full">
+              <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 w-full min-w-0">
                 {filteredCertificates.map((cert) => (
                   <div
                     key={cert.id}
                     onClick={() => setSelectedCert(cert)}
-                    className={`bg-white rounded-2xl border shadow-xs p-6 flex flex-col gap-4 cursor-pointer transition-all ${
+                    className={`bg-white rounded-2xl border shadow-xs p-4 sm:p-6 flex flex-col gap-3 sm:gap-4 cursor-pointer transition-all min-w-0 ${
                       activePreview?.id === cert.id ? "border-[#FF5A26]" : "border-gray-100 hover:border-gray-300"
                     }`}
                   >
-                    <div className="bg-gray-50 rounded-xl border border-gray-100 p-6 flex flex-col items-center justify-center text-center aspect-[4/3]">
-                      <Award size={28} className="text-[#FF5A26] mb-3" />
-                      <p className="text-[10px] font-bold text-gray-900 tracking-widest uppercase mb-3">
+                    <div className="bg-gray-50 rounded-xl border border-gray-100 p-4 sm:p-6 flex flex-col items-center justify-center text-center min-h-[180px] sm:aspect-[4/3]">
+                      <Award size={28} className="text-[#FF5A26] mb-2 sm:mb-3 shrink-0" />
+                      <p className="text-[10px] font-bold text-gray-900 tracking-widest uppercase mb-2 sm:mb-3 break-words">
                         {issuerName} · CERTIFICATE OF COMPLETION
                       </p>
-                      <h2 className="text-xl font-extrabold text-gray-900 mb-1">{cert.recipientName}</h2>
-                      <p className="text-xs text-gray-500">{cert.title}</p>
+                      <h2 className="text-lg sm:text-xl font-extrabold text-gray-900 mb-1 break-words max-w-full">{cert.recipientName}</h2>
+                      <p className="text-xs text-gray-500 break-words max-w-full">{cert.title}</p>
                     </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-gray-900 mb-1">{cert.title}</h3>
-                      <p className="text-[11px] text-gray-500">Issued {cert.issued} · {cert.id}</p>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-bold text-gray-900 mb-1 break-words">{cert.title}</h3>
+                      <p className="text-[11px] text-gray-500 break-all">Issued {cert.issued} · {cert.id}</p>
                     </div>
                   </div>
                 ))}
               </div>
 
               {activePreview && (
-                <div className="w-full xl:w-[360px] bg-white rounded-2xl border border-gray-100 shadow-xs p-6 shrink-0 space-y-4">
+                <div className="w-full xl:w-[360px] bg-white rounded-2xl border border-gray-100 shadow-xs p-4 sm:p-6 shrink-0 space-y-4">
                   <h3 className="text-base font-bold text-gray-900">Credential Preview</h3>
-                  <h2 className="text-lg font-extrabold text-gray-900">{activePreview.title}</h2>
+                  <h2 className="text-lg font-extrabold text-gray-900 break-words">{activePreview.title}</h2>
                   <p className="text-xs text-gray-600 leading-relaxed">
                     Awarded to <strong>{activePreview.recipientName}</strong> by {issuerName} for completing 100% of curriculum modules.
                   </p>
                   <div className="text-xs space-y-2 border-t border-gray-100 pt-3">
-                    <div>
+                    <div className="break-all">
                       <span className="text-gray-500">Credential ID:</span>{" "}
                       <strong className="text-gray-900">{activePreview.id}</strong>
                     </div>

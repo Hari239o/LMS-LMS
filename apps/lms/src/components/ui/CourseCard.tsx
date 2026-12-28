@@ -28,10 +28,10 @@ export function CourseCard({
       className={`bg-surface p-4 rounded-2xl border border-border shadow-sm flex flex-col sm:flex-row items-start sm:items-center gap-5 transition-colors ${onClick ? "cursor-pointer hover:border-primary/50" : ""} ${className}`}
       onClick={onClick}
     >
-      <div className="w-full sm:w-[120px] h-[120px] rounded-xl bg-gray-100 overflow-hidden relative shrink-0">
-        <Image src={imageSrc} alt={title} fill className="object-cover" />
+      <div className="w-full sm:w-[120px] h-[140px] sm:h-[120px] rounded-xl bg-gray-100 overflow-hidden relative shrink-0">
+        <Image src={imageSrc} alt={title} fill sizes="(max-width: 640px) 100vw, 120px" className="object-cover" />
       </div>
-      <div className="flex-1 w-full">
+      <div className="flex-1 w-full min-w-0">
         <h3 className="font-bold text-text-primary text-base mb-2 line-clamp-2">{title}</h3>
         
         {progress !== undefined && (

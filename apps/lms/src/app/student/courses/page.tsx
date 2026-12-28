@@ -704,12 +704,12 @@ export default function MyCoursesPage() {
                   </div>
 
                   {/* Card Content */}
-                  <div className="p-5 flex-1 flex flex-col justify-between">
+                  <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between min-w-0">
                     <div>
                       {/* Subfolder & Track Indicator */}
-                      <div className="flex items-center gap-2 text-[11px] text-[#FF5500] font-bold mb-1.5">
-                        <Folder className="w-3.5 h-3.5" />
-                        <span>{course.parentCourseTitle}</span>
+                      <div className="flex items-center gap-2 text-[11px] text-[#FF5500] font-bold mb-1.5 min-w-0">
+                        <Folder className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{course.parentCourseTitle}</span>
                       </div>
 
                       {/* Course Title (Subfolder Batch) */}
@@ -718,9 +718,9 @@ export default function MyCoursesPage() {
                       </h3>
 
                       {/* Mentor & Classes metadata */}
-                      <div className="mt-2 text-xs text-[#64748B] flex items-center justify-between">
-                        <span>Mentor: <strong className="text-slate-800">{course.instructor}</strong></span>
-                        <span className="font-bold text-[#FF5500]">{course.classesCount} Classes</span>
+                      <div className="mt-2 text-xs text-[#64748B] flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+                        <span className="truncate min-w-0">Mentor: <strong className="text-slate-800">{course.instructor}</strong></span>
+                        <span className="font-bold text-[#FF5500] shrink-0">{course.classesCount} Classes</span>
                       </div>
                     </div>
 

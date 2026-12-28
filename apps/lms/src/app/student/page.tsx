@@ -428,7 +428,7 @@ export default function StudentDashboard() {
           <div className="w-full xl:w-[360px] flex flex-col gap-6 shrink-0">
             
             {/* Interactive Dynamic Calendar */}
-            <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-xs">
+            <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-xs">
               <div className="flex justify-between items-center mb-4">
                 <div>
                   <h3 className="font-extrabold text-gray-900 text-sm">
@@ -438,14 +438,14 @@ export default function StudentDashboard() {
                 <div className="flex items-center gap-1">
                   <button 
                     onClick={handlePrevMonth}
-                    className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+                    className="p-1.5 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
                     aria-label="Previous Month"
                   >
                     <ChevronLeft size={16} />
                   </button>
                   <button 
                     onClick={handleNextMonth}
-                    className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+                    className="p-1.5 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
                     aria-label="Next Month"
                   >
                     <ChevronRight size={16} />
@@ -519,18 +519,18 @@ export default function StudentDashboard() {
             </div>
 
             {/* LIVE CLASSES DISPLAY IN THE DOWNSIDE PLACE OF THE CALENDAR */}
-            <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-xs flex flex-col gap-4">
-              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                <div className="flex items-center gap-2">
-                  <Video size={16} className="text-[#FF5A26]" />
-                  <h3 className="font-bold text-gray-900 text-sm">
+            <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-xs flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Video size={16} className="text-[#FF5A26] shrink-0" />
+                  <h3 className="font-bold text-gray-900 text-sm truncate">
                     {selectedCalendarDay !== null 
                       ? `Sessions for ${selectedCalendarDay} ${MONTH_NAMES[month]}`
                       : "Live Classes & Mentorship Labs"
                     }
                   </h3>
                 </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 bg-orange-50 text-[#FF5A26] rounded-full">
+                <span className="text-[10px] font-bold px-2 py-0.5 bg-orange-50 text-[#FF5A26] rounded-full shrink-0">
                   {filteredSessions.length} {filteredSessions.length === 1 ? "Session" : "Sessions"}
                 </span>
               </div>
@@ -563,11 +563,11 @@ export default function StudentDashboard() {
                       key={session.id || idx}
                       className="p-3.5 rounded-xl border border-gray-100 bg-[#F8FAFC] hover:bg-white hover:border-orange-200 transition-all flex flex-col gap-2"
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
                         <span className="px-2 py-0.5 bg-white border border-gray-200 text-gray-700 text-[10px] font-bold rounded-md">
                           {session.scheduledDate || "Scheduled"} · {session.time}
                         </span>
-                        <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[10px] font-bold rounded-md flex items-center gap-1">
+                        <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[10px] font-bold rounded-md flex items-center gap-1 shrink-0">
                           <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
                           <span>{session.status || "Upcoming"}</span>
                         </span>
@@ -604,11 +604,11 @@ export default function StudentDashboard() {
                 </div>
               )}
 
-              <div className="pt-2 border-t border-gray-100 flex items-center justify-between">
+              <div className="pt-2 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] text-gray-400">Upcoming mentor sessions</span>
                 <Link
                   href="/student/live-classes"
-                  className="text-xs font-bold text-[#FF5A26] hover:underline inline-flex items-center gap-1"
+                  className="text-xs font-bold text-[#FF5A26] hover:underline inline-flex items-center gap-1 shrink-0"
                 >
                   <span>Full Live Hub</span>
                   <ChevronRight size={14} />

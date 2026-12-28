@@ -216,16 +216,16 @@ export default function StudentSettings() {
 
       <main className="flex-1 lg:ml-[260px] flex flex-col h-full overflow-y-auto overflow-x-hidden custom-scrollbar w-full min-w-0 pb-24 lg:pb-8">
         {/* Top Header */}
-        <header className="px-4 lg:px-8 py-3.5 lg:py-6 flex justify-between items-center gap-2 bg-[#F9FAFB] sticky top-0 z-20 border-b lg:border-none border-gray-200">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <header className="px-3 sm:px-6 lg:px-8 py-3.5 lg:py-6 flex justify-between items-center gap-2 bg-[#F9FAFB] sticky top-0 z-20 border-b lg:border-none border-gray-200">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
-              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0"
+              className="lg:hidden p-2 -ml-1.5 text-gray-600 hover:bg-gray-100 rounded-lg cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0"
               onClick={() => setIsSidebarOpen(true)}
               aria-label="Toggle navigation"
             >
               <Menu size={22} />
             </button>
-            <div className="flex flex-col min-w-0">
+            <div className="flex flex-col min-w-0 flex-1">
               <h1 className="text-lg sm:text-xl lg:text-3xl font-extrabold text-gray-900 tracking-tight truncate">
                 Settings
               </h1>
@@ -236,7 +236,7 @@ export default function StudentSettings() {
             <button
               onClick={() => handleSaveChanges()}
               disabled={saving}
-              className="bg-[#FF5A26] hover:bg-[#E5481B] text-white text-xs sm:text-sm font-bold py-2 sm:py-2.5 px-3.5 sm:px-5 rounded-xl transition-all shadow-xs disabled:opacity-50 flex items-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap"
+              className="bg-[#FF5A26] hover:bg-[#E5481B] text-white text-xs sm:text-sm font-bold py-2 sm:py-2.5 px-3 sm:px-5 rounded-xl transition-all shadow-xs disabled:opacity-50 flex items-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap"
             >
               {saving ? <Loader2 size={15} className="animate-spin" /> : null}
               <span>{saving ? "Saving..." : "Save changes"}</span>
@@ -258,7 +258,7 @@ export default function StudentSettings() {
 
               {/* Notification Dropdown */}
               {showNotifications && (
-                <div className="absolute right-0 mt-2 w-[calc(100vw-32px)] sm:w-96 max-w-sm bg-white border border-gray-200 rounded-2xl shadow-xl p-4 z-30 flex flex-col gap-3">
+                <div className="absolute right-0 mt-2 w-[min(calc(100vw-24px),24rem)] bg-white border border-gray-200 rounded-2xl shadow-xl p-4 z-30 flex flex-col gap-3">
                   <div className="flex items-center justify-between pb-2 border-b border-gray-100">
                     <span className="text-xs font-bold text-gray-900 uppercase tracking-wider">
                       Notifications
@@ -570,7 +570,7 @@ export default function StudentSettings() {
                 </div>
 
                 <div className="p-4 sm:p-6">
-                  <div className="flex items-center gap-4 mb-6">
+                  <div className="flex items-center gap-3.5 sm:gap-4 mb-6 min-w-0">
                     <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-[#FF5A26] p-[2px] shrink-0">
                       <div className="w-full h-full rounded-full overflow-hidden bg-[#FFF4ED] flex items-center justify-center">
                         {profile.avatarUrl ? (
@@ -586,11 +586,11 @@ export default function StudentSettings() {
                         )}
                       </div>
                     </div>
-                    <div>
-                      <h2 className="text-xl font-extrabold text-gray-900 mb-1">
+                    <div className="min-w-0 flex-1">
+                      <h2 className="text-lg sm:text-xl font-extrabold text-gray-900 mb-1 break-words">
                         {profile.name || "Student Scholar"}
                       </h2>
-                      <div className="flex items-center gap-2 mb-1">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-1">
                         <span className="bg-[#FF5A26]/10 text-[#FF5A26] text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">
                           Student
                         </span>
@@ -604,61 +604,61 @@ export default function StudentSettings() {
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-gray-500">GEONIXA Verified Scholar</p>
+                      <p className="text-[11px] text-gray-500 truncate">GEONIXA Verified Scholar</p>
                     </div>
                   </div>
 
                   <div className="flex flex-col gap-3 mb-6">
-                    <div className="flex justify-between items-center">
-                      <span className="text-[11px] text-gray-500 uppercase font-bold tracking-wider">
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-[11px] text-gray-500 uppercase font-bold tracking-wider shrink-0">
                         Student ID
                       </span>
-                      <span className="text-[13px] font-bold text-gray-900 font-mono">
+                      <span className="text-[13px] font-bold text-gray-900 font-mono truncate min-w-0 text-right">
                         {stats.studentIdNumber}
                       </span>
                     </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-[11px] text-gray-500 uppercase font-bold tracking-wider">
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-[11px] text-gray-500 uppercase font-bold tracking-wider shrink-0">
                         Cohort
                       </span>
-                      <span className="text-[13px] font-bold text-gray-900">
+                      <span className="text-[13px] font-bold text-gray-900 truncate min-w-0 text-right">
                         {stats.cohort}
                       </span>
                     </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-[11px] text-gray-500 uppercase font-bold tracking-wider">
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-[11px] text-gray-500 uppercase font-bold tracking-wider shrink-0">
                         Enrolled Courses
                       </span>
-                      <span className="text-[13px] font-bold text-gray-900">
+                      <span className="text-[13px] font-bold text-gray-900 truncate min-w-0 text-right">
                         {stats.enrolledCount}
                       </span>
                     </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-[11px] text-gray-500 uppercase font-bold tracking-wider">
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-[11px] text-gray-500 uppercase font-bold tracking-wider shrink-0">
                         Primary Track
                       </span>
-                      <span className="text-[13px] font-bold text-gray-900 truncate max-w-[180px]">
+                      <span className="text-[13px] font-bold text-gray-900 truncate min-w-0 text-right max-w-[160px] sm:max-w-[180px]">
                         {stats.primaryTrack}
                       </span>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 border-t border-gray-100 pt-6">
-                    <div className="text-center">
-                      <p className="text-xl font-extrabold text-gray-900 mb-1">{stats.hours}</p>
-                      <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">
+                  <div className="grid grid-cols-3 gap-1 sm:gap-2 border-t border-gray-100 pt-5 sm:pt-6">
+                    <div className="text-center min-w-0 px-0.5">
+                      <p className="text-lg sm:text-xl font-extrabold text-gray-900 mb-1 truncate">{stats.hours}</p>
+                      <p className="text-[9px] sm:text-[10px] text-gray-400 font-bold uppercase tracking-normal sm:tracking-wider truncate">
                         Hours
                       </p>
                     </div>
-                    <div className="text-center border-l border-r border-gray-100">
-                      <p className="text-xl font-extrabold text-gray-900 mb-1">{stats.certificates}</p>
-                      <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">
+                    <div className="text-center border-l border-r border-gray-100 min-w-0 px-0.5">
+                      <p className="text-lg sm:text-xl font-extrabold text-gray-900 mb-1 truncate">{stats.certificates}</p>
+                      <p className="text-[9px] sm:text-[10px] text-gray-400 font-bold uppercase tracking-normal sm:tracking-wider truncate">
                         Certificates
                       </p>
                     </div>
-                    <div className="text-center">
-                      <p className="text-xl font-extrabold text-gray-900 mb-1">{stats.streak}</p>
-                      <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">
+                    <div className="text-center min-w-0 px-0.5">
+                      <p className="text-lg sm:text-xl font-extrabold text-gray-900 mb-1 truncate">{stats.streak}</p>
+                      <p className="text-[9px] sm:text-[10px] text-gray-400 font-bold uppercase tracking-normal sm:tracking-wider truncate">
                         Day Streak
                       </p>
                     </div>

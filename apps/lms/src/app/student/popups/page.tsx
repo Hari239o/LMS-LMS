@@ -26,11 +26,11 @@ export default function StudentPopups() {
           </div>
         </header>
 
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-8 max-w-[1400px] mx-auto w-full">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 sm:gap-8 max-w-[1400px] mx-auto w-full">
           
           {/* 1. Assignment submission confirmation */}
-          <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm flex flex-col items-center">
-            <div className="w-full flex justify-between items-center mb-6">
+          <div className="bg-white border border-gray-100 rounded-2xl p-3.5 sm:p-6 shadow-sm flex flex-col items-center min-w-0">
+            <div className="w-full flex justify-between items-center mb-4 sm:mb-6">
               <div className="flex items-center gap-2">
                 <div className="text-orange-500 font-bold text-lg leading-none">GEONIXA</div>
                 <span className="text-[10px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-bold uppercase tracking-wider">Sample data</span>
@@ -38,21 +38,21 @@ export default function StudentPopups() {
             </div>
             <p className="w-full text-[11px] font-bold text-gray-900 mb-2">Assignment submission confirmation</p>
             
-            <div className="w-full bg-gray-100 rounded-xl p-6 flex flex-col items-center justify-center min-h-[400px]">
+            <div className="w-full bg-gray-100 rounded-xl p-3 sm:p-6 flex flex-col items-center justify-center min-h-[340px] sm:min-h-[400px]">
               <div className="w-full self-start mb-2">
-                <p className="text-[11px] font-bold text-gray-900">Assignments / Fine-tuning analysis / Ready to submit</p>
+                <p className="text-[11px] font-bold text-gray-900 break-words">Assignments / Fine-tuning analysis / Ready to submit</p>
               </div>
               
               <div className="bg-white rounded-2xl shadow-xl w-full max-w-[480px] overflow-hidden">
-                <div className="p-6">
-                  <div className="flex justify-between items-start mb-2">
-                    <h2 className="text-xl font-extrabold text-gray-900">Submit your assignment?</h2>
-                    <button className="text-gray-400 hover:text-gray-600 bg-gray-50 p-1.5 rounded-lg"><X size={16} /></button>
+                <div className="p-4 sm:p-6">
+                  <div className="flex justify-between items-start gap-2 mb-2">
+                    <h2 className="text-lg sm:text-xl font-extrabold text-gray-900">Submit your assignment?</h2>
+                    <button className="text-gray-400 hover:text-gray-600 bg-gray-50 p-1.5 rounded-lg shrink-0"><X size={16} /></button>
                   </div>
                   <p className="text-sm text-gray-600 mb-6">Review the file and confirm it is ready for your mentor.</p>
                   
                   <div className="bg-gray-50 border border-gray-100 rounded-xl p-4 mb-6">
-                    <p className="text-[13px] font-bold text-gray-900 mb-1">fine-tuning-analysis-sample.pdf <span className="font-normal text-gray-500">· Ready</span></p>
+                    <p className="text-[13px] font-bold text-gray-900 mb-1 break-all">fine-tuning-analysis-sample.pdf <span className="font-normal text-gray-500">· Ready</span></p>
                     <p className="text-[11px] text-gray-500">PDF · 2.4 MB · Alex Carter</p>
                   </div>
                   
@@ -67,11 +67,11 @@ export default function StudentPopups() {
                   </div>
                 </div>
                 
-                <div className="p-6 pt-0 flex justify-end gap-3 mt-4">
-                  <button className="px-5 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
+                <div className="p-4 sm:p-6 pt-0 flex flex-wrap justify-end gap-2.5 sm:gap-3 mt-2 sm:mt-4">
+                  <button className="px-4 sm:px-5 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
                     Cancel
                   </button>
-                  <button className="px-5 py-2.5 bg-[#FF5A26] hover:bg-[#E5481B] text-white rounded-lg text-sm font-bold transition-colors">
+                  <button className="px-4 sm:px-5 py-2.5 bg-[#FF5A26] hover:bg-[#E5481B] text-white rounded-lg text-sm font-bold transition-colors">
                     Confirm submission
                   </button>
                 </div>
@@ -80,8 +80,8 @@ export default function StudentPopups() {
           </div>
 
           {/* 2. Project upload / progress / success */}
-          <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm flex flex-col items-center">
-            <div className="w-full flex justify-between items-center mb-6">
+          <div className="bg-white border border-gray-100 rounded-2xl p-3.5 sm:p-6 shadow-sm flex flex-col items-center min-w-0">
+            <div className="w-full flex justify-between items-center mb-4 sm:mb-6">
               <div className="flex items-center gap-2">
                 <div className="text-orange-500 font-bold text-lg leading-none">GEONIXA</div>
                 <span className="text-[10px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-bold uppercase tracking-wider">Sample data</span>
@@ -89,21 +89,21 @@ export default function StudentPopups() {
             </div>
             <p className="w-full text-[11px] font-bold text-gray-900 mb-2">Project upload / progress / success</p>
             
-            <div className="w-full bg-gray-100 rounded-xl p-6 flex flex-col items-center justify-center min-h-[400px]">
+            <div className="w-full bg-gray-100 rounded-xl p-3 sm:p-6 flex flex-col items-center justify-center min-h-[340px] sm:min-h-[400px]">
               <div className="w-full self-start mb-2">
-                <p className="text-[11px] font-bold text-gray-900">Projects / LoRA evaluation notebook / Resubmission</p>
+                <p className="text-[11px] font-bold text-gray-900 break-words">Projects / LoRA evaluation notebook / Resubmission</p>
               </div>
               
               <div className="bg-white rounded-2xl shadow-xl w-full max-w-[480px] overflow-hidden">
-                <div className="p-6">
-                  <div className="flex justify-between items-start mb-2">
-                    <h2 className="text-xl font-extrabold text-gray-900">Upload your project revision</h2>
-                    <button className="text-gray-400 hover:text-gray-600 bg-gray-50 p-1.5 rounded-lg"><X size={16} /></button>
+                <div className="p-4 sm:p-6">
+                  <div className="flex justify-between items-start gap-2 mb-2">
+                    <h2 className="text-lg sm:text-xl font-extrabold text-gray-900">Upload your project revision</h2>
+                    <button className="text-gray-400 hover:text-gray-600 bg-gray-50 p-1.5 rounded-lg shrink-0"><X size={16} /></button>
                   </div>
                   <p className="text-sm text-gray-600 mb-6">Illustrative upload states; no file is actually transferred.</p>
                   
                   <div className="bg-gray-50 border border-gray-100 rounded-xl p-4 mb-6">
-                    <p className="text-[13px] font-bold text-gray-900 mb-1">lora-evaluation-v2.zip <span className="font-normal text-gray-500">· Uploading</span></p>
+                    <p className="text-[13px] font-bold text-gray-900 mb-1 break-all">lora-evaluation-v2.zip <span className="font-normal text-gray-500">· Uploading</span></p>
                     <p className="text-[11px] text-gray-500">19 MB · Version 2 · Sample file</p>
                   </div>
                   
@@ -125,11 +125,11 @@ export default function StudentPopups() {
                   </div>
                 </div>
                 
-                <div className="p-6 pt-0 flex justify-end gap-3 mt-4">
-                  <button className="px-5 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
+                <div className="p-4 sm:p-6 pt-0 flex flex-wrap justify-end gap-2.5 sm:gap-3 mt-2 sm:mt-4">
+                  <button className="px-4 sm:px-5 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
                     Cancel
                   </button>
-                  <button className="px-5 py-2.5 bg-[#FF5A26] hover:bg-[#E5481B] text-white rounded-lg text-sm font-bold transition-colors">
+                  <button className="px-4 sm:px-5 py-2.5 bg-[#FF5A26] hover:bg-[#E5481B] text-white rounded-lg text-sm font-bold transition-colors">
                     Submit revision
                   </button>
                 </div>
@@ -138,8 +138,8 @@ export default function StudentPopups() {
           </div>
 
           {/* 3. Resource preview / download */}
-          <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm flex flex-col items-center">
-            <div className="w-full flex justify-between items-center mb-6">
+          <div className="bg-white border border-gray-100 rounded-2xl p-3.5 sm:p-6 shadow-sm flex flex-col items-center min-w-0">
+            <div className="w-full flex justify-between items-center mb-4 sm:mb-6">
               <div className="flex items-center gap-2">
                 <div className="text-orange-500 font-bold text-lg leading-none">GEONIXA</div>
                 <span className="text-[10px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-bold uppercase tracking-wider">Sample data</span>
@@ -147,16 +147,16 @@ export default function StudentPopups() {
             </div>
             <p className="w-full text-[11px] font-bold text-gray-900 mb-2">Resource preview / download</p>
             
-            <div className="w-full bg-gray-100 rounded-xl p-6 flex flex-col items-center justify-center min-h-[400px]">
+            <div className="w-full bg-gray-100 rounded-xl p-3 sm:p-6 flex flex-col items-center justify-center min-h-[340px] sm:min-h-[400px]">
               <div className="w-full self-start mb-2">
-                <p className="text-[11px] font-bold text-gray-900">Resources / ML Foundation / 2026 / October</p>
+                <p className="text-[11px] font-bold text-gray-900 break-words">Resources / ML Foundation / 2026 / October</p>
               </div>
               
               <div className="bg-white rounded-2xl shadow-xl w-full max-w-[480px] overflow-hidden">
-                <div className="p-6">
-                  <div className="flex justify-between items-start mb-4">
-                    <h2 className="text-xl font-extrabold text-gray-900">Fine-tuning field notes</h2>
-                    <button className="text-gray-400 hover:text-gray-600 bg-gray-50 p-1.5 rounded-lg"><X size={16} /></button>
+                <div className="p-4 sm:p-6">
+                  <div className="flex justify-between items-start gap-2 mb-4">
+                    <h2 className="text-lg sm:text-xl font-extrabold text-gray-900">Fine-tuning field notes</h2>
+                    <button className="text-gray-400 hover:text-gray-600 bg-gray-50 p-1.5 rounded-lg shrink-0"><X size={16} /></button>
                   </div>
                   <p className="text-xs text-gray-600 mb-6">Published by Prof. Angela Voight · 14 October 2026</p>
                   
@@ -177,11 +177,11 @@ export default function StudentPopups() {
                   </div>
                 </div>
                 
-                <div className="p-6 pt-0 flex justify-end gap-3 mt-4">
-                  <button className="px-5 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
+                <div className="p-4 sm:p-6 pt-0 flex flex-wrap justify-end gap-2.5 sm:gap-3 mt-2 sm:mt-4">
+                  <button className="px-4 sm:px-5 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
                     Cancel
                   </button>
-                  <button className="px-5 py-2.5 bg-[#FF5A26] hover:bg-[#E5481B] text-white rounded-lg text-sm font-bold transition-colors">
+                  <button className="px-4 sm:px-5 py-2.5 bg-[#FF5A26] hover:bg-[#E5481B] text-white rounded-lg text-sm font-bold transition-colors">
                     Download PDF
                   </button>
                 </div>
@@ -190,8 +190,8 @@ export default function StudentPopups() {
           </div>
 
           {/* 4. Report course / month chooser */}
-          <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm flex flex-col items-center">
-            <div className="w-full flex justify-between items-center mb-6">
+          <div className="bg-white border border-gray-100 rounded-2xl p-3.5 sm:p-6 shadow-sm flex flex-col items-center min-w-0">
+            <div className="w-full flex justify-between items-center mb-4 sm:mb-6">
               <div className="flex items-center gap-2">
                 <div className="text-orange-500 font-bold text-lg leading-none">GEONIXA</div>
                 <span className="text-[10px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-bold uppercase tracking-wider">Sample data</span>
@@ -199,29 +199,29 @@ export default function StudentPopups() {
             </div>
             <p className="w-full text-[11px] font-bold text-gray-900 mb-2">Report course / month chooser</p>
             
-            <div className="w-full bg-gray-100 rounded-xl p-6 flex flex-col items-center justify-center min-h-[400px]">
+            <div className="w-full bg-gray-100 rounded-xl p-3 sm:p-6 flex flex-col items-center justify-center min-h-[340px] sm:min-h-[400px]">
               <div className="w-full self-start mb-2">
-                <p className="text-[11px] font-bold text-gray-900">Monthly Reports / Choose a course report</p>
+                <p className="text-[11px] font-bold text-gray-900 break-words">Monthly Reports / Choose a course report</p>
               </div>
               
               <div className="bg-white rounded-2xl shadow-xl w-full max-w-[480px] overflow-hidden">
-                <div className="p-6">
-                  <div className="flex justify-between items-start mb-2">
-                    <h2 className="text-xl font-extrabold text-gray-900">Choose a monthly report</h2>
-                    <button className="text-gray-400 hover:text-gray-600 bg-gray-50 p-1.5 rounded-lg"><X size={16} /></button>
+                <div className="p-4 sm:p-6">
+                  <div className="flex justify-between items-start gap-2 mb-2">
+                    <h2 className="text-lg sm:text-xl font-extrabold text-gray-900">Choose a monthly report</h2>
+                    <button className="text-gray-400 hover:text-gray-600 bg-gray-50 p-1.5 rounded-lg shrink-0"><X size={16} /></button>
                   </div>
                   <p className="text-sm text-gray-600 mb-6">Rankings belong to a single course and month, never the entire platform.</p>
                   
                   <div className="flex flex-col gap-4 mb-6">
                     <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 flex flex-col justify-center">
                       <span className="text-[10px] font-bold text-gray-900 mb-1">Assigned course</span>
-                      <div className="flex justify-between items-center cursor-pointer">
-                        <span className="text-[13px] text-gray-600">Machine Learning Foundation Model Strategy</span>
-                        <ChevronDown size={14} className="text-gray-400" />
+                      <div className="flex justify-between items-center cursor-pointer gap-2">
+                        <span className="text-[13px] text-gray-600 truncate">Machine Learning Foundation Model Strategy</span>
+                        <ChevronDown size={14} className="text-gray-400 shrink-0" />
                       </div>
                     </div>
 
-                    <div className="flex gap-4">
+                    <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
                       <div className="flex-1 bg-gray-50 border border-gray-200 rounded-xl p-3 flex flex-col justify-center">
                         <span className="text-[10px] font-bold text-gray-900 mb-1">Month</span>
                         <div className="flex justify-between items-center cursor-pointer">
@@ -246,11 +246,11 @@ export default function StudentPopups() {
                   <p className="text-[10px] text-gray-500">November example: Not published yet. No score or PDF is available until mentor publication.</p>
                 </div>
                 
-                <div className="p-6 pt-0 flex justify-end gap-3 mt-4">
-                  <button className="px-5 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
+                <div className="p-4 sm:p-6 pt-0 flex flex-wrap justify-end gap-2.5 sm:gap-3 mt-2 sm:mt-4">
+                  <button className="px-4 sm:px-5 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
                     Cancel
                   </button>
-                  <button className="px-5 py-2.5 bg-[#FF5A26] hover:bg-[#E5481B] text-white rounded-lg text-sm font-bold transition-colors">
+                  <button className="px-4 sm:px-5 py-2.5 bg-[#FF5A26] hover:bg-[#E5481B] text-white rounded-lg text-sm font-bold transition-colors">
                     View published report
                   </button>
                 </div>
@@ -259,8 +259,8 @@ export default function StudentPopups() {
           </div>
 
           {/* 5. Attendance correction request */}
-          <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm flex flex-col items-center">
-            <div className="w-full flex justify-between items-center mb-6">
+          <div className="bg-white border border-gray-100 rounded-2xl p-3.5 sm:p-6 shadow-sm flex flex-col items-center min-w-0">
+            <div className="w-full flex justify-between items-center mb-4 sm:mb-6">
               <div className="flex items-center gap-2">
                 <div className="text-orange-500 font-bold text-lg leading-none">GEONIXA</div>
                 <span className="text-[10px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-bold uppercase tracking-wider">Sample data</span>
@@ -268,16 +268,16 @@ export default function StudentPopups() {
             </div>
             <p className="w-full text-[11px] font-bold text-gray-900 mb-2">Attendance correction request</p>
             
-            <div className="w-full bg-gray-100 rounded-xl p-6 flex flex-col items-center justify-center min-h-[400px]">
+            <div className="w-full bg-gray-100 rounded-xl p-3 sm:p-6 flex flex-col items-center justify-center min-h-[340px] sm:min-h-[400px]">
               <div className="w-full self-start mb-2">
                 <p className="text-[11px] font-bold text-gray-900">Attendance / 08 October / Absent</p>
               </div>
               
               <div className="bg-white rounded-2xl shadow-xl w-full max-w-[480px] overflow-hidden">
-                <div className="p-6">
-                  <div className="flex justify-between items-start mb-2">
-                    <h2 className="text-xl font-extrabold text-gray-900">Request an attendance correction</h2>
-                    <button className="text-gray-400 hover:text-gray-600 bg-gray-50 p-1.5 rounded-lg"><X size={16} /></button>
+                <div className="p-4 sm:p-6">
+                  <div className="flex justify-between items-start gap-2 mb-2">
+                    <h2 className="text-lg sm:text-xl font-extrabold text-gray-900">Request an attendance correction</h2>
+                    <button className="text-gray-400 hover:text-gray-600 bg-gray-50 p-1.5 rounded-lg shrink-0"><X size={16} /></button>
                   </div>
                   <p className="text-sm text-gray-600 mb-6">Your mentor reviews the evidence. Students cannot edit the attendance record.</p>
                   
@@ -301,19 +301,19 @@ export default function StudentPopups() {
                     </div>
 
                     <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 flex items-center justify-between">
-                      <div>
-                        <p className="text-[13px] font-bold text-gray-900">session-proof-sample.png</p>
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-bold text-gray-900 truncate">session-proof-sample.png</p>
                         <p className="text-[11px] text-gray-500">420 KB · Attach / Remove</p>
                       </div>
                     </div>
                   </div>
                 </div>
                 
-                <div className="p-6 pt-0 flex justify-end gap-3 mt-2">
-                  <button className="px-5 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
+                <div className="p-4 sm:p-6 pt-0 flex flex-wrap justify-end gap-2.5 sm:gap-3 mt-2">
+                  <button className="px-4 sm:px-5 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
                     Cancel
                   </button>
-                  <button className="px-5 py-2.5 bg-[#FF5A26] hover:bg-[#E5481B] text-white rounded-lg text-sm font-bold transition-colors">
+                  <button className="px-4 sm:px-5 py-2.5 bg-[#FF5A26] hover:bg-[#E5481B] text-white rounded-lg text-sm font-bold transition-colors">
                     Send request
                   </button>
                 </div>
@@ -322,8 +322,8 @@ export default function StudentPopups() {
           </div>
 
           {/* 6. LMS help ticket with attachment */}
-          <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm flex flex-col items-center">
-            <div className="w-full flex justify-between items-center mb-6">
+          <div className="bg-white border border-gray-100 rounded-2xl p-3.5 sm:p-6 shadow-sm flex flex-col items-center min-w-0">
+            <div className="w-full flex justify-between items-center mb-4 sm:mb-6">
               <div className="flex items-center gap-2">
                 <div className="text-orange-500 font-bold text-lg leading-none">GEONIXA</div>
                 <span className="text-[10px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-bold uppercase tracking-wider">Sample data</span>
@@ -331,29 +331,29 @@ export default function StudentPopups() {
             </div>
             <p className="w-full text-[11px] font-bold text-gray-900 mb-2">LMS help ticket with attachment</p>
             
-            <div className="w-full bg-gray-100 rounded-xl p-6 flex flex-col items-center justify-center min-h-[400px]">
+            <div className="w-full bg-gray-100 rounded-xl p-3 sm:p-6 flex flex-col items-center justify-center min-h-[340px] sm:min-h-[400px]">
               <div className="w-full self-start mb-2">
                 <p className="text-[11px] font-bold text-gray-900">Help / Technical support / New ticket</p>
               </div>
               
               <div className="bg-white rounded-2xl shadow-xl w-full max-w-[480px] overflow-hidden">
-                <div className="p-6">
-                  <div className="flex justify-between items-start mb-2">
-                    <h2 className="text-xl font-extrabold text-gray-900">Report an LMS problem</h2>
-                    <button className="text-gray-400 hover:text-gray-600 bg-gray-50 p-1.5 rounded-lg"><X size={16} /></button>
+                <div className="p-4 sm:p-6">
+                  <div className="flex justify-between items-start gap-2 mb-2">
+                    <h2 className="text-lg sm:text-xl font-extrabold text-gray-900">Report an LMS problem</h2>
+                    <button className="text-gray-400 hover:text-gray-600 bg-gray-50 p-1.5 rounded-lg shrink-0"><X size={16} /></button>
                   </div>
                   <p className="text-sm text-gray-600 mb-6">For academic questions, choose mentor help instead of technical support.</p>
                   
                   <div className="flex flex-col gap-4">
                     <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 flex flex-col justify-center">
                       <span className="text-[10px] font-bold text-gray-900 mb-1">Course</span>
-                      <div className="flex justify-between items-center cursor-pointer">
-                        <span className="text-[13px] text-gray-600">Machine Learning Foundation Model Strategy</span>
-                        <ChevronDown size={14} className="text-gray-400" />
+                      <div className="flex justify-between items-center cursor-pointer gap-2">
+                        <span className="text-[13px] text-gray-600 truncate">Machine Learning Foundation Model Strategy</span>
+                        <ChevronDown size={14} className="text-gray-400 shrink-0" />
                       </div>
                     </div>
 
-                    <div className="flex gap-4">
+                    <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
                       <div className="flex-1 bg-gray-50 border border-gray-200 rounded-xl p-3 flex flex-col justify-center">
                         <span className="text-[10px] font-bold text-gray-900 mb-1">Category</span>
                         <div className="flex justify-between items-center cursor-pointer">
@@ -376,19 +376,19 @@ export default function StudentPopups() {
                     </div>
 
                     <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 flex items-center justify-between">
-                      <div>
-                        <p className="text-[13px] font-bold text-gray-900">playback-error-sample.png</p>
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-bold text-gray-900 truncate">playback-error-sample.png</p>
                         <p className="text-[11px] text-gray-500">420 KB · Attachment · Remove ×</p>
                       </div>
                     </div>
                   </div>
                 </div>
                 
-                <div className="p-6 pt-0 flex justify-end gap-3 mt-2">
-                  <button className="px-5 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
+                <div className="p-4 sm:p-6 pt-0 flex flex-wrap justify-end gap-2.5 sm:gap-3 mt-2">
+                  <button className="px-4 sm:px-5 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
                     Cancel
                   </button>
-                  <button className="px-5 py-2.5 bg-[#FF5A26] hover:bg-[#E5481B] text-white rounded-lg text-sm font-bold transition-colors">
+                  <button className="px-4 sm:px-5 py-2.5 bg-[#FF5A26] hover:bg-[#E5481B] text-white rounded-lg text-sm font-bold transition-colors">
                     Create support ticket
                   </button>
                 </div>

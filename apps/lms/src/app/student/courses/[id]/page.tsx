@@ -534,7 +534,7 @@ export default function CourseDetailPage() {
             <button
               type="button"
               onClick={() => setActiveTab("Curriculum")}
-              className={`pb-3 text-sm font-bold border-b-2 transition-colors cursor-pointer ${
+              className={`pb-3 text-sm font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === "Curriculum"
                   ? "text-[#FF5500] border-[#FF5500]"
                   : "border-transparent text-[#64748B] hover:text-[#0F172A]"
@@ -545,7 +545,7 @@ export default function CourseDetailPage() {
             <button
               type="button"
               onClick={() => setActiveTab("Overview")}
-              className={`pb-3 text-sm font-bold border-b-2 transition-colors cursor-pointer ${
+              className={`pb-3 text-sm font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === "Overview"
                   ? "text-[#FF5500] border-[#FF5500]"
                   : "border-transparent text-[#64748B] hover:text-[#0F172A]"
@@ -744,12 +744,12 @@ export default function CourseDetailPage() {
               )}
 
               {/* Subfolders Curriculum Header */}
-              <div className="flex items-center justify-between">
-                <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
                   <h3 className="text-base font-bold text-[#0F172A]">Course Curriculum: Mentor Subfolders</h3>
                   <p className="text-xs text-[#64748B]">Each subfolder is an independent mentor/month cohort batch with video classes.</p>
                 </div>
-                <span className="text-xs font-bold px-2.5 py-1 bg-white border border-[#E2E8F0] rounded-lg text-slate-700">
+                <span className="text-xs font-bold px-2.5 py-1 bg-white border border-[#E2E8F0] rounded-lg text-slate-700 shrink-0">
                   {totalClassesCount} Total Classes
                 </span>
               </div>
@@ -837,7 +837,7 @@ export default function CourseDetailPage() {
                                     key={cls.id || idx}
                                     className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 group transition-colors"
                                   >
-                                    <div className="flex items-center gap-3">
+                                    <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
                                       {isFolderUnlocked ? (
                                         <button
                                           onClick={() => setActivePlayingClass(cls)}
@@ -855,8 +855,8 @@ export default function CourseDetailPage() {
                                         </div>
                                       )}
 
-                                      <div>
-                                        <div className="flex items-center gap-2">
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex flex-wrap items-center gap-2">
                                           <h4 
                                             onClick={() => {
                                               if (isFolderUnlocked) {
@@ -865,7 +865,7 @@ export default function CourseDetailPage() {
                                                 alert(`Access Restricted: You are not assigned to the "${folder.name}" batch. Only enrolled students can watch classes in this batch.`);
                                               }
                                             }}
-                                            className={`text-xs sm:text-sm font-bold ${
+                                            className={`text-xs sm:text-sm font-bold break-words ${
                                               isFolderUnlocked 
                                                 ? "text-[#0F172A] hover:text-[#FF5500] cursor-pointer" 
                                                 : "text-slate-400 cursor-not-allowed"
@@ -874,12 +874,12 @@ export default function CourseDetailPage() {
                                             {cls.title}
                                           </h4>
                                           {cls.status && cls.status !== "Ready" && (
-                                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700">
+                                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 shrink-0">
                                               {cls.status}
                                             </span>
                                           )}
                                         </div>
-                                        <p className="text-[11px] text-[#64748B] mt-0.5">
+                                        <p className="text-[11px] text-[#64748B] mt-0.5 break-words">
                                           <span>⏱ {cls.duration && cls.duration !== "45 mins" ? cls.duration : "Stream Ready"}</span> · 
                                           <span className="ml-1 text-slate-500">{cls.description?.replace(/Duration:\s*45\s*mins/gi, '')}</span>
                                         </p>
@@ -985,7 +985,7 @@ export default function CourseDetailPage() {
                   </div>
 
                   {/* Header Actions: Mark Complete + Quick Prev/Next + Close */}
-                  <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 w-full sm:w-auto">
+                  <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 shrink-0 w-full sm:w-auto">
                     <button
                       type="button"
                       onClick={() => handleToggleComplete(activePlayingClass.id)}
@@ -1120,28 +1120,28 @@ export default function CourseDetailPage() {
                         <button
                           type="button"
                           onClick={() => setPlayerTab("overview")}
-                          className={`flex-1 py-2 px-3 rounded-lg text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                          className={`flex-1 py-2 px-2 sm:px-3 rounded-lg text-xs font-black flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap min-w-0 ${
                             playerTab !== "notes"
                               ? "bg-white text-[#FF5500] shadow-sm border border-slate-200"
                               : "text-slate-600 hover:text-slate-900"
                           }`}
                         >
-                          <ListVideo className="w-5 h-5" />
-                          <span>Playlist ({cohortClasses.length})</span>
+                          <ListVideo className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+                          <span className="truncate">Playlist ({cohortClasses.length})</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setPlayerTab("notes")}
-                          className={`flex-1 py-2 px-3 rounded-lg text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                          className={`flex-1 py-2 px-2 sm:px-3 rounded-lg text-xs font-black flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap min-w-0 ${
                             playerTab === "notes"
                               ? "bg-white text-[#FF5500] shadow-sm border border-slate-200"
                               : "text-slate-600 hover:text-slate-900"
                           }`}
                         >
-                          <FileText className="w-5 h-5" />
-                          <span>Notes & PDF</span>
+                          <FileText className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+                          <span className="truncate">Notes & PDF</span>
                           {(activePlayingClass.notesPdfUrl || activePlayingClass.notes) && (
-                            <span className="w-2 h-2 rounded-full bg-[#FF5500] animate-pulse"></span>
+                            <span className="w-2 h-2 rounded-full bg-[#FF5500] animate-pulse shrink-0"></span>
                           )}
                         </button>
                       </div>
@@ -1242,11 +1242,11 @@ export default function CourseDetailPage() {
                         /* Content Section: Cohort Playlist on Right Side */
                         <div className="flex-1 flex flex-col">
                           {/* Playlist Top Header */}
-                          <div className="flex items-center justify-between pb-3 border-b border-slate-200/80 mb-3">
-                            <p className="text-[11px] text-slate-500 font-bold">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/80 mb-3">
+                            <p className="text-[11px] text-slate-500 font-bold truncate min-w-0">
                               {activePlayingFolder?.name || "Cohort Track"} • {cohortClasses.length} {cohortClasses.length === 1 ? "Lesson" : "Lessons"}
                             </p>
-                            <span className="px-2.5 py-1 bg-white border border-slate-200/90 rounded-full text-[11px] font-black text-slate-700 shadow-2xs">
+                            <span className="px-2.5 py-1 bg-white border border-slate-200/90 rounded-full text-[11px] font-black text-slate-700 shadow-2xs shrink-0">
                               {currentClassIndex >= 0 ? currentClassIndex + 1 : 1} / {cohortClasses.length}
                             </span>
                           </div>
@@ -1332,7 +1332,7 @@ export default function CourseDetailPage() {
                       )}
 
                       {/* Right Sidebar Footer info */}
-                      <div className="pt-3.5 mt-3.5 border-t border-slate-200/80 flex items-center justify-between text-[11px] text-slate-500 font-medium">
+                      <div className="pt-3.5 mt-3.5 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 font-medium">
                         <span className="flex items-center gap-1.5 text-slate-600 font-semibold">
                           <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                           <span>{completedClassIds.length} Completed</span>

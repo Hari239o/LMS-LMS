@@ -397,16 +397,16 @@ export default function CustomLmsVideoPlayer({
         </div>
 
         {/* Floating Controls Bar: Left Pill, Center Chapters, Right Controls Pill */}
-        <div className="flex items-center justify-between gap-1.5 sm:gap-2 text-white">
+        <div className="flex items-center justify-between gap-1 sm:gap-2 text-white">
           {/* LEFT SECTION: Play/Pause Pill, 10s Rewind, 10s Forward, Time */}
-          <div className="flex items-center gap-1 sm:gap-3 min-w-0">
+          <div className="flex items-center gap-0.5 sm:gap-3 min-w-0">
             {/* Play / Pause Button matching Image 2 & Image 3 */}
             {isPlaying ? (
               <button
                 type="button"
                 onClick={togglePlay}
                 title="Pause (k)"
-                className="bg-black/60 hover:bg-black/80 backdrop-blur-md px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full border border-white/15 text-white flex items-center justify-center transition-all cursor-pointer shadow-md active:scale-95 shrink-0"
+                className="bg-black/60 hover:bg-black/80 backdrop-blur-md px-2 sm:px-4 py-1 sm:py-2 rounded-full border border-white/15 text-white flex items-center justify-center transition-all cursor-pointer shadow-md active:scale-95 shrink-0 touch-manipulation"
               >
                 <Pause className="w-4 h-4 sm:w-5 sm:h-5 fill-current" />
               </button>
@@ -415,7 +415,7 @@ export default function CustomLmsVideoPlayer({
                 type="button"
                 onClick={togglePlay}
                 title="Play (k)"
-                className="bg-white hover:bg-slate-100 text-black font-extrabold px-3 sm:px-5 py-1.5 sm:py-2 rounded-full flex items-center justify-center gap-1.5 shadow-2xl transition-all cursor-pointer active:scale-95 shrink-0"
+                className="bg-white hover:bg-slate-100 text-black font-extrabold px-2.5 sm:px-5 py-1 sm:py-2 rounded-full flex items-center justify-center gap-1.5 shadow-2xl transition-all cursor-pointer active:scale-95 shrink-0 touch-manipulation"
               >
                 <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-current" />
                 <span className="text-xs hidden sm:inline">Play</span>
@@ -427,7 +427,7 @@ export default function CustomLmsVideoPlayer({
               type="button"
               onClick={skipBackward}
               title="Rewind 10s (j)"
-              className="p-1.5 sm:p-2 rounded-full text-white/90 hover:text-white hover:bg-white/15 transition-all cursor-pointer relative flex items-center justify-center shrink-0"
+              className="p-1 sm:p-2 rounded-full text-white/90 hover:text-white hover:bg-white/15 transition-all cursor-pointer relative flex items-center justify-center shrink-0 touch-manipulation"
             >
               <RotateCcw className="w-4 h-4 sm:w-5 sm:h-5" />
               <span className="absolute text-[7px] sm:text-[8px] font-black -bottom-0.5">10</span>
@@ -438,14 +438,14 @@ export default function CustomLmsVideoPlayer({
               type="button"
               onClick={skipForward}
               title="Forward 10s (l)"
-              className="p-1.5 sm:p-2 rounded-full text-white/90 hover:text-white hover:bg-white/15 transition-all cursor-pointer relative flex items-center justify-center shrink-0"
+              className="p-1 sm:p-2 rounded-full text-white/90 hover:text-white hover:bg-white/15 transition-all cursor-pointer relative flex items-center justify-center shrink-0 touch-manipulation"
             >
               <RotateCw className="w-4 h-4 sm:w-5 sm:h-5" />
               <span className="absolute text-[7px] sm:text-[8px] font-black -bottom-0.5">10</span>
             </button>
 
             {/* Dynamic Time Counter */}
-            <div className="text-[10px] sm:text-xs font-mono font-medium text-white/90 tabular-nums px-0.5 sm:px-1 whitespace-nowrap">
+            <div className="text-[10px] sm:text-xs font-mono font-medium text-white/90 tabular-nums px-0.5 sm:px-1 whitespace-nowrap truncate">
               <span>{formatTimeMMSS(currentTime)}</span>
               <span className="mx-0.5 sm:mx-1 text-white/50">/</span>
               <span>{Number.isFinite(duration) && duration > 0 ? formatTimeMMSS(duration) : '0:00'}</span>
@@ -491,12 +491,12 @@ export default function CustomLmsVideoPlayer({
               />
             </div>
 
-            {/* CC Toggle */}
+            {/* CC Toggle (inline on >= sm; also available inside Settings menu on mobile) */}
             <button
               type="button"
               onClick={() => setIsCaptionsOn(!isCaptionsOn)}
               title="Closed Captions / Subtitles"
-              className={`px-1 sm:px-1.5 py-0.5 rounded text-[9px] sm:text-[10px] font-black border transition-colors cursor-pointer ${
+              className={`hidden sm:inline-flex px-1.5 py-0.5 rounded text-[10px] font-black border transition-colors cursor-pointer ${
                 isCaptionsOn
                   ? 'border-[#FF5500] text-[#FF5500] bg-orange-500/10'
                   : 'border-white/30 text-white/70 hover:text-white hover:border-white/60'
@@ -505,7 +505,7 @@ export default function CustomLmsVideoPlayer({
               CC
             </button>
 
-            {/* Current Speed Badge */}
+            {/* Current Speed Badge (inline on >= sm; also available inside Settings menu on mobile) */}
             <button
               type="button"
               onClick={() => {
@@ -514,7 +514,7 @@ export default function CustomLmsVideoPlayer({
                 changeSpeed(speeds[nextIdx]);
               }}
               title="Playback Speed"
-              className="text-[11px] sm:text-xs font-semibold text-white/80 hover:text-white transition-colors cursor-pointer px-0.5 sm:px-1"
+              className="hidden sm:inline-block text-xs font-semibold text-white/80 hover:text-white transition-colors cursor-pointer px-1"
             >
               {playbackSpeed}x
             </button>
@@ -528,7 +528,7 @@ export default function CustomLmsVideoPlayer({
                   setActiveSubMenu('main');
                 }}
                 title="Settings"
-                className={`p-0.5 sm:p-1 rounded-full text-white/80 hover:text-white transition-all cursor-pointer ${
+                className={`p-0.5 sm:p-1 rounded-full text-white/80 hover:text-white transition-all cursor-pointer touch-manipulation ${
                   settingsOpen ? 'text-white rotate-45' : ''
                 }`}
               >
@@ -539,7 +539,7 @@ export default function CustomLmsVideoPlayer({
               {settingsOpen && (
                 <div
                   onMouseLeave={() => setSettingsOpen(false)}
-                  className="absolute bottom-10 right-0 bg-[#1f1f1f]/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl p-2 w-[min(220px,calc(100vw-32px))] text-white text-xs space-y-1 z-50 animate-in fade-in zoom-in-95 duration-150"
+                  className="absolute bottom-9 sm:bottom-10 right-0 bg-[#1f1f1f]/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl p-2 w-[min(220px,calc(100vw-48px))] max-h-[140px] sm:max-h-[260px] overflow-y-auto custom-scrollbar text-white text-xs space-y-1 z-50 animate-in fade-in zoom-in-95 duration-150"
                 >
                   {activeSubMenu === 'main' && (
                     <>

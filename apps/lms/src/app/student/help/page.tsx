@@ -554,7 +554,7 @@ export default function StudentSupport() {
               </button>
 
               {showNotifications && (
-                <div className="absolute right-0 mt-2 w-[calc(100vw-24px)] sm:w-96 max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 py-3 z-50">
+                <div className="absolute right-0 mt-2 w-[min(calc(100vw-24px),24rem)] bg-white rounded-2xl shadow-xl border border-slate-200 py-3 z-50">
                   <div className="px-4 pb-2.5 border-b border-slate-100 flex items-center justify-between">
                     <div>
                       <h4 className="text-xs font-extrabold text-[#0F172A]">Notifications</h4>
@@ -635,7 +635,7 @@ export default function StudentSupport() {
         <div className="p-4 lg:p-8 flex flex-col gap-6 w-full max-w-[1500px] mx-auto">
           {/* Tabs + Dynamic Search & Priority Filter Bar */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#E2E8F0] pb-2">
-            <div className="flex gap-4 sm:gap-8 overflow-x-auto">
+            <div className="flex gap-4 sm:gap-8 overflow-x-auto no-scrollbar">
               <button
                 onClick={() => setActiveTab("all")}
                 className={`py-2 px-1 border-b-2 text-sm font-bold whitespace-nowrap transition-colors cursor-pointer ${
@@ -708,10 +708,10 @@ export default function StudentSupport() {
             <div className="flex-1 flex flex-col gap-6 min-w-0">
               {/* Ticket History Table & Mobile Card List */}
               <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 sm:p-6">
-                <div className="flex items-center justify-between mb-4 gap-2">
-                  <div className="min-w-0">
+                <div className="flex flex-wrap items-center justify-between mb-4 gap-2">
+                  <div className="min-w-0 flex-1">
                     <h2 className="text-base sm:text-lg font-bold text-[#0F172A]">Ticket history</h2>
-                    <p className="text-xs text-[#64748B] truncate">
+                    <p className="text-xs text-[#64748B] sm:truncate">
                       Submit inquiries and view responses from mentors &amp; support
                     </p>
                   </div>
@@ -903,10 +903,10 @@ export default function StudentSupport() {
                       <>
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 pb-4">
                           <div className="min-w-0">
-                            <h2 className="text-xl font-extrabold text-[#0F172A] tracking-tight break-words">
+                            <h2 className="text-lg sm:text-xl font-extrabold text-[#0F172A] tracking-tight break-words">
                               {activeTicket.subject}
                             </h2>
-                            <p className="text-xs text-[#64748B] mt-1 font-mono">
+                            <p className="text-xs text-[#64748B] mt-1 font-mono break-words">
                               {activeTicket.ticketId} · {activeTicket.courseName || "General LMS Platform"} · Category: {activeTicket.category || "General Support"}
                             </p>
                             <p className="text-[11px] text-slate-400 mt-0.5">
@@ -961,8 +961,8 @@ export default function StudentSupport() {
                         {/* Thread messages list */}
                         <div className="flex flex-col gap-3 max-h-[420px] overflow-y-auto custom-scrollbar pr-1">
                           {/* Student Initial Query */}
-                          <div className="border border-slate-200 rounded-xl p-4 bg-[#F8FAFC]">
-                            <div className="flex items-center justify-between mb-1.5">
+                          <div className="border border-slate-200 rounded-xl p-3.5 sm:p-4 bg-[#F8FAFC]">
+                            <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
                               <span className="text-xs font-bold text-[#0F172A]">
                                 {activeTicket.studentName || "You"} (Initial Query)
                               </span>
@@ -975,7 +975,7 @@ export default function StudentSupport() {
                                 })}
                               </span>
                             </div>
-                            <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">
+                            <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap break-words">
                               {activeTicket.description}
                             </p>
                           </div>
@@ -990,7 +990,7 @@ export default function StudentSupport() {
                               return (
                                 <div
                                   key={r.id || idx}
-                                  className={`border rounded-xl p-4 ${
+                                  className={`border rounded-xl p-3.5 sm:p-4 ${
                                     isAdmin
                                       ? "border-emerald-200 bg-emerald-50/50"
                                       : isMentor
@@ -998,8 +998,8 @@ export default function StudentSupport() {
                                       : "border-slate-200 bg-[#F8FAFC]"
                                   }`}
                                 >
-                                  <div className="flex items-center justify-between mb-1.5">
-                                    <div className="flex items-center gap-2">
+                                  <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
+                                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
                                       <span
                                         className={`text-xs font-bold ${
                                           isAdmin
@@ -1038,15 +1038,15 @@ export default function StudentSupport() {
                                         : ""}
                                     </span>
                                   </div>
-                                  <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">
+                                  <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-wrap break-words">
                                     {r.text}
                                   </p>
                                 </div>
                               );
                             })
                           ) : activeTicket.reply ? (
-                            <div className="border border-emerald-200 bg-emerald-50/50 rounded-xl p-4">
-                              <div className="flex items-center justify-between mb-1.5">
+                            <div className="border border-emerald-200 bg-emerald-50/50 rounded-xl p-3.5 sm:p-4">
+                              <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
                                 <span className="text-xs font-bold text-emerald-800">
                                   GEONIXA Support
                                 </span>
@@ -1054,7 +1054,7 @@ export default function StudentSupport() {
                                   Official Response
                                 </span>
                               </div>
-                              <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">
+                              <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-wrap break-words">
                                 {activeTicket.reply}
                               </p>
                             </div>
@@ -1075,12 +1075,12 @@ export default function StudentSupport() {
 
                         {/* Send Follow-up reply */}
                         {!resolved && (
-                          <div className="border border-slate-200 rounded-xl p-4 bg-slate-50 space-y-3">
-                            <div className="flex items-center justify-between">
+                          <div className="border border-slate-200 rounded-xl p-3.5 sm:p-4 bg-slate-50 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <label className="block text-xs font-bold text-[#0F172A]">
                                 Reply to Support / Add Details
                               </label>
-                              <span className="text-[10px] text-slate-400">Ctrl+Enter to send</span>
+                              <span className="hidden sm:inline text-[10px] text-slate-400">Ctrl+Enter to send</span>
                             </div>
                             <textarea
                               rows={2}

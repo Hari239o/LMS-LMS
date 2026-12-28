@@ -376,10 +376,10 @@ export default function StudentLiveClasses() {
           {/* TOP SECTION: 2-COLUMN GRID (CALENDAR ON LEFT, SESSIONS ON RIGHT) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full items-start">
             {/* LEFT: CALENDAR (Spans 7 cols on desktop) */}
-            <div className="lg:col-span-7 xl:col-span-7 bg-white border border-[#E2E8F0] rounded-[20px] p-4 sm:p-7 shadow-sm flex flex-col justify-between min-w-0">
+            <div className="lg:col-span-7 xl:col-span-7 bg-white border border-[#E2E8F0] rounded-[20px] p-3.5 sm:p-7 shadow-sm flex flex-col justify-between min-w-0">
               {/* Calendar Header without subtitle */}
-              <div className="flex items-center justify-between gap-3 pb-3">
-                <h2 className="text-xl sm:text-2xl font-black text-[#0F172A] tracking-tight">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+                <h2 className="text-lg sm:text-2xl font-black text-[#0F172A] tracking-tight">
                   {monthNames[currentMonth]} {currentYear}
                 </h2>
 
@@ -489,12 +489,12 @@ export default function StudentLiveClasses() {
             </div>
 
             {/* RIGHT: SESSIONS ON SELECTED DATE (Spans 5 cols on desktop) */}
-            <div className="lg:col-span-5 xl:col-span-5 bg-white border border-[#E2E8F0] rounded-[20px] p-5 sm:p-6 shadow-sm flex flex-col gap-4">
-              <div className="flex items-center justify-between gap-2 pb-1 border-b border-gray-100">
-                <h3 className="text-base sm:text-lg font-bold text-[#0F172A]">
+            <div className="lg:col-span-5 xl:col-span-5 bg-white border border-[#E2E8F0] rounded-[20px] p-4 sm:p-6 shadow-sm flex flex-col gap-4 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-gray-100">
+                <h3 className="text-base sm:text-lg font-bold text-[#0F172A] min-w-0">
                   Classes on {formatReadableDate(selectedDateStr)}
                 </h3>
-                <span className="text-xs font-bold text-[#FF5500] bg-[#FFF0EA] px-3 py-1 rounded-full">
+                <span className="text-xs font-bold text-[#FF5500] bg-[#FFF0EA] px-3 py-1 rounded-full shrink-0">
                   {selectedDateClasses.length} Scheduled
                 </span>
               </div>
@@ -511,11 +511,11 @@ export default function StudentLiveClasses() {
                         className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-[14px] flex flex-col justify-between gap-3 hover:bg-gray-50 transition-colors"
                       >
                         <div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-bold text-[#FF5500] bg-[#FFF0EA] px-2 py-0.5 rounded-full line-clamp-1">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+                            <span className="text-[11px] font-bold text-[#FF5500] bg-[#FFF0EA] px-2 py-0.5 rounded-full line-clamp-1 min-w-0">
                               {item.courseTitle || "Course Track"}
                             </span>
-                            <span className="text-xs font-semibold text-[#64748B]">
+                            <span className="text-xs font-semibold text-[#64748B] shrink-0">
                               {item.scheduledTime}
                             </span>
                           </div>
@@ -527,7 +527,7 @@ export default function StudentLiveClasses() {
                           </p>
                         </div>
 
-                        <div className="pt-2 border-t border-gray-200 flex items-center justify-between gap-2">
+                        <div className="pt-2 border-t border-gray-200 flex flex-wrap items-center justify-between gap-2">
                           {timing.isActive && joinUrl ? (
                             <>
                               <a
@@ -578,7 +578,7 @@ export default function StudentLiveClasses() {
           </div>
 
           {/* BOTTOM SECTION: ALL SCHEDULED CLASSES & FILTER (FULL WIDTH) */}
-          <div className="w-full bg-white border border-[#E2E8F0] rounded-[20px] p-5 sm:p-7 shadow-sm flex flex-col gap-5">
+          <div className="w-full bg-white border border-[#E2E8F0] rounded-[20px] p-4 sm:p-7 shadow-sm flex flex-col gap-5 min-w-0">
             {/* Search & Course Filter */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
               <div className="flex-1 relative">
@@ -620,8 +620,8 @@ export default function StudentLiveClasses() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-1">
-              <h2 className="text-lg sm:text-xl font-bold text-[#0F172A] tracking-tight">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <h2 className="text-lg sm:text-xl font-bold text-[#0F172A] tracking-tight min-w-0">
                 {filterByDate
                   ? `Live Classes on ${formatReadableDate(selectedDateStr)}`
                   : "All Scheduled Live Classes"}
@@ -640,7 +640,7 @@ export default function StudentLiveClasses() {
                   return (
                     <div
                       key={item.id}
-                      className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[18px] p-5 sm:p-6 shadow-2xs hover:border-[#FFB799] transition-all flex flex-col gap-4"
+                      className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[18px] p-4 sm:p-6 shadow-2xs hover:border-[#FFB799] transition-all flex flex-col gap-4"
                     >
                       {/* Top Row: Course Tag & Status */}
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -723,7 +723,7 @@ export default function StudentLiveClasses() {
                           {joinUrl && (
                             <button
                               onClick={() => copyCred(joinUrl, item.id)}
-                              className="text-xs font-bold text-[#475569] hover:text-[#0F172A] flex items-center gap-1.5 bg-[#F8FAFC] border border-[#CBD5E1] px-3 py-1.5 rounded-lg shadow-xs cursor-pointer ml-auto sm:ml-0"
+                              className="w-full sm:w-auto justify-center text-xs font-bold text-[#475569] hover:text-[#0F172A] flex items-center gap-1.5 bg-[#F8FAFC] border border-[#CBD5E1] px-3 py-2 sm:py-1.5 rounded-lg shadow-xs cursor-pointer"
                             >
                               {copiedId === item.id ? (
                                 <Check size={13} className="text-[#10B981]" />

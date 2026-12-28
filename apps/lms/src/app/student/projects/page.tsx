@@ -237,9 +237,9 @@ export default function StudentProjectsPage() {
                             </span>
                           </div>
 
-                          <div className="flex items-center justify-between text-xs text-[#64748b]">
-                            <span className="truncate">{p.courseTitle}</span>
-                            {p.dueDate && <span>Due: {p.dueDate}</span>}
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748b]">
+                            <span className="truncate min-w-0">{p.courseTitle}</span>
+                            {p.dueDate && <span className="shrink-0">Due: {p.dueDate}</span>}
                           </div>
                         </div>
                       );
@@ -294,9 +294,9 @@ export default function StudentProjectsPage() {
                             href={selectedProject.pdfUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="bg-[#fff0ea] hover:bg-[#ffe5dc] border border-[#ff4d00]/30 text-[#ff4d00] text-xs sm:text-sm font-bold py-2.5 px-4 rounded-lg inline-flex items-center gap-2 transition-all"
+                            className="w-full sm:w-auto justify-center text-center bg-[#fff0ea] hover:bg-[#ffe5dc] border border-[#ff4d00]/30 text-[#ff4d00] text-xs sm:text-sm font-bold py-2.5 px-4 rounded-lg inline-flex items-center gap-2 transition-all"
                           >
-                            <Download size={16} />
+                            <Download size={16} className="shrink-0" />
                             <span>Download / View Project PDF</span>
                           </a>
                         </div>
@@ -379,10 +379,10 @@ export default function StudentProjectsPage() {
                               href={selectedProject.submission.repoUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-xs font-bold text-[#ff4d00] hover:underline flex items-center gap-1.5 truncate"
+                              className="text-xs font-bold text-[#ff4d00] hover:underline flex items-center gap-1.5 min-w-0 max-w-full"
                             >
-                              <ExternalLink size={13} />
-                              <span>{selectedProject.submission.repoUrl}</span>
+                              <ExternalLink size={13} className="shrink-0" />
+                              <span className="truncate">{selectedProject.submission.repoUrl}</span>
                             </a>
                           </div>
                         )}
@@ -450,8 +450,8 @@ export default function StudentProjectsPage() {
                               <Upload size={18} />
                             </div>
                             {submissionPdf ? (
-                              <div className="flex flex-col items-center">
-                                <span className="text-xs font-bold text-[#0f172a]">
+                              <div className="flex flex-col items-center max-w-full min-w-0">
+                                <span className="text-xs font-bold text-[#0f172a] break-all max-w-full">
                                   {submissionPdf.name}
                                 </span>
                                 <span className="text-[11px] text-[#64748b]">
@@ -459,8 +459,8 @@ export default function StudentProjectsPage() {
                                 </span>
                               </div>
                             ) : selectedProject.submission?.submissionPdfUrl ? (
-                              <div className="flex flex-col items-center">
-                                <span className="text-xs font-bold text-emerald-700">
+                              <div className="flex flex-col items-center max-w-full min-w-0">
+                                <span className="text-xs font-bold text-emerald-700 break-all max-w-full">
                                   Previously Uploaded: {selectedProject.submission.submissionPdfName || "Project.pdf"}
                                 </span>
                                 <span className="text-[11px] text-[#64748b]">
