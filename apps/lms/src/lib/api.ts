@@ -1253,11 +1253,12 @@ export const getStudentSupportTickets = async () => {
 };
 
 export const createStudentSupportTicket = async (ticketData: {
-  subject: string;
+  subject?: string;
   description: string;
   courseName?: string;
   category?: string;
   priority?: string;
+  directToAdmin?: boolean;
 }) => {
   const res = await fetchWithAuth('/student/support/tickets', {
     method: 'POST',

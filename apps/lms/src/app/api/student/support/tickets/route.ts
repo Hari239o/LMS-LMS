@@ -126,17 +126,26 @@ export async function POST(req: Request) {
     const {
       subject,
       description,
+      message,
       courseName,
       category,
       priority = 'MEDIUM',
+      directToAdmin = true,
     } = body;
 
-    if (!String(subject || '').trim() || !String(description || '').trim()) {
+    const cleanDescription = String(description || message || '').trim();
+    if (!cleanDescription) {
       return NextResponse.json(
-        { error: 'Subject and problem description are required' },
+        { error: 'Please enter your message or issue description' },
         { status: 400 }
       );
     }
+
+    const rawSubject = String(subject || '').trim();
+    const firstLine = cleanDescription.split(/\r?\n/)[0].trim();
+    const cleanSubject =
+      rawSubject ||
+      (firstLine.length > 72 ? `${firstLine.slice(0, 69).trim()}...` : firstLine);
 
     const db = await getDb();
 
@@ -154,10 +163,8 @@ export async function POST(req: Request) {
       '';
 
     const now = Date.now();
-    const cleanCourse = String(courseName || '').trim() || 'General LMS Platform';
-    const cleanCategory = String(category || '').trim() || 'Video playback';
-    const cleanSubject = String(subject).trim();
-    const cleanDescription = String(description).trim();
+    const cleanCourse = String(courseName || '').trim() || 'Direct Admin Support';
+    const cleanCategory = String(category || '').trim() || 'Admin Support';
 
     const newTicket = {
       ticketId,
@@ -169,6 +176,7 @@ export async function POST(req: Request) {
       subject: cleanSubject,
       description: cleanDescription,
       priority: normalizePriority(priority),
+      target: 'ADMIN',
       status: 'Open',
       createdAt: now,
       updatedAt: now,
@@ -186,23 +194,24 @@ export async function POST(req: Request) {
 
     const insertResult = await db.collection('support_tickets').insertOne({ ...newTicket });
 
-    // Mirror cleanly to mentor_student_issues so mentors also see course-related issues
-    await db
-      .collection('mentor_student_issues')
-      .insertOne({
-        ...newTicket,
-        supportTicketId: insertResult.insertedId.toString(),
-        title: cleanSubject,
-        student: studentDisplayName,
-        course: cleanCourse,
-        reportedTime: new Date(now).toLocaleString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
-      })
-      .catch(() => {});
+    if (!directToAdmin) {
+      await db
+        .collection('mentor_student_issues')
+        .insertOne({
+          ...newTicket,
+          supportTicketId: insertResult.insertedId.toString(),
+          title: cleanSubject,
+          student: studentDisplayName,
+          course: cleanCourse,
+          reportedTime: new Date(now).toLocaleString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+        })
+        .catch(() => {});
+    }
 
     return NextResponse.json({
       success: true,

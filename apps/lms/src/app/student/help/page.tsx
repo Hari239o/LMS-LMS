@@ -14,7 +14,6 @@ import {
   Menu,
   Bell,
   CheckCircle,
-  Clock,
   RefreshCw,
   Send,
   MessageSquare,
@@ -22,8 +21,8 @@ import {
   X,
   RotateCcw,
   AlertCircle,
-  Sparkles,
   ExternalLink,
+  ShieldCheck,
 } from "lucide-react";
 
 interface TicketReply {
@@ -62,41 +61,6 @@ interface NotificationItem {
   read: boolean;
 }
 
-const CATEGORY_OPTIONS = [
-  { value: "Video playback", label: "Video playback error" },
-  { value: "Curriculum & Notes", label: "Curriculum & Notes access" },
-  { value: "Assignment Submission", label: "Assignment submission failure" },
-  { value: "Live Class Access", label: "Live class or meeting link" },
-  { value: "Account & Permissions", label: "Account permissions / Login" },
-  { value: "Other Technical Issue", label: "Other technical problem" },
-];
-
-const QUICK_TIPS_BY_CATEGORY: Record<string, string[]> = {
-  "Video playback": [
-    "Switch video quality or pause browser ad-blockers that block media streams.",
-    "Include the exact lesson title and timestamp where playback stops.",
-  ],
-  "Curriculum & Notes": [
-    "Click Refresh on My Courses if a newly assigned batch or folder was just added.",
-    "Mention the course track and batch name so admin can verify access right away.",
-  ],
-  "Assignment Submission": [
-    "Ensure uploaded files match allowed size/format and check your internet connection.",
-    "Include the assignment title and any error message displayed.",
-  ],
-  "Live Class Access": [
-    "Verify the scheduled date/time in your Dashboard calendar and check pop-up permissions.",
-    "Paste the session title if the meeting link shows expired or invalid.",
-  ],
-  "Account & Permissions": [
-    "Log out and sign back in if an admin recently updated your course enrollments.",
-    "Specify your registered email address for faster verification.",
-  ],
-  "Other Technical Issue": [
-    "Describe what happened vs. what you expected along with browser/device details.",
-  ],
-};
-
 function isResolvedStatus(status?: string): boolean {
   const s = (status || "").toUpperCase();
   return s === "RESOLVED" || s === "SOLVED";
@@ -115,30 +79,22 @@ function getStatusBadgeInfo(status?: string) {
   if (s === "IN PROGRESS" || s === "IN_PROGRESS") {
     return {
       label: "Admin Replied",
-      detailLabel: "In Progress · Support Replied",
+      detailLabel: "In Progress · Admin Replied",
       pillClass: "bg-amber-100 text-amber-800 border border-amber-200",
       dotClass: "bg-amber-500",
-    };
-  }
-  if (s === "WAITING") {
-    return {
-      label: "Mentor Replied",
-      detailLabel: "Waiting on You · Mentor Replied",
-      pillClass: "bg-indigo-100 text-indigo-700 border border-indigo-200",
-      dotClass: "bg-indigo-500",
     };
   }
   if (s === "ESCALATED") {
     return {
       label: "Escalated",
-      detailLabel: "Escalated to Admin",
+      detailLabel: "Priority Admin Review",
       pillClass: "bg-purple-100 text-purple-700 border border-purple-200",
       dotClass: "bg-purple-500",
     };
   }
   return {
-    label: "Open",
-    detailLabel: "Open · Awaiting Review",
+    label: "Sent to Admin",
+    detailLabel: "Open · Sent to Admin",
     pillClass: "bg-blue-100 text-blue-700 border border-blue-200",
     dotClass: "bg-blue-500",
   };
@@ -148,14 +104,12 @@ export default function StudentSupport() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"all" | "open" | "resolved">("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [priorityFilter, setPriorityFilter] = useState("ALL");
 
   // Real tickets state
   const [tickets, setTickets] = useState<StudentTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<StudentTicket | null>(null);
-  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
 
   // Notifications state
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -163,15 +117,8 @@ export default function StudentSupport() {
   const [showNotifications, setShowNotifications] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
 
-  // New Ticket Form State
-  const [enrolledCourseOptions, setEnrolledCourseOptions] = useState<string[]>([]);
-  const [coursesLoading, setCoursesLoading] = useState(true);
-  const [subject, setSubject] = useState("");
-  const [description, setDescription] = useState("");
-  const [courseName, setCourseName] = useState("General LMS Platform");
-  const courseTouchedRef = useRef(false);
-  const [category, setCategory] = useState("Video playback");
-  const [priority, setPriority] = useState("MEDIUM");
+  // Simple direct-to-admin text ticket state
+  const [ticketMessage, setTicketMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; type: "success" | "error" } | null>(null);
@@ -225,68 +172,47 @@ export default function StudentSupport() {
     }
   };
 
-  const loadCourses = useCallback(async () => {
-    try {
-      const res = await fetchWithAuth("/student/dashboard");
-      if (!res.ok) return;
-      const dash = await res.json();
-      if (!dash || !Array.isArray(dash.enrolledCourses)) return;
-      const titles = Array.from(
-        new Set(
-          dash.enrolledCourses
-            .map((c: { title?: string }) => (c.title || "").trim())
-            .filter(Boolean)
-        )
-      ) as string[];
-      setEnrolledCourseOptions(titles);
-      if (titles.length > 0 && !courseTouchedRef.current) {
-        setCourseName((prev) => (prev === "General LMS Platform" ? titles[0] : prev));
+  const loadTickets = useCallback(
+    async (isManual = false, silent = false) => {
+      try {
+        if (isManual) setRefreshing(true);
+        else if (!silent) setLoading(true);
+
+        const data = await getStudentSupportTickets();
+        const list = Array.isArray(data) ? (data as StudentTicket[]) : [];
+        setTickets(list);
+
+        setSelectedTicket((prev) => {
+          if (!prev) return list[0] || null;
+          const updated = list.find(
+            (t) => (t.id && t.id === prev.id) || (t.ticketId && t.ticketId === prev.ticketId)
+          );
+          return updated || list[0] || null;
+        });
+      } catch (err) {
+        console.error("Failed to load student tickets:", err);
+        if (isManual) {
+          showToast("Could not refresh tickets. Please check your connection.", "error");
+        }
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
       }
-    } catch {
-      // ignore
-    } finally {
-      setCoursesLoading(false);
-    }
-  }, []);
+    },
+    [showToast]
+  );
 
-  const loadTickets = useCallback(async (isManual = false, silent = false) => {
-    try {
-      if (isManual) setRefreshing(true);
-      else if (!silent) setLoading(true);
-
-      const data = await getStudentSupportTickets();
-      const list = Array.isArray(data) ? (data as StudentTicket[]) : [];
-      setTickets(list);
-      setLastSyncedAt(Date.now());
-
-      setSelectedTicket((prev) => {
-        if (!prev) return list[0] || null;
-        const updated = list.find(
-          (t) => (t.id && t.id === prev.id) || (t.ticketId && t.ticketId === prev.ticketId)
-        );
-        return updated || list[0] || null;
-      });
-    } catch (err) {
-      console.error("Failed to load student tickets:", err);
-      if (isManual) {
-        showToast("Could not refresh tickets. Please check your connection.", "error");
-      }
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [showToast]);
-
-  const refreshAll = useCallback((isManual = false) => {
-    loadTickets(isManual, !isManual);
-    loadNotifications();
-    loadCourses();
-  }, [loadTickets, loadNotifications, loadCourses]);
+  const refreshAll = useCallback(
+    (isManual = false) => {
+      loadTickets(isManual, !isManual);
+      loadNotifications();
+    },
+    [loadTickets, loadNotifications]
+  );
 
   useEffect(() => {
     loadTickets(false, false);
     loadNotifications();
-    loadCourses();
 
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") {
@@ -298,7 +224,6 @@ export default function StudentSupport() {
     const handleFocus = () => {
       loadTickets(false, true);
       loadNotifications();
-      loadCourses();
     };
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
@@ -324,7 +249,7 @@ export default function StudentSupport() {
       document.removeEventListener("visibilitychange", handleVisibility);
       if (channel) channel.close();
     };
-  }, [loadTickets, loadNotifications, loadCourses]);
+  }, [loadTickets, loadNotifications]);
 
   // Close notification popover on outside click
   useEffect(() => {
@@ -339,28 +264,32 @@ export default function StudentSupport() {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, [showNotifications]);
 
-  const handleSubmitTicket = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitTicketMessage = async () => {
     setFormError(null);
+    const trimmed = ticketMessage.trim();
 
-    if (!subject.trim() || !description.trim()) {
-      setFormError("Please enter both a subject and problem description.");
+    if (!trimmed) {
+      setFormError("Please enter your message to raise a ticket.");
       return;
     }
 
     try {
       setSubmitting(true);
+      const firstLine = trimmed.split(/\r?\n/)[0].trim();
+      const autoSubject =
+        firstLine.length > 72 ? `${firstLine.slice(0, 69).trim()}...` : firstLine;
+
       const res = await createStudentSupportTicket({
-        subject: subject.trim(),
-        description: description.trim(),
-        courseName,
-        category,
-        priority,
+        subject: autoSubject,
+        description: trimmed,
+        courseName: "Direct Admin Support",
+        category: "Admin Support",
+        priority: "MEDIUM",
+        directToAdmin: true,
       });
 
-      showToast(`Ticket ${res.ticket?.ticketId || "created"} submitted to Support!`);
-      setSubject("");
-      setDescription("");
+      showToast(`Ticket ${res.ticket?.ticketId || "created"} sent directly to Admin!`);
+      setTicketMessage("");
 
       if (activeTab === "resolved") {
         setActiveTab("open");
@@ -372,12 +301,17 @@ export default function StudentSupport() {
       broadcastUpdate();
       await loadTickets(true, true);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to submit support ticket.";
+      const msg = err instanceof Error ? err.message : "Failed to submit ticket.";
       setFormError(msg);
       showToast(msg, "error");
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleSubmitTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitTicketMessage();
   };
 
   const handleSendFollowUpReply = async () => {
@@ -403,12 +337,12 @@ export default function StudentSupport() {
         );
       }
 
-      showToast("Your follow-up message was sent!");
+      showToast("Your message was sent to Admin!");
       broadcastUpdate();
       await loadTickets(false, true);
       setTimeout(() => threadEndRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to send follow-up reply.";
+      const msg = err instanceof Error ? err.message : "Failed to send message.";
       showToast(msg, "error");
     } finally {
       setSendingReply(false);
@@ -465,22 +399,15 @@ export default function StudentSupport() {
       if (activeTab === "open" && resolved) return false;
       if (activeTab === "resolved" && !resolved) return false;
 
-      if (priorityFilter !== "ALL" && (t.priority || "MEDIUM").toUpperCase() !== priorityFilter) {
-        return false;
-      }
-
       if (!q) return true;
       return (
         (t.ticketId || "").toLowerCase().includes(q) ||
         (t.subject || "").toLowerCase().includes(q) ||
-        (t.description || "").toLowerCase().includes(q) ||
-        (t.courseName || "").toLowerCase().includes(q) ||
-        (t.category || "").toLowerCase().includes(q)
+        (t.description || "").toLowerCase().includes(q)
       );
     });
-  }, [tickets, activeTab, priorityFilter, searchQuery]);
+  }, [tickets, activeTab, searchQuery]);
 
-  // Keep selectedTicket synchronized with current filter if possible
   const activeTicket = useMemo(() => {
     if (!selectedTicket) return filteredTickets[0] || null;
     const exact = tickets.find(
@@ -500,15 +427,12 @@ export default function StudentSupport() {
     );
   }, [activeTicket]);
 
-  const activeCategoryTips =
-    QUICK_TIPS_BY_CATEGORY[category] || QUICK_TIPS_BY_CATEGORY["Other Technical Issue"];
-
   return (
     <div className="h-screen h-[100dvh] w-full max-w-full overflow-hidden bg-[#F8FAFC] font-outfit flex">
       <Sidebar role="student" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
       <main className="flex-1 lg:ml-[260px] flex flex-col h-full overflow-y-auto overflow-x-hidden custom-scrollbar w-full min-w-0 pb-24 lg:pb-8">
-        {/* Top Header aligned to h-20 */}
+        {/* Top Header */}
         <header className="px-4 lg:px-8 h-16 sm:h-20 shrink-0 flex justify-between items-center gap-2 bg-white/90 backdrop-blur-md sticky top-0 z-20 border-b border-[#E2E8F0]">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
             <button
@@ -519,11 +443,9 @@ export default function StudentSupport() {
               <Menu size={22} />
             </button>
             <div className="flex flex-col min-w-0 flex-1">
-              <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                <h1 className="text-lg sm:text-xl lg:text-2xl font-extrabold text-[#0F172A] tracking-tight truncate">
-                  Support &amp; Help Center
-                </h1>
-              </div>
+              <h1 className="text-lg sm:text-xl lg:text-2xl font-extrabold text-[#0F172A] tracking-tight truncate">
+                Support &amp; Help Center
+              </h1>
             </div>
           </div>
 
@@ -537,12 +459,12 @@ export default function StudentSupport() {
               <RefreshCw size={16} className={refreshing ? "animate-spin text-[#FF5500]" : ""} />
             </button>
 
-            {/* Working Live Notification Bell */}
+            {/* Live Notification Bell */}
             <div className="relative" ref={notifRef}>
               <button
                 onClick={() => setShowNotifications((v) => !v)}
                 className="w-10 h-10 bg-white rounded-full flex items-center justify-center border border-[#E2E8F0] shadow-xs text-gray-600 hover:text-gray-900 transition-colors relative cursor-pointer"
-                title="Support & LMS notifications"
+                title="Admin & LMS notifications"
                 aria-label="View notifications"
               >
                 <Bell size={18} />
@@ -575,7 +497,7 @@ export default function StudentSupport() {
                   <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 custom-scrollbar">
                     {notifications.length === 0 ? (
                       <div className="p-6 text-center text-xs text-slate-400">
-                        No notifications yet. Ticket replies will appear here automatically.
+                        No notifications yet. Admin replies will appear here automatically.
                       </div>
                     ) : (
                       notifications.map((n) => (
@@ -632,13 +554,72 @@ export default function StudentSupport() {
           </div>
         )}
 
-        <div className="p-4 lg:p-8 flex flex-col gap-6 w-full max-w-[1500px] mx-auto">
-          {/* Tabs + Dynamic Search & Priority Filter Bar */}
+        <div className="p-4 lg:p-8 flex flex-col gap-6 w-full max-w-[1440px] mx-auto">
+          {/* NEW CLEAN PATTERN: Single Text-Type Quick Raise Ticket to Admin */}
+          <form
+            onSubmit={handleSubmitTicket}
+            className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 sm:p-6 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="text-base sm:text-lg font-extrabold text-[#0F172A]">
+                  Raise a Ticket to Admin
+                </h2>
+                <p className="text-xs text-[#64748B]">
+                  Just write your message or issue below — it goes directly to the Admin team.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full shrink-0">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Direct to Admin</span>
+              </span>
+            </div>
+
+            {formError && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
+              <div className="flex-1 min-w-0">
+                <label htmlFor="direct-ticket-message" className="sr-only">
+                  Ticket message for Admin
+                </label>
+                <textarea
+                  id="direct-ticket-message"
+                  rows={3}
+                  value={ticketMessage}
+                  onChange={(e) => setTicketMessage(e.target.value)}
+                  onKeyDown={(e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                      e.preventDefault();
+                      submitTicketMessage();
+                    }
+                  }}
+                  placeholder="Type your issue, question, or request directly to Admin..."
+                  className="w-full p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#FF5500] focus:bg-white rounded-xl text-sm sm:text-xs text-[#0F172A] placeholder:text-slate-400 outline-none transition-colors resize-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting || !ticketMessage.trim()}
+                className="w-full sm:w-auto px-5 py-3 sm:py-3.5 bg-[#FF5500] hover:bg-[#E64D00] text-white rounded-xl text-xs sm:text-sm font-bold transition-colors shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap min-h-[44px]"
+              >
+                <Send className="w-4 h-4" />
+                <span>{submitting ? "Sending..." : "Send to Admin"}</span>
+              </button>
+            </div>
+          </form>
+
+          {/* Status Tabs + Search Filter */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#E2E8F0] pb-2">
-            <div className="flex gap-4 sm:gap-8 overflow-x-auto no-scrollbar">
+            <div className="flex gap-5 sm:gap-8 overflow-x-auto no-scrollbar">
               <button
                 onClick={() => setActiveTab("all")}
-                className={`py-2 px-1 border-b-2 text-sm font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                className={`py-2 px-1 border-b-2 text-sm font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                   activeTab === "all"
                     ? "border-[#FF5500] text-[#FF5500]"
                     : "border-transparent text-gray-500 hover:text-gray-800"
@@ -648,7 +629,7 @@ export default function StudentSupport() {
               </button>
               <button
                 onClick={() => setActiveTab("open")}
-                className={`py-2 px-1 border-b-2 text-sm font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                className={`py-2 px-1 border-b-2 text-sm font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                   activeTab === "open"
                     ? "border-[#FF5500] text-[#FF5500]"
                     : "border-transparent text-gray-500 hover:text-gray-800"
@@ -658,7 +639,7 @@ export default function StudentSupport() {
               </button>
               <button
                 onClick={() => setActiveTab("resolved")}
-                className={`py-2 px-1 border-b-2 text-sm font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                className={`py-2 px-1 border-b-2 text-sm font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                   activeTab === "resolved"
                     ? "border-[#FF5500] text-[#FF5500]"
                     : "border-transparent text-gray-500 hover:text-gray-800"
@@ -668,249 +649,145 @@ export default function StudentSupport() {
               </button>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
-              <div className="relative flex-1 md:w-64 min-w-0">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search ticket ID, subject, course..."
-                  className="w-full pl-8 pr-7 py-2 bg-white border border-[#E2E8F0] focus:border-[#FF5500] rounded-xl text-xs text-[#0F172A] outline-none"
-                />
-                {searchQuery && (
-                  <button
-                    onClick={() => setSearchQuery("")}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                    aria-label="Clear search"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <select
-                value={priorityFilter}
-                onChange={(e) => setPriorityFilter(e.target.value)}
-                className="px-3 py-2 bg-white border border-[#E2E8F0] focus:border-[#FF5500] rounded-xl text-xs font-semibold text-[#475569] outline-none cursor-pointer"
-                aria-label="Filter by priority"
-              >
-                <option value="ALL">All Priorities</option>
-                <option value="HIGH">High</option>
-                <option value="MEDIUM">Medium</option>
-                <option value="LOW">Low</option>
-              </select>
+            <div className="relative w-full md:w-72 min-w-0">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search tickets by ID or message..."
+                className="w-full pl-8 pr-8 py-2 bg-white border border-[#E2E8F0] focus:border-[#FF5500] rounded-xl text-xs text-[#0F172A] outline-none"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="flex flex-col xl:flex-row gap-6">
-            {/* Left Content - Dynamic History and Selected Ticket Thread */}
-            <div className="flex-1 flex flex-col gap-6 min-w-0">
-              {/* Ticket History Table & Mobile Card List */}
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 sm:p-6">
-                <div className="flex flex-wrap items-center justify-between mb-4 gap-2">
-                  <div className="min-w-0 flex-1">
-                    <h2 className="text-base sm:text-lg font-bold text-[#0F172A]">Ticket history</h2>
-                    <p className="text-xs text-[#64748B] sm:truncate">
-                      Submit inquiries and view responses from mentors &amp; support
-                    </p>
-                  </div>
-                  <span className="text-xs font-bold text-[#FF5500] bg-[#FFF4ED] px-2.5 py-1 rounded-lg shrink-0">
-                    {filteredTickets.length} {filteredTickets.length === 1 ? "ticket" : "tickets"}
-                  </span>
+          {/* Ticket History + Live Admin Conversation Split */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            {/* Ticket History List */}
+            <div className="xl:col-span-5 bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 sm:p-5 min-w-0">
+              <div className="flex flex-wrap items-center justify-between mb-4 gap-2">
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-base sm:text-lg font-bold text-[#0F172A]">Ticket history</h2>
+                  <p className="text-xs text-[#64748B]">
+                    Your direct support messages &amp; Admin responses
+                  </p>
                 </div>
-
-                {loading ? (
-                  <div className="py-12 text-center text-xs text-slate-400 flex flex-col items-center gap-2">
-                    <RefreshCw className="w-5 h-5 animate-spin text-[#FF5500]" />
-                    <span>Loading your live tickets...</span>
-                  </div>
-                ) : tickets.length === 0 ? (
-                  <div className="py-12 text-center space-y-2 border border-dashed border-[#E2E8F0] rounded-xl px-4">
-                    <MessageSquare className="w-8 h-8 text-slate-300 mx-auto" />
-                    <p className="text-xs font-bold text-slate-600">No tickets found</p>
-                    <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
-                      Use the form below or on the right to submit an inquiry to the admin and support team.
-                    </p>
-                  </div>
-                ) : filteredTickets.length === 0 ? (
-                  <div className="py-10 text-center space-y-3 border border-dashed border-[#E2E8F0] rounded-xl px-4">
-                    <MessageSquare className="w-7 h-7 text-slate-300 mx-auto" />
-                    <p className="text-xs font-bold text-slate-600">No matching tickets</p>
-                    <button
-                      onClick={() => {
-                        setSearchQuery("");
-                        setPriorityFilter("ALL");
-                        setActiveTab("all");
-                      }}
-                      className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-bold text-slate-700 cursor-pointer"
-                    >
-                      Reset Filters
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    {/* Mobile Card List (< md) */}
-                    <div className="md:hidden space-y-2.5 max-h-[340px] overflow-y-auto custom-scrollbar pr-0.5">
-                      {filteredTickets.map((t) => {
-                        const isSelected =
-                          activeTicket?.id === t.id || activeTicket?.ticketId === t.ticketId;
-                        const badge = getStatusBadgeInfo(t.status);
-                        const msgCount = Math.max(1, (t.replies || []).length);
-                        return (
-                          <div
-                            key={t.id || t.ticketId}
-                            onClick={() => {
-                              setSelectedTicket(t);
-                              setTimeout(
-                                () => ticketDetailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
-                                50
-                              );
-                            }}
-                            className={`p-3.5 rounded-xl border transition-all cursor-pointer space-y-2 ${
-                              isSelected
-                                ? "bg-[#FFF4ED] border-[#FF5500]"
-                                : "bg-[#F8FAFC] border-[#E2E8F0] hover:bg-white"
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0 flex-1">
-                                <p className="text-xs font-bold text-[#0F172A] truncate">{t.subject}</p>
-                                <p className="text-[10px] font-mono text-[#64748B] mt-0.5">
-                                  {t.ticketId} · {msgCount} {msgCount === 1 ? "msg" : "msgs"}
-                                </p>
-                              </div>
-                              <span
-                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 shrink-0 ${badge.pillClass}`}
-                              >
-                                <span className={`w-1.5 h-1.5 rounded-full ${badge.dotClass}`} />
-                                {badge.label}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                              <span className="truncate">{t.courseName || "General LMS Platform"}</span>
-                              <div className="flex items-center gap-2 shrink-0">
-                                <span
-                                  className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                                    t.priority === "HIGH"
-                                      ? "bg-red-100 text-red-700"
-                                      : t.priority === "LOW"
-                                      ? "bg-slate-200 text-slate-700"
-                                      : "bg-amber-100 text-amber-700"
-                                  }`}
-                                >
-                                  {t.priority}
-                                </span>
-                                <span className="text-[10px] text-slate-400">
-                                  {new Date(t.updatedAt || t.createdAt).toLocaleDateString("en-US", {
-                                    month: "short",
-                                    day: "numeric",
-                                  })}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Desktop Table (>= md) */}
-                    <div className="hidden md:block overflow-x-auto max-h-[320px] overflow-y-auto custom-scrollbar">
-                      <table className="w-full text-sm text-left">
-                        <thead className="bg-[#F8FAFC] text-[11px] text-[#64748B] font-bold border-b border-[#E2E8F0] uppercase tracking-wider sticky top-0 z-10">
-                          <tr>
-                            <th className="py-2.5 px-3 rounded-tl-lg">Ticket ID / Subject</th>
-                            <th className="py-2.5 px-3">Course</th>
-                            <th className="py-2.5 px-3">Priority</th>
-                            <th className="py-2.5 px-3">Status</th>
-                            <th className="py-2.5 px-3 rounded-tr-lg">Updated</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {filteredTickets.map((t) => {
-                            const isSelected =
-                              activeTicket?.id === t.id || activeTicket?.ticketId === t.ticketId;
-                            const badge = getStatusBadgeInfo(t.status);
-                            const msgCount = Math.max(1, (t.replies || []).length);
-                            return (
-                              <tr
-                                key={t.id || t.ticketId}
-                                onClick={() => setSelectedTicket(t)}
-                                className={`cursor-pointer transition-colors ${
-                                  isSelected ? "bg-[#FFF4ED]" : "hover:bg-slate-50"
-                                }`}
-                              >
-                                <td className="py-3 px-3">
-                                  <p className="font-bold text-[#0F172A] truncate max-w-[210px]">
-                                    {t.subject}
-                                  </p>
-                                  <div className="flex items-center gap-2 mt-0.5">
-                                    <span className="text-[10px] font-mono text-[#64748B]">
-                                      {t.ticketId}
-                                    </span>
-                                    <span className="text-[10px] text-slate-400">
-                                      · {msgCount} {msgCount === 1 ? "msg" : "msgs"}
-                                    </span>
-                                  </div>
-                                </td>
-                                <td className="py-3 px-3 text-xs text-[#475569] truncate max-w-[160px]">
-                                  {t.courseName || "General LMS Platform"}
-                                </td>
-                                <td className="py-3 px-3">
-                                  <span
-                                    className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                                      t.priority === "HIGH"
-                                        ? "bg-red-100 text-red-700"
-                                        : t.priority === "LOW"
-                                        ? "bg-slate-100 text-slate-700"
-                                        : "bg-amber-100 text-amber-700"
-                                    }`}
-                                  >
-                                    {t.priority}
-                                  </span>
-                                </td>
-                                <td className="py-3 px-3">
-                                  <span
-                                    className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5 whitespace-nowrap ${badge.pillClass}`}
-                                  >
-                                    <span className={`w-1.5 h-1.5 rounded-full ${badge.dotClass}`} />
-                                    {badge.label}
-                                  </span>
-                                </td>
-                                <td className="py-3 px-3 text-xs text-slate-400 whitespace-nowrap">
-                                  {new Date(t.updatedAt || t.createdAt).toLocaleDateString("en-US", {
-                                    month: "short",
-                                    day: "numeric",
-                                  })}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  </>
-                )}
+                <span className="text-xs font-bold text-[#FF5500] bg-[#FFF4ED] px-2.5 py-1 rounded-lg shrink-0">
+                  {filteredTickets.length} {filteredTickets.length === 1 ? "ticket" : "tickets"}
+                </span>
               </div>
 
-              {/* Dynamic Conversation Detail Card */}
-              {activeTicket && (
-                <div ref={ticketDetailRef} className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 sm:p-6 space-y-5">
+              {loading ? (
+                <div className="py-12 text-center text-xs text-slate-400 flex flex-col items-center gap-2">
+                  <RefreshCw className="w-5 h-5 animate-spin text-[#FF5500]" />
+                  <span>Loading your tickets...</span>
+                </div>
+              ) : tickets.length === 0 ? (
+                <div className="py-12 text-center space-y-2 border border-dashed border-[#E2E8F0] rounded-xl px-4">
+                  <MessageSquare className="w-8 h-8 text-slate-300 mx-auto" />
+                  <p className="text-xs font-bold text-slate-600">No tickets raised yet</p>
+                  <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
+                    Type your message in the box above and click Send to Admin to raise a ticket.
+                  </p>
+                </div>
+              ) : filteredTickets.length === 0 ? (
+                <div className="py-10 text-center space-y-3 border border-dashed border-[#E2E8F0] rounded-xl px-4">
+                  <MessageSquare className="w-7 h-7 text-slate-300 mx-auto" />
+                  <p className="text-xs font-bold text-slate-600">No matching tickets</p>
+                  <button
+                    onClick={() => {
+                      setSearchQuery("");
+                      setActiveTab("all");
+                    }}
+                    className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-bold text-slate-700 cursor-pointer"
+                  >
+                    Reset Search
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2.5 max-h-[340px] xl:max-h-[540px] overflow-y-auto custom-scrollbar pr-0.5">
+                  {filteredTickets.map((t) => {
+                    const isSelected =
+                      activeTicket?.id === t.id || activeTicket?.ticketId === t.ticketId;
+                    const badge = getStatusBadgeInfo(t.status);
+                    const msgCount = Math.max(1, (t.replies || []).length);
+                    return (
+                      <div
+                        key={t.id || t.ticketId}
+                        onClick={() => {
+                          setSelectedTicket(t);
+                          if (typeof window !== "undefined" && window.innerWidth < 1280) {
+                            setTimeout(
+                              () => ticketDetailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                              50
+                            );
+                          }
+                        }}
+                        className={`p-3.5 rounded-xl border transition-all cursor-pointer space-y-2 ${
+                          isSelected
+                            ? "bg-[#FFF4ED] border-[#FF5500]"
+                            : "bg-[#F8FAFC] border-[#E2E8F0] hover:bg-white"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs sm:text-sm font-bold text-[#0F172A] line-clamp-2 break-words">
+                              {t.description || t.subject}
+                            </p>
+                          </div>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 shrink-0 whitespace-nowrap ${badge.pillClass}`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${badge.dotClass}`} />
+                            {badge.label}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <span className="font-mono text-[10px] text-[#64748B]">
+                            {t.ticketId} · {msgCount} {msgCount === 1 ? "msg" : "msgs"}
+                          </span>
+                          <span className="text-[10px] text-slate-400">
+                            {new Date(t.updatedAt || t.createdAt).toLocaleDateString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                            })}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Active Admin Conversation Panel */}
+            <div ref={ticketDetailRef} className="xl:col-span-7 min-w-0">
+              {activeTicket ? (
+                <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 sm:p-6 space-y-5">
                   {(() => {
                     const badge = getStatusBadgeInfo(activeTicket.status);
                     const resolved = isResolvedStatus(activeTicket.status);
                     return (
                       <>
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 pb-4">
-                          <div className="min-w-0">
-                            <h2 className="text-lg sm:text-xl font-extrabold text-[#0F172A] tracking-tight break-words">
+                          <div className="min-w-0 flex-1">
+                            <h2 className="text-base sm:text-lg font-extrabold text-[#0F172A] tracking-tight break-words">
                               {activeTicket.subject}
                             </h2>
                             <p className="text-xs text-[#64748B] mt-1 font-mono break-words">
-                              {activeTicket.ticketId} · {activeTicket.courseName || "General LMS Platform"} · Category: {activeTicket.category || "General Support"}
+                              {activeTicket.ticketId} · Direct to Admin
                             </p>
                             <p className="text-[11px] text-slate-400 mt-0.5">
-                              Created {new Date(activeTicket.createdAt).toLocaleString()}
+                              Sent {new Date(activeTicket.createdAt).toLocaleString()}
                               {activeTicket.updatedAt && activeTicket.updatedAt !== activeTicket.createdAt
                                 ? ` · Updated ${new Date(activeTicket.updatedAt).toLocaleString()}`
                                 : ""}
@@ -918,17 +795,6 @@ export default function StudentSupport() {
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2 shrink-0">
-                            <span
-                              className={`text-[10px] font-bold px-2.5 py-1 rounded-md ${
-                                activeTicket.priority === "HIGH"
-                                  ? "bg-red-100 text-red-700"
-                                  : activeTicket.priority === "LOW"
-                                  ? "bg-slate-100 text-slate-700"
-                                  : "bg-amber-100 text-amber-700"
-                              }`}
-                            >
-                              {activeTicket.priority} Priority
-                            </span>
                             <span
                               className={`text-[11px] font-bold px-3 py-1 rounded-full inline-flex items-center gap-1.5 ${badge.pillClass}`}
                             >
@@ -943,7 +809,7 @@ export default function StudentSupport() {
                                 className="px-3 py-1 bg-white hover:bg-slate-50 border border-[#E2E8F0] rounded-lg text-[11px] font-bold text-[#0F172A] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                               >
                                 <RotateCcw className="w-3 h-3" />
-                                <span>{updatingStatus ? "Updating..." : "Reopen Ticket"}</span>
+                                <span>{updatingStatus ? "Updating..." : "Reopen"}</span>
                               </button>
                             ) : (
                               <button
@@ -959,12 +825,12 @@ export default function StudentSupport() {
                         </div>
 
                         {/* Thread messages list */}
-                        <div className="flex flex-col gap-3 max-h-[420px] overflow-y-auto custom-scrollbar pr-1">
+                        <div className="flex flex-col gap-3 max-h-[380px] overflow-y-auto custom-scrollbar pr-1">
                           {/* Student Initial Query */}
                           <div className="border border-slate-200 rounded-xl p-3.5 sm:p-4 bg-[#F8FAFC]">
                             <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
                               <span className="text-xs font-bold text-[#0F172A]">
-                                {activeTicket.studentName || "You"} (Initial Query)
+                                {activeTicket.studentName || "You"}
                               </span>
                               <span className="text-[10px] text-slate-400 font-mono">
                                 {new Date(activeTicket.createdAt).toLocaleString([], {
@@ -980,21 +846,18 @@ export default function StudentSupport() {
                             </p>
                           </div>
 
-                          {/* Subsequent Replies */}
+                          {/* Replies */}
                           {threadReplies.length > 0 ? (
                             threadReplies.map((r, idx) => {
                               const isAdmin =
                                 r.sender === "admin" ||
                                 (r.senderName && r.senderName.toLowerCase().includes("admin"));
-                              const isMentor = r.sender === "mentor";
                               return (
                                 <div
                                   key={r.id || idx}
                                   className={`border rounded-xl p-3.5 sm:p-4 ${
                                     isAdmin
                                       ? "border-emerald-200 bg-emerald-50/50"
-                                      : isMentor
-                                      ? "border-indigo-200 bg-indigo-50/50"
                                       : "border-slate-200 bg-[#F8FAFC]"
                                   }`}
                                 >
@@ -1002,28 +865,14 @@ export default function StudentSupport() {
                                     <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
                                       <span
                                         className={`text-xs font-bold ${
-                                          isAdmin
-                                            ? "text-emerald-800"
-                                            : isMentor
-                                            ? "text-indigo-800"
-                                            : "text-[#0F172A]"
+                                          isAdmin ? "text-emerald-800" : "text-[#0F172A]"
                                         }`}
                                       >
-                                        {r.senderName ||
-                                          (isAdmin
-                                            ? "GEONIXA Support Admin"
-                                            : isMentor
-                                            ? "Course Mentor"
-                                            : "You")}
+                                        {r.senderName || (isAdmin ? "GEONIXA Admin" : "You")}
                                       </span>
                                       {isAdmin && (
                                         <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-200/70 text-emerald-900">
                                           Admin
-                                        </span>
-                                      )}
-                                      {isMentor && (
-                                        <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-indigo-200/70 text-indigo-900">
-                                          Mentor
                                         </span>
                                       )}
                                     </div>
@@ -1048,7 +897,7 @@ export default function StudentSupport() {
                             <div className="border border-emerald-200 bg-emerald-50/50 rounded-xl p-3.5 sm:p-4">
                               <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
                                 <span className="text-xs font-bold text-emerald-800">
-                                  GEONIXA Support
+                                  GEONIXA Admin
                                 </span>
                                 <span className="text-[10px] text-slate-400 font-mono">
                                   Official Response
@@ -1058,27 +907,29 @@ export default function StudentSupport() {
                                 {activeTicket.reply}
                               </p>
                             </div>
-                          ) : null}
+                          ) : (
+                            <div className="p-4 bg-slate-50 border border-dashed border-slate-200 rounded-xl text-center text-xs text-slate-400">
+                              Sent directly to Admin. Responses will appear here automatically.
+                            </div>
+                          )}
 
                           {resolved && (
-                            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between gap-2 text-xs text-emerald-800 font-medium">
-                              <div className="flex items-center gap-2">
-                                <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
-                                <span>
-                                  This support ticket is resolved. Need more help on it? Reopen anytime.
-                                </span>
-                              </div>
+                            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-2 text-xs text-emerald-800 font-medium">
+                              <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+                              <span>
+                                This ticket is resolved. Reopen anytime if you need more help from Admin.
+                              </span>
                             </div>
                           )}
                           <div ref={threadEndRef} />
                         </div>
 
-                        {/* Send Follow-up reply */}
+                        {/* Follow-up reply */}
                         {!resolved && (
                           <div className="border border-slate-200 rounded-xl p-3.5 sm:p-4 bg-slate-50 space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <label className="block text-xs font-bold text-[#0F172A]">
-                                Reply to Support / Add Details
+                                Send follow-up message to Admin
                               </label>
                               <span className="hidden sm:inline text-[10px] text-slate-400">Ctrl+Enter to send</span>
                             </div>
@@ -1092,17 +943,17 @@ export default function StudentSupport() {
                                   handleSendFollowUpReply();
                                 }
                               }}
-                              placeholder="Add additional context, follow-up clarification, or error details..."
-                              className="w-full p-3 bg-white border border-[#E2E8F0] focus:border-[#FF5500] rounded-xl text-xs text-[#0F172A] outline-none transition-colors"
+                              placeholder="Write a follow-up message for Admin..."
+                              className="w-full p-3 bg-white border border-[#E2E8F0] focus:border-[#FF5500] rounded-xl text-xs text-[#0F172A] outline-none transition-colors resize-none"
                             />
                             <div className="flex justify-end">
                               <button
                                 onClick={handleSendFollowUpReply}
                                 disabled={sendingReply || !replyText.trim()}
-                                className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                                className="w-full sm:w-auto px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                               >
                                 <Send className="w-3.5 h-3.5" />
-                                <span>{sendingReply ? "Sending..." : "Send follow-up"}</span>
+                                <span>{sendingReply ? "Sending..." : "Reply to Admin"}</span>
                               </button>
                             </div>
                           </div>
@@ -1111,148 +962,15 @@ export default function StudentSupport() {
                     );
                   })()}
                 </div>
+              ) : (
+                <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-8 sm:p-12 text-center space-y-2">
+                  <MessageSquare className="w-9 h-9 text-slate-300 mx-auto" />
+                  <h3 className="text-sm font-bold text-[#0F172A]">Select a ticket to view</h3>
+                  <p className="text-xs text-[#64748B] max-w-sm mx-auto">
+                    Raise a quick text ticket above or pick an existing ticket from your history to view Admin replies.
+                  </p>
+                </div>
               )}
-            </div>
-
-            {/* Right Sidebar - Fully Dynamic Create Ticket Form */}
-            <div className="w-full xl:w-[380px] flex flex-col gap-6 shrink-0">
-              <form
-                onSubmit={handleSubmitTicket}
-                className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 sm:p-6 space-y-5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                  <h3 className="text-base font-bold text-[#0F172A]">Create a new ticket</h3>
-                  <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">
-                    Direct to Admin &amp; Mentor
-                  </span>
-                </div>
-
-                {formError && (
-                  <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{formError}</span>
-                  </div>
-                )}
-
-                <div className="space-y-4">
-                  {/* Assigned Course Dropdown */}
-                  <div>
-                    <label className="block text-xs font-bold text-[#0F172A] mb-1">
-                      Assigned course
-                    </label>
-                    <select
-                      value={courseName}
-                      onChange={(e) => {
-                        courseTouchedRef.current = true;
-                        setCourseName(e.target.value);
-                      }}
-                      className="w-full p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#FF5500] rounded-xl text-xs text-[#0F172A] outline-none transition-colors cursor-pointer"
-                    >
-                      {coursesLoading && enrolledCourseOptions.length === 0 && (
-                        <option value="General LMS Platform">Loading enrolled courses...</option>
-                      )}
-                      {enrolledCourseOptions.map((title) => (
-                        <option key={title} value={title}>
-                          {title}
-                        </option>
-                      ))}
-                      <option value="General LMS Platform">General LMS Platform</option>
-                      <option value="Live Classes & Schedule">Live Classes &amp; Schedule</option>
-                      <option value="Account & Access">Account &amp; Access</option>
-                    </select>
-                  </div>
-
-                  {/* Category Dropdown */}
-                  <div>
-                    <label className="block text-xs font-bold text-[#0F172A] mb-1">
-                      Category
-                    </label>
-                    <select
-                      value={category}
-                      onChange={(e) => setCategory(e.target.value)}
-                      className="w-full p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#FF5500] rounded-xl text-xs text-[#0F172A] outline-none transition-colors cursor-pointer"
-                    >
-                      {CATEGORY_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Priority Dropdown */}
-                  <div>
-                    <label className="block text-xs font-bold text-[#0F172A] mb-1">
-                      Priority level
-                    </label>
-                    <select
-                      value={priority}
-                      onChange={(e) => setPriority(e.target.value)}
-                      className="w-full p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#FF5500] rounded-xl text-xs text-[#0F172A] outline-none transition-colors cursor-pointer"
-                    >
-                      <option value="LOW">Low priority</option>
-                      <option value="MEDIUM">Medium priority</option>
-                      <option value="HIGH">High priority</option>
-                    </select>
-                  </div>
-
-                  {/* Subject Input */}
-                  <div>
-                    <label className="block text-xs font-bold text-[#0F172A] mb-1">
-                      Subject <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Video player stops at 06:12"
-                      value={subject}
-                      onChange={(e) => setSubject(e.target.value)}
-                      className="w-full p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#FF5500] rounded-xl text-xs text-[#0F172A] outline-none transition-colors"
-                    />
-                  </div>
-
-                  {/* Describe Problem Textarea */}
-                  <div>
-                    <label className="block text-xs font-bold text-[#0F172A] mb-1">
-                      Describe the problem <span className="text-red-500">*</span>
-                    </label>
-                    <textarea
-                      required
-                      rows={4}
-                      placeholder="Include the lesson name, error message, steps tried, and browser details..."
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      className="w-full p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#FF5500] rounded-xl text-xs text-[#0F172A] outline-none transition-colors"
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={submitting || !subject.trim() || !description.trim()}
-                    className="w-full py-3 bg-[#FF5500] hover:bg-[#E64D00] text-white rounded-xl text-xs font-bold transition-colors shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>{submitting ? "Submitting Ticket..." : "Submit help ticket"}</span>
-                  </button>
-                </div>
-              </form>
-
-              {/* Dynamic Category-Aware Help Tips */}
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-2.5">
-                <h4 className="text-xs font-bold text-[#0F172A] flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#FF5500]" />
-                  <span>Quick Checks for {category}</span>
-                </h4>
-                <ul className="space-y-1.5 text-[11px] text-[#64748B] leading-relaxed list-disc pl-4">
-                  {activeCategoryTips.map((tip) => (
-                    <li key={tip}>{tip}</li>
-                  ))}
-                </ul>
-                <div className="pt-2 border-t border-slate-100 flex items-center gap-1.5 text-[11px] text-slate-500">
-                  <Clock className="w-3.5 h-3.5 text-[#FF5500] shrink-0" />
-                  <span>Replies from Admins &amp; Mentors update live here and in your Bell menu.</span>
-                </div>
-              </div>
             </div>
           </div>
         </div>
