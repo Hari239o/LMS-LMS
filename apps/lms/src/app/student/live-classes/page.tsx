@@ -386,7 +386,7 @@ export default function StudentLiveClasses() {
                 <div className="flex items-center gap-1.5">
                   <button
                     onClick={() => setCalendarDate(new Date(currentYear, currentMonth - 1, 1, 12, 0, 0))}
-                    className="p-1.5 sm:p-2 text-gray-600 hover:text-black hover:bg-gray-100 rounded-xl transition-colors cursor-pointer border border-[#E2E8F0]"
+                    className="p-1.5 sm:p-2 text-gray-600 hover:text-[#0F172A] hover:bg-gray-100 rounded-xl transition-colors cursor-pointer border border-[#E2E8F0]"
                     title="Previous month"
                   >
                     <ChevronLeft size={16} />
@@ -403,7 +403,7 @@ export default function StudentLiveClasses() {
                   </button>
                   <button
                     onClick={() => setCalendarDate(new Date(currentYear, currentMonth + 1, 1, 12, 0, 0))}
-                    className="p-1.5 sm:p-2 text-gray-600 hover:text-black hover:bg-gray-100 rounded-xl transition-colors cursor-pointer border border-[#E2E8F0]"
+                    className="p-1.5 sm:p-2 text-gray-600 hover:text-[#0F172A] hover:bg-gray-100 rounded-xl transition-colors cursor-pointer border border-[#E2E8F0]"
                     title="Next month"
                   >
                     <ChevronRight size={16} />
@@ -534,7 +534,7 @@ export default function StudentLiveClasses() {
                                 href={joinUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="bg-[#FF5500] hover:bg-[#E04818] text-white text-xs font-bold px-4 py-1.5 rounded-[8px] flex items-center gap-1.5 transition-colors cursor-pointer animate-pulse"
+                                className="bg-[#FF5500] hover:bg-[#E04818] text-white text-xs font-bold px-4 py-1.5 rounded-[8px] flex items-center gap-1.5 transition-colors cursor-pointer"
                               >
                                 <Video size={13} />
                                 <span>Join Live Now</span>
@@ -669,7 +669,7 @@ export default function StudentLiveClasses() {
                         </div>
 
                         {timing.isActive ? (
-                          <span className="inline-flex items-center gap-1.5 text-[#10B981] font-bold text-xs bg-emerald-50 border border-emerald-300 px-3 py-1 rounded-full w-fit shrink-0 animate-pulse">
+                          <span className="inline-flex items-center gap-1.5 text-[#10B981] font-bold text-xs bg-emerald-50 border border-emerald-300 px-3 py-1 rounded-full w-fit shrink-0">
                             <span className="size-2 rounded-full bg-[#10B981] animate-ping" />
                             <span>Live Now</span>
                           </span>
@@ -759,7 +759,7 @@ export default function StudentLiveClasses() {
                             href={joinUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="w-full sm:w-auto bg-[#FF5500] hover:bg-[#E04818] text-white px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer animate-pulse"
+                            className="w-full sm:w-auto bg-[#FF5500] hover:bg-[#E04818] text-white px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
                           >
                             <Video size={16} />
                             <span>Join Live Class Now</span>

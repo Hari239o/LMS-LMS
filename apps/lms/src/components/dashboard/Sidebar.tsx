@@ -333,14 +333,8 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
       {/* Profile snippet - Pinned at bottom */}
       <div className="p-4 pb-safe border-t border-[#E2E8F0] bg-white/90 backdrop-blur-md mt-auto shrink-0">
         <div className="flex items-center gap-3 bg-white/80 border border-[#E2E8F0] p-3 rounded-[10px]">
-          <div className="w-9 h-9 rounded-full bg-gray-200 overflow-hidden relative shrink-0">
-            <Image 
-              src="/images/sarah_jenkins.jpg" 
-              alt="Profile" 
-              fill 
-              sizes="36px"
-              className="object-cover" 
-            />
+          <div className="w-9 h-9 rounded-full bg-[#FFF4ED] border border-[#FFD6BF] text-[#FF5500] font-extrabold text-xs flex items-center justify-center shrink-0">
+            {(userName || (role === 'student' ? 'ST' : role === 'mentor' ? 'MN' : 'AD')).slice(0, 2).toUpperCase()}
           </div>
           <div className="flex-1 overflow-hidden">
             <p className="text-[14px] font-semibold text-[#242424] truncate leading-tight">

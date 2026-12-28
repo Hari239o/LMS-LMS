@@ -103,10 +103,11 @@ export default function StudentCertificates() {
         <header className="px-4 lg:px-8 py-4 lg:py-6 flex justify-between items-center bg-[#F9FAFB] sticky top-0 z-10 border-b lg:border-none border-gray-200">
           <div className="flex items-center gap-3">
             <button
-              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg cursor-pointer"
+              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center"
               onClick={() => setIsSidebarOpen(true)}
+              aria-label="Toggle navigation menu"
             >
-              <Menu size={24} />
+              <Menu size={22} />
             </button>
             <h1 className="text-xl lg:text-3xl font-extrabold text-gray-900 tracking-tight">
               Certificates
@@ -118,7 +119,7 @@ export default function StudentCertificates() {
             className="px-3.5 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 hover:bg-gray-50 flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-            <span>Sync</span>
+            <span>Refresh</span>
           </button>
         </header>
 
@@ -150,7 +151,7 @@ export default function StudentCertificates() {
 
           {loading ? (
             <div className="bg-white rounded-2xl border border-gray-100 p-10 text-center text-xs text-gray-500 font-semibold">
-              Loading certificates from MongoDB...
+              Loading certificates...
             </div>
           ) : filteredCertificates.length === 0 ? (
             <div className="bg-white rounded-2xl border border-gray-100 p-10 text-center space-y-3">

@@ -415,8 +415,8 @@ export default function StudentSettings() {
                       type="text"
                       value={profile.name}
                       onChange={(e) => setProfile({ ...profile, name: e.target.value })}
-                      placeholder="e.g. Alex Carter"
-                      className="w-full bg-transparent text-[13px] text-gray-900 font-medium focus:outline-none"
+                      placeholder="e.g. Your full name"
+                      className="w-full bg-transparent text-base sm:text-[13px] text-gray-900 font-medium focus:outline-none"
                     />
                   </div>
 
@@ -571,17 +571,19 @@ export default function StudentSettings() {
 
                 <div className="p-6">
                   <div className="flex items-center gap-4 mb-6">
-                    <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-[#FF5A26] p-[2px]">
-                      <div className="w-full h-full rounded-full overflow-hidden">
-                        <img
-                          src={profile.avatarUrl || "/avatar_sarah_jenkins.jpg"}
-                          alt={profile.name || "Student"}
-                          className="w-full h-full object-cover"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).src =
-                              "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNFMkU4RjAiLz48L3N2Zz4=";
-                          }}
-                        />
+                    <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-[#FF5A26] p-[2px] shrink-0">
+                      <div className="w-full h-full rounded-full overflow-hidden bg-[#FFF4ED] flex items-center justify-center">
+                        {profile.avatarUrl ? (
+                          <img
+                            src={profile.avatarUrl}
+                            alt={profile.name || "Student"}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span className="text-lg font-extrabold text-[#FF5A26]">
+                            {(profile.name || "ST").slice(0, 2).toUpperCase()}
+                          </span>
+                        )}
                       </div>
                     </div>
                     <div>

@@ -68,6 +68,7 @@ export default function CourseDetailPage() {
   // Active playing video modal/player
   const [activePlayingClass, setActivePlayingClass] = useState<CourseClass | null>(null);
   const [playerTab, setPlayerTab] = useState<"overview" | "notes">("overview");
+  const [curriculumSearch, setCurriculumSearch] = useState("");
   const [copiedNotes, setCopiedNotes] = useState(false);
   const [liveDuration, setLiveDuration] = useState("");
   const [detectedDurations, setDetectedDurations] = useState<Record<string, string>>({});
@@ -458,6 +459,8 @@ export default function CourseDetailPage() {
               <Search className="w-4 h-4 text-[#A0AEC0] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
+                value={curriculumSearch}
+                onChange={(e) => setCurriculumSearch(e.target.value)}
                 placeholder="Search classes, mentor folders..."
                 className="pl-9 pr-4 py-2 bg-white border border-[#E2E8F0] rounded-xl text-xs focus:outline-none focus:border-[#FF5500] w-64 shadow-xs"
               />
@@ -483,30 +486,34 @@ export default function CourseDetailPage() {
             </div>
           ) : (
             <>
-              {/* Top Banner with Thumbnail */}
-              <div className="relative rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 shadow-sm min-h-[140px] flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 sm:p-6 text-white">
-            {courseData?.thumbnail && (
-              <Image
-                src={courseData.thumbnail}
-                alt={courseTitle}
-                fill
-                sizes="100vw"
-                className="object-cover opacity-25"
-              />
-            )}
-            <div className="relative z-10 max-w-2xl min-w-0">
-              <span className="px-2.5 py-0.5 rounded text-[10px] font-bold bg-[#FF5500] text-white uppercase tracking-wider">
-                {courseCategory}
-              </span>
-              <h2 className="text-xl sm:text-3xl font-black mt-2 tracking-tight break-words">{courseTitle}</h2>
-              <p className="text-xs text-slate-300 mt-1 line-clamp-2">
-                {courseData?.description || "Structured across mentor subfolders with live Google Drive classes."}
-              </p>
+              {/* Light Clean Course Header Banner */}
+              <div className="bg-white border border-[#E2E8F0] rounded-2xl shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 sm:p-6 text-[#0F172A]">
+            <div className="flex items-start sm:items-center gap-4 min-w-0 flex-1">
+              {courseData?.thumbnail && (
+                <div className="relative w-16 h-16 sm:w-20 sm:h-16 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shrink-0 hidden sm:block">
+                  <Image
+                    src={courseData.thumbnail}
+                    alt={courseTitle}
+                    fill
+                    sizes="80px"
+                    className="object-cover"
+                  />
+                </div>
+              )}
+              <div className="max-w-2xl min-w-0">
+                <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-[#FFF4ED] text-[#FF5500] border border-[#FFE0CC] uppercase tracking-wider">
+                  {courseCategory}
+                </span>
+                <h2 className="text-xl sm:text-2xl font-black mt-2 tracking-tight break-words text-[#0F172A]">{courseTitle}</h2>
+                <p className="text-xs text-[#64748B] mt-1 line-clamp-2">
+                  {courseData?.description || "Course modules, recorded classes, and downloadable notes."}
+                </p>
+              </div>
             </div>
-            <div className="relative z-10 md:ml-auto flex flex-wrap items-center gap-3 sm:gap-4 text-[11px] sm:text-xs font-bold text-slate-200">
-              <span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#FF5500]" /> {mentorFolders.length} Mentor Tracks</span>
-              <span className="flex items-center gap-1.5"><Video className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#FF5500]" /> {totalClassesCount} Total Classes</span>
-              <span className="flex items-center gap-1.5"><Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#FF5500]" /> Certificate</span>
+            <div className="md:ml-auto flex flex-wrap items-center gap-3 sm:gap-4 text-[11px] sm:text-xs font-bold text-[#475569] shrink-0">
+              <span className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[#FAFBFD] border border-slate-200 rounded-xl"><Clock className="w-3.5 h-3.5 text-[#FF5500]" /> {mentorFolders.length} Batches</span>
+              <span className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[#FAFBFD] border border-slate-200 rounded-xl"><Video className="w-3.5 h-3.5 text-[#FF5500]" /> {totalClassesCount} Classes</span>
+              <span className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[#FAFBFD] border border-slate-200 rounded-xl"><Award className="w-3.5 h-3.5 text-[#FF5500]" /> Certificate</span>
             </div>
           </div>
 
@@ -674,7 +681,7 @@ export default function CourseDetailPage() {
                             href={`/student/courses/${encodeURIComponent(cId)}`}
                             className="flex gap-3.5 group p-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200 transition-all cursor-pointer"
                           >
-                            <div className="w-[85px] h-[65px] rounded-lg overflow-hidden shrink-0 relative bg-slate-900 border border-slate-100">
+                            <div className="w-[85px] h-[65px] rounded-lg overflow-hidden shrink-0 relative bg-slate-100 border border-slate-100">
                               <Image 
                                 src={cImage} 
                                 alt={cTitle} 
@@ -793,10 +800,23 @@ export default function CourseDetailPage() {
                         {/* Subfolder Classes */}
                         {isOpen && (
                           <div className="px-3.5 sm:px-5 py-2 divide-y divide-gray-100 bg-white">
-                            {classes.length === 0 ? (
-                              <p className="py-4 text-xs text-slate-400 italic">No classes in this subfolder yet.</p>
-                            ) : (
-                              classes.map((cls: CourseClass, idx: number) => {
+                            {(() => {
+                              const q = curriculumSearch.trim().toLowerCase();
+                              const visibleClasses = q
+                                ? classes.filter(
+                                    (c: CourseClass) =>
+                                      (c.title || "").toLowerCase().includes(q) ||
+                                      (c.description || "").toLowerCase().includes(q)
+                                  )
+                                : classes;
+                              if (visibleClasses.length === 0) {
+                                return (
+                                  <p className="py-4 text-xs text-slate-400 italic">
+                                    {q ? "No classes match your search." : "No classes in this subfolder yet."}
+                                  </p>
+                                );
+                              }
+                              return visibleClasses.map((cls: CourseClass, idx: number) => {
                                 const isPlaying = activePlayingClass?.id === cls.id;
                                 const isCompleted = completedClassIds.includes(cls.id);
 
@@ -907,8 +927,8 @@ export default function CourseDetailPage() {
                                     </div>
                                   </div>
                                 );
-                              })
-                            )}
+                              });
+                            })()}
                           </div>
                         )}
                       </div>
@@ -1299,14 +1319,14 @@ export default function CourseDetailPage() {
                         </div>
                       )}
 
-                      {/* Right Sidebar Footer info with larger icon */}
+                      {/* Right Sidebar Footer info */}
                       <div className="pt-3.5 mt-3.5 border-t border-slate-200/80 flex items-center justify-between text-[11px] text-slate-500 font-medium">
                         <span className="flex items-center gap-1.5 text-slate-600 font-semibold">
-                          <Zap className="w-5 h-5 text-emerald-500" />
-                          Direct Stream Active
+                          <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                          <span>{completedClassIds.length} Completed</span>
                         </span>
-                        <span className="text-[10px] font-bold text-slate-400">
-                          Range Proxy Verified
+                        <span className="text-[11px] font-bold text-slate-400">
+                          {cohortClasses.length} Total Lessons
                         </span>
                       </div>
                     </div>

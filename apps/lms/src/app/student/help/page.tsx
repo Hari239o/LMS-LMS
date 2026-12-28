@@ -521,12 +521,8 @@ export default function StudentSupport() {
             <div className="flex flex-col min-w-0 flex-1">
               <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                 <h1 className="text-lg sm:text-xl lg:text-2xl font-extrabold text-[#0F172A] tracking-tight truncate">
-                  Live Support &amp; Ticket Center
+                  Support &amp; Help Center
                 </h1>
-                <span className="hidden sm:inline-flex shrink-0 items-center gap-1.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Live{lastSyncedAt ? ` · ${new Date(lastSyncedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : ""}
-                </span>
               </div>
             </div>
           </div>
@@ -621,16 +617,16 @@ export default function StudentSupport() {
         {/* Toast Notification */}
         {toast && (
           <div
-            className={`fixed top-4 inset-x-4 sm:inset-x-auto sm:top-5 sm:right-5 sm:max-w-md z-50 flex items-center gap-2 px-4 py-3 rounded-2xl shadow-2xl border animate-in fade-in slide-in-from-top-2 duration-200 ${
+            className={`fixed top-4 inset-x-4 sm:inset-x-auto sm:top-5 sm:right-5 sm:max-w-md z-50 flex items-center gap-2 px-4 py-3 rounded-2xl shadow-xl border animate-in fade-in slide-in-from-top-2 duration-200 ${
               toast.type === "error"
-                ? "bg-red-950 text-white border-red-800"
-                : "bg-[#0F172A] text-white border-slate-700"
+                ? "bg-red-50 text-red-800 border-red-200"
+                : "bg-white text-[#0F172A] border-emerald-200"
             }`}
           >
             {toast.type === "error" ? (
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+              <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
             ) : (
-              <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+              <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" />
             )}
             <span className="text-xs font-semibold flex-1 min-w-0">{toast.text}</span>
           </div>
@@ -716,7 +712,7 @@ export default function StudentSupport() {
                   <div className="min-w-0">
                     <h2 className="text-base sm:text-lg font-bold text-[#0F172A]">Ticket history</h2>
                     <p className="text-xs text-[#64748B] truncate">
-                      Real-time student inquiries synchronized with Admin &amp; Mentor portals
+                      Submit inquiries and view responses from mentors &amp; support
                     </p>
                   </div>
                   <span className="text-xs font-bold text-[#FF5500] bg-[#FFF4ED] px-2.5 py-1 rounded-lg shrink-0">

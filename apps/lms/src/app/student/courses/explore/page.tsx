@@ -282,12 +282,12 @@ export default function CourseDiscoveryPage() {
 
       {/* Toast Alert */}
       {toastMessage && (
-        <div className="fixed top-4 inset-x-4 sm:inset-x-auto sm:top-5 sm:right-5 sm:max-w-md z-50 bg-[#0F172A] text-white px-4 sm:px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 text-xs font-bold border border-slate-700 animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+        <div className="fixed top-4 inset-x-4 sm:inset-x-auto sm:top-5 sm:right-5 sm:max-w-md z-50 bg-white text-[#0F172A] px-4 sm:px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 text-xs font-bold border border-amber-200 animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="w-6 h-6 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
             <Check className="w-3.5 h-3.5" />
           </div>
           <span className="flex-1 min-w-0">{toastMessage}</span>
-          <button onClick={() => setToastMessage(null)} className="ml-2 text-slate-400 hover:text-white shrink-0">
+          <button onClick={() => setToastMessage(null)} className="ml-2 text-slate-400 hover:text-slate-700 shrink-0 cursor-pointer">
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -372,7 +372,7 @@ export default function CourseDiscoveryPage() {
                     className="bg-white border border-[#E2E8F0] hover:border-[#CBD5E1] rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col group"
                   >
                     {/* Top Image Thumbnail */}
-                    <div className="relative h-48 w-full bg-slate-900 overflow-hidden">
+                    <div className="relative h-48 w-full bg-slate-100 overflow-hidden">
                       <Image
                         src={courseImg}
                         alt={course.title}
@@ -381,7 +381,7 @@ export default function CourseDiscoveryPage() {
                         sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                       />
 
-                      {/* Top Right Pill Badge - EXACT MATCH TO IMAGE 2 */}
+                      {/* Top Right Pill Badge */}
                       <div className="absolute top-3.5 right-3.5 z-10">
                         <span className="px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/95 text-[#0F172A] shadow-md border border-white/60">
                           {pillLabel}
@@ -391,13 +391,13 @@ export default function CourseDiscoveryPage() {
                       {/* Top Left Lock / Unlock Status Badge */}
                       <div className="absolute top-3.5 left-3.5 z-10">
                         {access ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-600/90 text-white backdrop-blur-md shadow-sm">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-600/95 text-white backdrop-blur-md shadow-sm">
                             <CheckCircle2 className="w-3 h-3" />
                             Subscribed
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-slate-950/80 text-amber-300 backdrop-blur-md border border-white/10 shadow-sm">
-                            <Lock className="w-3 h-3 text-amber-400" />
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-white/95 text-amber-700 backdrop-blur-md border border-amber-200 shadow-sm">
+                            <Lock className="w-3 h-3 text-amber-600" />
                             Locked
                           </span>
                         )}

@@ -254,7 +254,7 @@ export default function StudentDashboard() {
         <header className="px-4 lg:px-8 py-3.5 lg:py-5 flex justify-between items-center gap-2 bg-[#F9FAFB] shrink-0 z-10 border-b border-gray-200/80">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
             <button
-              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg min-touch-target flex items-center justify-center cursor-pointer shrink-0"
+              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer shrink-0"
               onClick={() => setIsSidebarOpen(true)}
               aria-label="Open navigation menu"
             >
@@ -265,9 +265,6 @@ export default function StudentDashboard() {
                 <h1 className="text-lg sm:text-xl lg:text-3xl font-extrabold text-gray-900 tracking-tight truncate">
                   Welcome, {data?.studentName || cachedName || "Student"}!
                 </h1>
-                <span className="hidden sm:inline-flex shrink-0 px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-bold rounded-md">
-                  🟢 Dynamic Live Sync
-                </span>
               </div>
             </div>
           </div>
@@ -276,11 +273,11 @@ export default function StudentDashboard() {
             <button
               onClick={() => { setLoading(true); loadData(); }}
               className="p-2.5 sm:px-3.5 sm:py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 shadow-xs hover:bg-gray-50 transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-w-[40px] min-h-[40px]"
-              title="Sync live dashboard data"
-              aria-label="Sync live dashboard data"
+              title="Refresh dashboard"
+              aria-label="Refresh dashboard"
             >
               <RefreshCw size={15} className={`text-[#FF5500] ${loading ? "animate-spin" : ""}`} />
-              <span className="hidden sm:inline">Sync</span>
+              <span className="hidden sm:inline">Refresh</span>
             </button>
             <Link 
               href="/student/settings"
@@ -346,10 +343,10 @@ export default function StudentDashboard() {
                     <button
                       onClick={() => { setLoading(true); loadData(); }}
                       className="inline-flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-bold py-2.5 px-4 rounded-xl transition-colors cursor-pointer"
-                      title="Sync live enrollments"
+                      title="Refresh enrollments"
                     >
                       <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-                      <span>Check Live Assignment</span>
+                      <span>Refresh Courses</span>
                     </button>
                     <Link
                       href="/student/courses/explore"
@@ -404,7 +401,7 @@ export default function StudentDashboard() {
             </div>
 
             {/* Quick Cohort Support Info */}
-            <div className="bg-gradient-to-r from-orange-50/60 to-amber-50/60 border border-orange-100/80 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="bg-white border border-orange-200/80 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
               <div>
                 <span className="text-[10px] font-bold text-[#FF5A26] uppercase tracking-wider block mb-1">
                   Mentor Cohort Support
@@ -607,7 +604,7 @@ export default function StudentDashboard() {
               )}
 
               <div className="pt-2 border-t border-gray-100 flex items-center justify-between">
-                <span className="text-[11px] text-gray-400">Live sync with mentor schedule</span>
+                <span className="text-[11px] text-gray-400">Upcoming mentor sessions</span>
                 <Link
                   href="/student/live-classes"
                   className="text-xs font-bold text-[#FF5A26] hover:underline inline-flex items-center gap-1"

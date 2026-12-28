@@ -127,6 +127,7 @@ export default function MyCoursesPage() {
   const [selectedTopic, setSelectedTopic] = useState("All Topics");
   const [ratingModalCourse, setRatingModalCourse] = useState<EnrolledCourseItem | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [learningHours, setLearningHours] = useState<number>(0);
 
   const triggerToast = (msg: string) => {
     setToastMessage(msg);
@@ -183,6 +184,9 @@ export default function MyCoursesPage() {
             const me = await meRes.json();
             if (me && me.email) userEmail = String(me.email).toLowerCase().trim();
             if (me && (me.id || me._id)) userId = String(me.id || me._id).trim();
+            if (isMounted && typeof me.learningHours === "number") {
+              setLearningHours(me.learningHours);
+            }
             const freshIds: string[] = [];
             if (Array.isArray(me.enrolledCourses)) freshIds.push(...me.enrolledCourses);
             if (Array.isArray(me.assignedCourses)) freshIds.push(...me.assignedCourses);
@@ -400,12 +404,12 @@ export default function MyCoursesPage() {
 
       {/* Toast Alert */}
       {toastMessage && (
-        <div className="fixed top-4 inset-x-4 sm:inset-x-auto sm:top-5 sm:right-5 sm:max-w-md z-50 bg-[#0F172A] text-white px-4 sm:px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 text-xs font-bold border border-slate-700 animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+        <div className="fixed top-4 inset-x-4 sm:inset-x-auto sm:top-5 sm:right-5 sm:max-w-md z-50 bg-white text-[#0F172A] px-4 sm:px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 text-xs font-bold border border-amber-200 animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="w-6 h-6 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
             <Lock className="w-3.5 h-3.5" />
           </div>
           <span className="flex-1 min-w-0">{toastMessage}</span>
-          <button onClick={() => setToastMessage(null)} className="ml-2 text-slate-400 hover:text-white shrink-0">
+          <button onClick={() => setToastMessage(null)} className="ml-2 text-slate-400 hover:text-slate-700 shrink-0 cursor-pointer">
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -476,13 +480,18 @@ export default function MyCoursesPage() {
               </div>
               <div className="bg-white border border-[#E2E8F0] p-3.5 sm:p-5 rounded-2xl flex flex-col shadow-xs min-w-0">
                 <p className="text-[11px] sm:text-xs font-semibold text-[#64748B] mb-1 truncate">Learning Hours</p>
-                <p className="text-lg sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1">{courses.length > 0 ? "48 Hours" : "0 Hours"}</p>
+                <p className="text-lg sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1">{learningHours} Hours</p>
                 <p className="text-[10px] sm:text-[11px] font-bold text-[#FF5500] truncate">Time invested</p>
               </div>
               <div className="bg-white border border-[#E2E8F0] p-3.5 sm:p-5 rounded-2xl flex flex-col shadow-xs min-w-0">
                 <p className="text-[11px] sm:text-xs font-semibold text-[#64748B] mb-1 truncate">Certificates</p>
-                <p className="text-lg sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1">{courses.length > 0 ? "1 Active" : "0 Earned"}</p>
-                <p className="text-[10px] sm:text-[11px] font-bold text-emerald-600 truncate">Upon completion</p>
+                <p className="text-lg sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1">
+                  {(() => {
+                    const earned = courses.filter((c) => c.progress >= 100).length;
+                    return earned > 0 ? `${earned} Earned` : "0 Earned";
+                  })()}
+                </p>
+                <p className="text-[10px] sm:text-[11px] font-bold text-emerald-600 truncate">Upon 100% completion</p>
               </div>
               <div className="bg-white border border-[#E2E8F0] p-3.5 sm:p-5 rounded-2xl flex flex-col shadow-xs min-w-0">
                 <p className="text-[11px] sm:text-xs font-semibold text-[#64748B] mb-1 truncate">Study Status</p>
@@ -554,7 +563,7 @@ export default function MyCoursesPage() {
                     className="bg-white border border-[#E2E8F0] hover:border-[#CBD5E1] rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col group"
                   >
                     {/* Top Image Thumbnail */}
-                    <div className="relative h-48 w-full bg-slate-900 overflow-hidden">
+                    <div className="relative h-48 w-full bg-slate-100 overflow-hidden">
                       <Image
                         src={course.thumbnail}
                         alt={course.title}
@@ -563,7 +572,7 @@ export default function MyCoursesPage() {
                         sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                       />
 
-                      {/* Top Right Pill Badge - EXACT MATCH TO IMAGE 2 */}
+                      {/* Top Right Pill Badge */}
                       <div className="absolute top-3.5 right-3.5 z-10">
                         <span className="px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/95 text-[#0F172A] shadow-md border border-white/60">
                           {course.badge}
@@ -573,13 +582,13 @@ export default function MyCoursesPage() {
                       {/* Top Left Lock / Unlock Status Badge */}
                       <div className="absolute top-3.5 left-3.5 z-10">
                         {course.hasAccess ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-600/90 text-white backdrop-blur-md shadow-sm">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-600/95 text-white backdrop-blur-md shadow-sm">
                             <CheckCircle2 className="w-3 h-3" />
                             Subscribed
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-slate-950/80 text-amber-300 backdrop-blur-md border border-white/10 shadow-sm">
-                            <Lock className="w-3 h-3 text-amber-400" />
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-white/95 text-amber-700 backdrop-blur-md border border-amber-200 shadow-sm">
+                            <Lock className="w-3 h-3 text-amber-600" />
                             Locked
                           </span>
                         )}
@@ -669,7 +678,7 @@ export default function MyCoursesPage() {
                   className="bg-white border border-[#E2E8F0] hover:border-[#CBD5E1] rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col group"
                 >
                   {/* Top Image Thumbnail */}
-                  <div className="relative h-48 w-full bg-slate-900 overflow-hidden">
+                  <div className="relative h-48 w-full bg-slate-100 overflow-hidden">
                     <Image
                       src={course.thumbnail}
                       alt={course.title}
