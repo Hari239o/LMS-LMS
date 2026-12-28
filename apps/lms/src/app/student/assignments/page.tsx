@@ -56,6 +56,7 @@ export default function StudentAssignments() {
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const detailSectionRef = useRef<HTMLDivElement>(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   useEffect(() => {
@@ -102,6 +103,9 @@ export default function StudentAssignments() {
     setStudentNote(a.submission?.studentNote || "");
     setSubmitSuccess(false);
     setSubmitError(null);
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setTimeout(() => detailSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    }
   };
 
   const handleSubmitSolution = async (e: React.FormEvent) => {
@@ -158,21 +162,22 @@ export default function StudentAssignments() {
 
 
   return (
-    <div className="flex h-screen bg-[#fafafa] font-outfit overflow-hidden">
+    <div className="flex h-screen h-[100dvh] w-full max-w-full bg-[#fafafa] font-outfit overflow-hidden">
       <Sidebar role="student" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
-      <main className="flex-1 overflow-y-auto min-w-0 lg:ml-[260px]">
-        <div className="max-w-[1400px] mx-auto p-6 lg:p-10 flex flex-col gap-6">
+      <main className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 lg:ml-[260px] pb-24 lg:pb-10">
+        <div className="max-w-[1400px] mx-auto p-4 sm:p-6 lg:p-10 flex flex-col gap-5 sm:gap-6">
           {/* Header */}
           <div className="flex items-center justify-between gap-4 shrink-0">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               <button
-                className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg"
+                className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
                 onClick={() => setIsSidebarOpen(true)}
+                aria-label="Open navigation menu"
               >
-                <Menu size={24} />
+                <Menu size={22} />
               </button>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0f172a] tracking-tight">
+              <h1 className="text-xl sm:text-3xl font-extrabold text-[#0f172a] tracking-tight truncate">
                 Assignments
               </h1>
             </div>
@@ -246,8 +251,8 @@ export default function StudentAssignments() {
 
               {/* Right Column: Selected Assignment Details & Submission */}
               {selectedAssignment && (
-                <div className="lg:col-span-2 flex flex-col gap-5">
-                  <div className="bg-white border border-[#e2e8f0] rounded-xl p-6 shadow-2xs flex flex-col gap-5">
+                <div ref={detailSectionRef} className="lg:col-span-2 flex flex-col gap-5 min-w-0">
+                  <div className="bg-white border border-[#e2e8f0] rounded-xl p-4 sm:p-6 shadow-2xs flex flex-col gap-5">
                     {/* Top Info */}
                     <div className="border-b border-[#f1f5f9] pb-4">
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -479,7 +484,7 @@ export default function StudentAssignments() {
                           <button
                             type="submit"
                             disabled={isSubmitting}
-                            className="bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-lg transition-all shadow-xs disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+                            className="w-full sm:w-auto justify-center bg-[#ff4d00] hover:bg-[#e04818] text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-lg transition-all shadow-xs disabled:opacity-50 flex items-center gap-2 cursor-pointer"
                           >
                             <Upload size={15} />
                             <span>

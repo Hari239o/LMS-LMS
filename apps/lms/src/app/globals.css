@@ -138,6 +138,23 @@ img, svg, video, canvas, audio, iframe, embed, object {
   overscroll-behavior-x: contain;
 }
 
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar,
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (hover: none) {
+  button, a, [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
 
 /* Recessed Segmented Pill Control (Image 1 Feature) */
 .pill-track {

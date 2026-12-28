@@ -181,6 +181,7 @@ export default function StudentSupport() {
   const [sendingReply, setSendingReply] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const threadEndRef = useRef<HTMLDivElement>(null);
+  const ticketDetailRef = useRef<HTMLDivElement>(null);
 
   const showToast = useCallback((text: string, type: "success" | "error" = "success") => {
     setToast({ text, type });
@@ -506,23 +507,23 @@ export default function StudentSupport() {
     <div className="h-screen h-[100dvh] w-full max-w-full overflow-hidden bg-[#F8FAFC] font-outfit flex">
       <Sidebar role="student" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col h-full overflow-y-auto overflow-x-hidden custom-scrollbar w-full min-w-0">
+      <main className="flex-1 lg:ml-[260px] flex flex-col h-full overflow-y-auto overflow-x-hidden custom-scrollbar w-full min-w-0 pb-24 lg:pb-8">
         {/* Top Header aligned to h-20 */}
-        <header className="px-4 lg:px-8 h-20 shrink-0 flex justify-between items-center bg-white/90 backdrop-blur-md sticky top-0 z-20 border-b border-[#E2E8F0]">
-          <div className="flex items-center gap-3">
+        <header className="px-4 lg:px-8 h-16 sm:h-20 shrink-0 flex justify-between items-center gap-2 bg-white/90 backdrop-blur-md sticky top-0 z-20 border-b border-[#E2E8F0]">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
             <button
-              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg cursor-pointer"
+              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0"
               onClick={() => setIsSidebarOpen(true)}
               aria-label="Toggle navigation menu"
             >
-              <Menu size={24} />
+              <Menu size={22} />
             </button>
-            <div className="flex flex-col">
-              <div className="flex items-center gap-2.5">
-                <h1 className="text-xl lg:text-2xl font-extrabold text-[#0F172A] tracking-tight">
+            <div className="flex flex-col min-w-0 flex-1">
+              <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+                <h1 className="text-lg sm:text-xl lg:text-2xl font-extrabold text-[#0F172A] tracking-tight truncate">
                   Live Support &amp; Ticket Center
                 </h1>
-                <span className="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                <span className="hidden sm:inline-flex shrink-0 items-center gap-1.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   Live{lastSyncedAt ? ` · ${new Date(lastSyncedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : ""}
                 </span>
@@ -530,11 +531,11 @@ export default function StudentSupport() {
             </div>
           </div>
 
-          <div className="flex gap-3 items-center">
+          <div className="flex gap-2 sm:gap-3 items-center shrink-0">
             <button
               onClick={() => refreshAll(true)}
               title="Refresh tickets & notifications"
-              className="p-2.5 bg-white rounded-xl flex items-center justify-center border border-[#E2E8F0] shadow-xs text-gray-600 hover:text-[#0F172A] transition-colors cursor-pointer"
+              className="p-2.5 bg-white rounded-xl flex items-center justify-center border border-[#E2E8F0] shadow-xs text-gray-600 hover:text-[#0F172A] transition-colors cursor-pointer min-w-[40px] min-h-[40px]"
               aria-label="Refresh tickets"
             >
               <RefreshCw size={16} className={refreshing ? "animate-spin text-[#FF5500]" : ""} />
@@ -557,7 +558,7 @@ export default function StudentSupport() {
               </button>
 
               {showNotifications && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-xl border border-slate-200 py-3 z-50">
+                <div className="absolute right-0 mt-2 w-[calc(100vw-24px)] sm:w-96 max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 py-3 z-50">
                   <div className="px-4 pb-2.5 border-b border-slate-100 flex items-center justify-between">
                     <div>
                       <h4 className="text-xs font-extrabold text-[#0F172A]">Notifications</h4>
@@ -620,7 +621,7 @@ export default function StudentSupport() {
         {/* Toast Notification */}
         {toast && (
           <div
-            className={`fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-3 rounded-2xl shadow-2xl border animate-in fade-in slide-in-from-top-2 duration-200 ${
+            className={`fixed top-4 inset-x-4 sm:inset-x-auto sm:top-5 sm:right-5 sm:max-w-md z-50 flex items-center gap-2 px-4 py-3 rounded-2xl shadow-2xl border animate-in fade-in slide-in-from-top-2 duration-200 ${
               toast.type === "error"
                 ? "bg-red-950 text-white border-red-800"
                 : "bg-[#0F172A] text-white border-slate-700"
@@ -631,7 +632,7 @@ export default function StudentSupport() {
             ) : (
               <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
             )}
-            <span className="text-xs font-semibold">{toast.text}</span>
+            <span className="text-xs font-semibold flex-1 min-w-0">{toast.text}</span>
           </div>
         )}
 
@@ -709,16 +710,16 @@ export default function StudentSupport() {
           <div className="flex flex-col xl:flex-row gap-6">
             {/* Left Content - Dynamic History and Selected Ticket Thread */}
             <div className="flex-1 flex flex-col gap-6 min-w-0">
-              {/* Ticket History Table */}
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
+              {/* Ticket History Table & Mobile Card List */}
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 sm:p-6">
+                <div className="flex items-center justify-between mb-4 gap-2">
+                  <div className="min-w-0">
                     <h2 className="text-base sm:text-lg font-bold text-[#0F172A]">Ticket history</h2>
-                    <p className="text-xs text-[#64748B]">
+                    <p className="text-xs text-[#64748B] truncate">
                       Real-time student inquiries synchronized with Admin &amp; Mentor portals
                     </p>
                   </div>
-                  <span className="text-xs font-bold text-[#FF5500] bg-[#FFF4ED] px-2.5 py-1 rounded-lg">
+                  <span className="text-xs font-bold text-[#FF5500] bg-[#FFF4ED] px-2.5 py-1 rounded-lg shrink-0">
                     {filteredTickets.length} {filteredTickets.length === 1 ? "ticket" : "tickets"}
                   </span>
                 </div>
@@ -729,15 +730,15 @@ export default function StudentSupport() {
                     <span>Loading your live tickets...</span>
                   </div>
                 ) : tickets.length === 0 ? (
-                  <div className="py-12 text-center space-y-2 border border-dashed border-[#E2E8F0] rounded-xl">
+                  <div className="py-12 text-center space-y-2 border border-dashed border-[#E2E8F0] rounded-xl px-4">
                     <MessageSquare className="w-8 h-8 text-slate-300 mx-auto" />
                     <p className="text-xs font-bold text-slate-600">No tickets found</p>
                     <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
-                      Fill out the form on the right to submit an inquiry to the admin and support team.
+                      Use the form below or on the right to submit an inquiry to the admin and support team.
                     </p>
                   </div>
                 ) : filteredTickets.length === 0 ? (
-                  <div className="py-10 text-center space-y-3 border border-dashed border-[#E2E8F0] rounded-xl">
+                  <div className="py-10 text-center space-y-3 border border-dashed border-[#E2E8F0] rounded-xl px-4">
                     <MessageSquare className="w-7 h-7 text-slate-300 mx-auto" />
                     <p className="text-xs font-bold text-slate-600">No matching tickets</p>
                     <button
@@ -752,86 +753,153 @@ export default function StudentSupport() {
                     </button>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto max-h-[320px] overflow-y-auto custom-scrollbar">
-                    <table className="w-full text-sm text-left">
-                      <thead className="bg-[#F8FAFC] text-[11px] text-[#64748B] font-bold border-b border-[#E2E8F0] uppercase tracking-wider sticky top-0 z-10">
-                        <tr>
-                          <th className="py-2.5 px-3 rounded-tl-lg">Ticket ID / Subject</th>
-                          <th className="py-2.5 px-3">Course</th>
-                          <th className="py-2.5 px-3">Priority</th>
-                          <th className="py-2.5 px-3">Status</th>
-                          <th className="py-2.5 px-3 rounded-tr-lg">Updated</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {filteredTickets.map((t) => {
-                          const isSelected =
-                            activeTicket?.id === t.id || activeTicket?.ticketId === t.ticketId;
-                          const badge = getStatusBadgeInfo(t.status);
-                          const msgCount = Math.max(1, (t.replies || []).length);
-                          return (
-                            <tr
-                              key={t.id || t.ticketId}
-                              onClick={() => setSelectedTicket(t)}
-                              className={`cursor-pointer transition-colors ${
-                                isSelected ? "bg-[#FFF4ED]" : "hover:bg-slate-50"
-                              }`}
-                            >
-                              <td className="py-3 px-3">
-                                <p className="font-bold text-[#0F172A] truncate max-w-[210px]">
-                                  {t.subject}
+                  <>
+                    {/* Mobile Card List (< md) */}
+                    <div className="md:hidden space-y-2.5 max-h-[340px] overflow-y-auto custom-scrollbar pr-0.5">
+                      {filteredTickets.map((t) => {
+                        const isSelected =
+                          activeTicket?.id === t.id || activeTicket?.ticketId === t.ticketId;
+                        const badge = getStatusBadgeInfo(t.status);
+                        const msgCount = Math.max(1, (t.replies || []).length);
+                        return (
+                          <div
+                            key={t.id || t.ticketId}
+                            onClick={() => {
+                              setSelectedTicket(t);
+                              setTimeout(
+                                () => ticketDetailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                                50
+                              );
+                            }}
+                            className={`p-3.5 rounded-xl border transition-all cursor-pointer space-y-2 ${
+                              isSelected
+                                ? "bg-[#FFF4ED] border-[#FF5500]"
+                                : "bg-[#F8FAFC] border-[#E2E8F0] hover:bg-white"
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0 flex-1">
+                                <p className="text-xs font-bold text-[#0F172A] truncate">{t.subject}</p>
+                                <p className="text-[10px] font-mono text-[#64748B] mt-0.5">
+                                  {t.ticketId} · {msgCount} {msgCount === 1 ? "msg" : "msgs"}
                                 </p>
-                                <div className="flex items-center gap-2 mt-0.5">
-                                  <span className="text-[10px] font-mono text-[#64748B]">
-                                    {t.ticketId}
-                                  </span>
-                                  <span className="text-[10px] text-slate-400">
-                                    · {msgCount} {msgCount === 1 ? "msg" : "msgs"}
-                                  </span>
-                                </div>
-                              </td>
-                              <td className="py-3 px-3 text-xs text-[#475569] truncate max-w-[160px]">
-                                {t.courseName || "General LMS Platform"}
-                              </td>
-                              <td className="py-3 px-3">
+                              </div>
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 shrink-0 ${badge.pillClass}`}
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full ${badge.dotClass}`} />
+                                {badge.label}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                              <span className="truncate">{t.courseName || "General LMS Platform"}</span>
+                              <div className="flex items-center gap-2 shrink-0">
                                 <span
-                                  className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                                  className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
                                     t.priority === "HIGH"
                                       ? "bg-red-100 text-red-700"
                                       : t.priority === "LOW"
-                                      ? "bg-slate-100 text-slate-700"
+                                      ? "bg-slate-200 text-slate-700"
                                       : "bg-amber-100 text-amber-700"
                                   }`}
                                 >
                                   {t.priority}
                                 </span>
-                              </td>
-                              <td className="py-3 px-3">
-                                <span
-                                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5 whitespace-nowrap ${badge.pillClass}`}
-                                >
-                                  <span className={`w-1.5 h-1.5 rounded-full ${badge.dotClass}`} />
-                                  {badge.label}
+                                <span className="text-[10px] text-slate-400">
+                                  {new Date(t.updatedAt || t.createdAt).toLocaleDateString("en-US", {
+                                    month: "short",
+                                    day: "numeric",
+                                  })}
                                 </span>
-                              </td>
-                              <td className="py-3 px-3 text-xs text-slate-400 whitespace-nowrap">
-                                {new Date(t.updatedAt || t.createdAt).toLocaleDateString("en-US", {
-                                  month: "short",
-                                  day: "numeric",
-                                })}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop Table (>= md) */}
+                    <div className="hidden md:block overflow-x-auto max-h-[320px] overflow-y-auto custom-scrollbar">
+                      <table className="w-full text-sm text-left">
+                        <thead className="bg-[#F8FAFC] text-[11px] text-[#64748B] font-bold border-b border-[#E2E8F0] uppercase tracking-wider sticky top-0 z-10">
+                          <tr>
+                            <th className="py-2.5 px-3 rounded-tl-lg">Ticket ID / Subject</th>
+                            <th className="py-2.5 px-3">Course</th>
+                            <th className="py-2.5 px-3">Priority</th>
+                            <th className="py-2.5 px-3">Status</th>
+                            <th className="py-2.5 px-3 rounded-tr-lg">Updated</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {filteredTickets.map((t) => {
+                            const isSelected =
+                              activeTicket?.id === t.id || activeTicket?.ticketId === t.ticketId;
+                            const badge = getStatusBadgeInfo(t.status);
+                            const msgCount = Math.max(1, (t.replies || []).length);
+                            return (
+                              <tr
+                                key={t.id || t.ticketId}
+                                onClick={() => setSelectedTicket(t)}
+                                className={`cursor-pointer transition-colors ${
+                                  isSelected ? "bg-[#FFF4ED]" : "hover:bg-slate-50"
+                                }`}
+                              >
+                                <td className="py-3 px-3">
+                                  <p className="font-bold text-[#0F172A] truncate max-w-[210px]">
+                                    {t.subject}
+                                  </p>
+                                  <div className="flex items-center gap-2 mt-0.5">
+                                    <span className="text-[10px] font-mono text-[#64748B]">
+                                      {t.ticketId}
+                                    </span>
+                                    <span className="text-[10px] text-slate-400">
+                                      · {msgCount} {msgCount === 1 ? "msg" : "msgs"}
+                                    </span>
+                                  </div>
+                                </td>
+                                <td className="py-3 px-3 text-xs text-[#475569] truncate max-w-[160px]">
+                                  {t.courseName || "General LMS Platform"}
+                                </td>
+                                <td className="py-3 px-3">
+                                  <span
+                                    className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                                      t.priority === "HIGH"
+                                        ? "bg-red-100 text-red-700"
+                                        : t.priority === "LOW"
+                                        ? "bg-slate-100 text-slate-700"
+                                        : "bg-amber-100 text-amber-700"
+                                    }`}
+                                  >
+                                    {t.priority}
+                                  </span>
+                                </td>
+                                <td className="py-3 px-3">
+                                  <span
+                                    className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5 whitespace-nowrap ${badge.pillClass}`}
+                                  >
+                                    <span className={`w-1.5 h-1.5 rounded-full ${badge.dotClass}`} />
+                                    {badge.label}
+                                  </span>
+                                </td>
+                                <td className="py-3 px-3 text-xs text-slate-400 whitespace-nowrap">
+                                  {new Date(t.updatedAt || t.createdAt).toLocaleDateString("en-US", {
+                                    month: "short",
+                                    day: "numeric",
+                                  })}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
               </div>
 
               {/* Dynamic Conversation Detail Card */}
               {activeTicket && (
-                <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-6 space-y-5">
+                <div ref={ticketDetailRef} className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 sm:p-6 space-y-5">
                   {(() => {
                     const badge = getStatusBadgeInfo(activeTicket.status);
                     const resolved = isResolvedStatus(activeTicket.status);

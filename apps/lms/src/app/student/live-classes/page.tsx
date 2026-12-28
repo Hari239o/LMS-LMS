@@ -325,22 +325,22 @@ export default function StudentLiveClasses() {
   };
 
   return (
-    <div className="flex h-screen bg-[#FAFAFA] font-outfit overflow-hidden text-[#0F172A]">
+    <div className="flex h-screen h-[100dvh] w-full max-w-full bg-[#FAFAFA] font-outfit overflow-hidden text-[#0F172A]">
       <Sidebar role="student" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
-      <main className="flex-1 overflow-y-auto min-w-0 lg:ml-[260px] flex flex-col">
-        <div className="w-full max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-8 flex flex-col gap-6">
+      <main className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 lg:ml-[260px] flex flex-col pb-24 lg:pb-8">
+        <div className="w-full max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-8 flex flex-col gap-5 sm:gap-6">
           {/* Header without subtitle */}
-          <div className="flex items-center justify-between gap-4 shrink-0">
-            <div className="flex items-center gap-3">
+          <div className="flex items-center justify-between gap-2.5 sm:gap-4 shrink-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <button
-                className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg cursor-pointer"
+                className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0"
                 onClick={() => setIsSidebarOpen(true)}
                 aria-label="Toggle navigation menu"
               >
-                <Menu size={24} />
+                <Menu size={22} />
               </button>
-              <h1 className="text-2xl sm:text-3xl font-black text-[#0F172A] leading-tight">
+              <h1 className="text-xl sm:text-3xl font-black text-[#0F172A] leading-tight truncate">
                 Live Classes
               </h1>
             </div>
@@ -348,15 +348,16 @@ export default function StudentLiveClasses() {
             <button
               onClick={fetchClasses}
               disabled={loading}
-              className="bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-gray-50 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer"
+              className="bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-gray-50 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 sm:gap-2 cursor-pointer shrink-0"
             >
               <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-              <span>Refresh Schedule</span>
+              <span className="sm:hidden">Refresh</span>
+              <span className="hidden sm:inline">Refresh Schedule</span>
             </button>
           </div>
 
           {/* Navigation Tabs */}
-          <div className="flex items-center gap-6 sm:gap-8 border-b border-[#E9E9E9] shrink-0 overflow-x-auto">
+          <div className="flex items-center gap-6 sm:gap-8 border-b border-[#E9E9E9] shrink-0 overflow-x-auto no-scrollbar">
             {(["Upcoming", "My calendar", "Recordings"] as const).map((tab) => (
               <button
                 key={tab}
@@ -375,7 +376,7 @@ export default function StudentLiveClasses() {
           {/* TOP SECTION: 2-COLUMN GRID (CALENDAR ON LEFT, SESSIONS ON RIGHT) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full items-start">
             {/* LEFT: CALENDAR (Spans 7 cols on desktop) */}
-            <div className="lg:col-span-7 xl:col-span-7 bg-white border border-[#E2E8F0] rounded-[20px] p-5 sm:p-7 shadow-sm flex flex-col justify-between">
+            <div className="lg:col-span-7 xl:col-span-7 bg-white border border-[#E2E8F0] rounded-[20px] p-4 sm:p-7 shadow-sm flex flex-col justify-between min-w-0">
               {/* Calendar Header without subtitle */}
               <div className="flex items-center justify-between gap-3 pb-3">
                 <h2 className="text-xl sm:text-2xl font-black text-[#0F172A] tracking-tight">
@@ -775,9 +776,9 @@ export default function StudentLiveClasses() {
                         ) : (
                           <button
                             disabled
-                            className="w-full sm:w-auto bg-slate-100 border border-slate-200 text-slate-400 px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-not-allowed"
+                            className="w-full sm:w-auto bg-slate-100 border border-slate-200 text-slate-400 px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-not-allowed text-center whitespace-normal leading-snug"
                           >
-                            <Lock size={15} />
+                            <Lock size={15} className="shrink-0" />
                             <span>Locked: Opens on {formatReadableDate(item.scheduledDate)} at {item.scheduledTime}</span>
                           </button>
                         )}

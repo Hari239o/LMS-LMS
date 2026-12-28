@@ -400,92 +400,94 @@ export default function MyCoursesPage() {
 
       {/* Toast Alert */}
       {toastMessage && (
-        <div className="fixed top-5 right-5 z-50 bg-[#0F172A] text-white px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 text-xs font-bold border border-slate-700 animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center">
+        <div className="fixed top-4 inset-x-4 sm:inset-x-auto sm:top-5 sm:right-5 sm:max-w-md z-50 bg-[#0F172A] text-white px-4 sm:px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 text-xs font-bold border border-slate-700 animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
             <Lock className="w-3.5 h-3.5" />
           </div>
-          <span>{toastMessage}</span>
-          <button onClick={() => setToastMessage(null)} className="ml-2 text-slate-400 hover:text-white">
+          <span className="flex-1 min-w-0">{toastMessage}</span>
+          <button onClick={() => setToastMessage(null)} className="ml-2 text-slate-400 hover:text-white shrink-0">
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
       )}
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col h-full overflow-y-auto overflow-x-hidden custom-scrollbar w-full min-w-0">
+      <main className="flex-1 lg:ml-[260px] flex flex-col h-full overflow-y-auto overflow-x-hidden custom-scrollbar w-full min-w-0 pb-24 lg:pb-10">
         {/* Header */}
-        <header className="px-4 lg:px-10 py-4 lg:py-6 flex flex-wrap gap-3 justify-between items-center bg-white lg:bg-[#F9FAFB] lg:sticky top-0 z-10 border-b border-gray-200 lg:border-none">
-          <div className="flex items-center gap-3 sm:gap-4">
+        <header className="px-4 lg:px-10 py-3.5 lg:py-6 flex gap-2.5 sm:gap-3 justify-between items-center bg-white lg:bg-[#F9FAFB] sticky top-0 z-10 border-b border-gray-200 lg:border-none">
+          <div className="flex items-center gap-2.5 sm:gap-4 min-w-0 flex-1">
             <button
-              className="lg:hidden p-2.5 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center"
+              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 cursor-pointer"
               onClick={() => setIsSidebarOpen(true)}
               aria-label="Open sidebar"
             >
-              <Menu size={24} />
+              <Menu size={22} />
             </button>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#FFF4ED] text-[#FF5500] flex items-center justify-center shrink-0">
-                <BookOpen className="w-6 h-6 stroke-[2.2]" />
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#FFF4ED] text-[#FF5500] flex items-center justify-center shrink-0">
+                <BookOpen className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2]" />
               </div>
-              <div>
-                <h1 className="text-xl sm:text-2xl lg:text-[28px] font-extrabold text-[#0F172A] leading-tight">
-                  {activeTab === "explore" ? "Explore Courses" : "My Courses & Batches"}
+              <div className="min-w-0">
+                <h1 className="text-lg sm:text-2xl lg:text-[28px] font-extrabold text-[#0F172A] leading-tight truncate">
+                  {activeTab === "explore" ? "Explore Courses" : "My Courses"}
                 </h1>
               </div>
             </div>
           </div>
           
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {activeTab === "all" ? (
               <button 
                 type="button"
                 onClick={() => handleTabChange("explore")}
-                className="px-3.5 py-2.5 min-h-[44px] text-xs font-bold text-[#FF5500] bg-[#FFF4ED] hover:bg-[#FFE5D6] rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="px-3 sm:px-3.5 py-2 min-h-[40px] text-xs font-bold text-[#FF5500] bg-[#FFF4ED] hover:bg-[#FFE5D6] rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
-                <span>Explore Catalog</span>
+                <span>Explore</span>
+                <span className="hidden sm:inline">Catalog</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             ) : (
               <button 
                 type="button"
                 onClick={() => handleTabChange("all")}
-                className="px-3.5 py-2.5 min-h-[44px] text-xs font-bold text-[#64748B] hover:text-[#0F172A] bg-white border border-[#E2E8F0] hover:bg-slate-50 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="px-3 sm:px-3.5 py-2 min-h-[40px] text-xs font-bold text-[#64748B] hover:text-[#0F172A] bg-white border border-[#E2E8F0] hover:bg-slate-50 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
                 <span>My Courses</span>
               </button>
             )}
-            <button 
-              className="w-11 h-11 bg-white rounded-xl flex items-center justify-center border border-gray-200 shadow-xs text-gray-600 hover:text-gray-900 transition-colors shrink-0"
+            <Link
+              href="/student/settings"
+              className="w-10 h-10 bg-white rounded-xl flex items-center justify-center border border-gray-200 shadow-xs text-gray-600 hover:text-gray-900 transition-colors shrink-0"
               aria-label="Notifications"
             >
               <Bell size={18} />
-            </button>
+            </Link>
           </div>
         </header>
 
-        <div className="px-4 lg:px-10 pb-10 flex flex-col gap-6">
+        <div className="px-4 lg:px-10 pt-4 lg:pt-0 pb-6 flex flex-col gap-5 sm:gap-6">
           {/* Summary Cards (Only shown on "My Courses" tab) */}
           {activeTab === "all" && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white border border-[#E2E8F0] p-5 rounded-2xl flex flex-col shadow-xs">
-                <p className="text-xs font-semibold text-[#64748B] mb-1">Enrolled Batches</p>
-                <p className="text-2xl font-extrabold text-[#0F172A] leading-tight mb-1">{courses.length} Courses</p>
-                <p className="text-[11px] font-bold text-[#FF5500]">Assigned mentor cohorts</p>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className="bg-white border border-[#E2E8F0] p-3.5 sm:p-5 rounded-2xl flex flex-col shadow-xs min-w-0">
+                <p className="text-[11px] sm:text-xs font-semibold text-[#64748B] mb-1 truncate">Enrolled Batches</p>
+                <p className="text-lg sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1">{courses.length} Courses</p>
+                <p className="text-[10px] sm:text-[11px] font-bold text-[#FF5500] truncate">Assigned mentor cohorts</p>
               </div>
-              <div className="bg-white border border-[#E2E8F0] p-5 rounded-2xl flex flex-col shadow-xs">
-                <p className="text-xs font-semibold text-[#64748B] mb-1">Learning Hours</p>
-                <p className="text-2xl font-extrabold text-[#0F172A] leading-tight mb-1">{courses.length > 0 ? "48 Hours" : "0 Hours"}</p>
-                <p className="text-[11px] font-bold text-[#FF5500]">Time invested in growth</p>
+              <div className="bg-white border border-[#E2E8F0] p-3.5 sm:p-5 rounded-2xl flex flex-col shadow-xs min-w-0">
+                <p className="text-[11px] sm:text-xs font-semibold text-[#64748B] mb-1 truncate">Learning Hours</p>
+                <p className="text-lg sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1">{courses.length > 0 ? "48 Hours" : "0 Hours"}</p>
+                <p className="text-[10px] sm:text-[11px] font-bold text-[#FF5500] truncate">Time invested</p>
               </div>
-              <div className="bg-white border border-[#E2E8F0] p-5 rounded-2xl flex flex-col shadow-xs">
-                <p className="text-xs font-semibold text-[#64748B] mb-1">Verified Certificates</p>
-                <p className="text-2xl font-extrabold text-[#0F172A] leading-tight mb-1">{courses.length > 0 ? "1 In Progress" : "0 Earned"}</p>
-                <p className="text-[11px] font-bold text-emerald-600">Issued upon completion</p>
+              <div className="bg-white border border-[#E2E8F0] p-3.5 sm:p-5 rounded-2xl flex flex-col shadow-xs min-w-0">
+                <p className="text-[11px] sm:text-xs font-semibold text-[#64748B] mb-1 truncate">Certificates</p>
+                <p className="text-lg sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1">{courses.length > 0 ? "1 Active" : "0 Earned"}</p>
+                <p className="text-[10px] sm:text-[11px] font-bold text-emerald-600 truncate">Upon completion</p>
               </div>
-              <div className="bg-white border border-[#E2E8F0] p-5 rounded-2xl flex flex-col shadow-xs">
-                <p className="text-xs font-semibold text-[#64748B] mb-1">Study Status</p>
-                <p className="text-2xl font-extrabold text-[#0F172A] leading-tight mb-1">{courses.length > 0 ? "Active" : "Pending"}</p>
-                <p className="text-[11px] font-bold text-amber-600">Access verified</p>
+              <div className="bg-white border border-[#E2E8F0] p-3.5 sm:p-5 rounded-2xl flex flex-col shadow-xs min-w-0">
+                <p className="text-[11px] sm:text-xs font-semibold text-[#64748B] mb-1 truncate">Study Status</p>
+                <p className="text-lg sm:text-2xl font-extrabold text-[#0F172A] leading-tight mb-1">{courses.length > 0 ? "Active" : "Pending"}</p>
+                <p className="text-[10px] sm:text-[11px] font-bold text-amber-600 truncate">Access verified</p>
               </div>
             </div>
           )}

@@ -214,31 +214,31 @@ export default function StudentSettings() {
     <div className="h-screen h-[100dvh] w-full max-w-full overflow-hidden bg-[#F9FAFB] font-outfit flex">
       <Sidebar role="student" isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col h-full overflow-y-auto overflow-x-hidden custom-scrollbar w-full min-w-0">
+      <main className="flex-1 lg:ml-[260px] flex flex-col h-full overflow-y-auto overflow-x-hidden custom-scrollbar w-full min-w-0 pb-24 lg:pb-8">
         {/* Top Header */}
-        <header className="px-4 lg:px-8 py-4 lg:py-6 flex justify-between items-center bg-[#F9FAFB] sticky top-0 z-20 border-b lg:border-none border-gray-200">
-          <div className="flex items-center gap-3">
+        <header className="px-4 lg:px-8 py-3.5 lg:py-6 flex justify-between items-center gap-2 bg-[#F9FAFB] sticky top-0 z-20 border-b lg:border-none border-gray-200">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
-              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg cursor-pointer"
+              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0"
               onClick={() => setIsSidebarOpen(true)}
               aria-label="Toggle navigation"
             >
-              <Menu size={24} />
+              <Menu size={22} />
             </button>
-            <div className="flex flex-col">
-              <h1 className="text-xl lg:text-3xl font-extrabold text-gray-900 tracking-tight">
+            <div className="flex flex-col min-w-0">
+              <h1 className="text-lg sm:text-xl lg:text-3xl font-extrabold text-gray-900 tracking-tight truncate">
                 Settings
               </h1>
             </div>
           </div>
 
-          <div className="flex gap-4 items-center relative">
+          <div className="flex gap-2 sm:gap-4 items-center relative shrink-0">
             <button
               onClick={() => handleSaveChanges()}
               disabled={saving}
-              className="bg-[#FF5A26] hover:bg-[#E5481B] text-white text-sm font-bold py-2.5 px-5 rounded-xl transition-all shadow-xs disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+              className="bg-[#FF5A26] hover:bg-[#E5481B] text-white text-xs sm:text-sm font-bold py-2 sm:py-2.5 px-3.5 sm:px-5 rounded-xl transition-all shadow-xs disabled:opacity-50 flex items-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap"
             >
-              {saving ? <Loader2 size={16} className="animate-spin" /> : null}
+              {saving ? <Loader2 size={15} className="animate-spin" /> : null}
               <span>{saving ? "Saving..." : "Save changes"}</span>
             </button>
 
@@ -324,12 +324,12 @@ export default function StudentSettings() {
             <div className="flex-1 flex flex-col gap-8">
               <form
                 onSubmit={handleSaveChanges}
-                className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 lg:p-8 flex flex-col"
+                className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 sm:p-6 lg:p-8 flex flex-col"
               >
-                <div className="flex items-center justify-between mb-2">
-                  <h2 className="text-xl font-extrabold text-gray-900">Personal profile</h2>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <h2 className="text-lg sm:text-xl font-extrabold text-gray-900">Personal profile</h2>
                   <span
-                    className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
+                    className={`text-[11px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap ${
                       isCompleted
                         ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                         : "bg-amber-50 text-amber-700 border border-amber-200"
@@ -376,7 +376,7 @@ export default function StudentSettings() {
                     <span className="text-lg font-bold text-gray-900">
                       {profile.name || "Student Scholar"}
                     </span>
-                    <div className="flex items-center gap-4">
+                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 sm:gap-4">
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
@@ -544,14 +544,14 @@ export default function StudentSettings() {
                 </div>
 
                 {/* Save Button Row */}
-                <div className="flex items-center justify-between pt-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
                   <p className="text-[11px] text-gray-500">
                     * Required fields must be completed to verify your student profile.
                   </p>
                   <button
                     type="submit"
                     disabled={saving}
-                    className="bg-[#FF5A26] hover:bg-[#E5481B] text-white text-sm font-bold py-2.5 px-6 rounded-xl transition-all shadow-xs disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+                    className="w-full sm:w-auto justify-center bg-[#FF5A26] hover:bg-[#E5481B] text-white text-sm font-bold py-2.5 px-6 rounded-xl transition-all shadow-xs disabled:opacity-50 flex items-center gap-2 cursor-pointer shrink-0"
                   >
                     {saving ? <Loader2 size={16} className="animate-spin" /> : null}
                     <span>{saving ? "Saving..." : "Save changes"}</span>

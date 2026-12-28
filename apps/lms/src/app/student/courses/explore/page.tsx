@@ -282,59 +282,69 @@ export default function CourseDiscoveryPage() {
 
       {/* Toast Alert */}
       {toastMessage && (
-        <div className="fixed top-5 right-5 z-50 bg-[#0F172A] text-white px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 text-xs font-bold border border-slate-700 animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+        <div className="fixed top-4 inset-x-4 sm:inset-x-auto sm:top-5 sm:right-5 sm:max-w-md z-50 bg-[#0F172A] text-white px-4 sm:px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 text-xs font-bold border border-slate-700 animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
             <Check className="w-3.5 h-3.5" />
           </div>
-          <span>{toastMessage}</span>
-          <button onClick={() => setToastMessage(null)} className="ml-2 text-slate-400 hover:text-white">
+          <span className="flex-1 min-w-0">{toastMessage}</span>
+          <button onClick={() => setToastMessage(null)} className="ml-2 text-slate-400 hover:text-white shrink-0">
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
       )}
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col h-full overflow-y-auto overflow-x-hidden custom-scrollbar w-full min-w-0">
+      <main className="flex-1 lg:ml-[260px] flex flex-col h-full overflow-y-auto overflow-x-hidden custom-scrollbar w-full min-w-0 pb-24 lg:pb-10">
         {/* Header */}
-        <header className="px-4 lg:px-10 py-4 lg:py-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white lg:bg-[#F9FAFB] lg:sticky top-0 z-10 border-b border-gray-200 lg:border-none">
-          <div className="flex items-center gap-3 sm:gap-4">
-            <button
-              className="lg:hidden p-2.5 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center"
-              onClick={() => setIsSidebarOpen(true)}
-              aria-label="Open sidebar"
-            >
-              <Menu size={24} />
-            </button>
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[#FFF4ED] text-[#FF5500] flex items-center justify-center shrink-0">
-                <BookOpen className="w-5 h-5 stroke-[2.2]" />
-              </div>
-              <div>
-                <h1 className="text-xl sm:text-2xl font-extrabold text-[#0F172A] leading-[1.2]">Explore Courses</h1>
+        <header className="px-4 lg:px-10 py-3.5 lg:py-6 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 sm:gap-4 bg-white lg:bg-[#F9FAFB] sticky top-0 z-10 border-b border-gray-200 lg:border-none">
+          <div className="flex items-center justify-between gap-2.5 min-w-0">
+            <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+              <button
+                className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 cursor-pointer"
+                onClick={() => setIsSidebarOpen(true)}
+                aria-label="Open sidebar"
+              >
+                <Menu size={22} />
+              </button>
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[#FFF4ED] text-[#FF5500] flex items-center justify-center shrink-0">
+                  <BookOpen className="w-5 h-5 stroke-[2.2]" />
+                </div>
+                <div className="min-w-0">
+                  <h1 className="text-lg sm:text-2xl font-extrabold text-[#0F172A] leading-[1.2] truncate">Explore Courses</h1>
+                </div>
               </div>
             </div>
+            <Link
+              href="/student/settings"
+              className="sm:hidden w-10 h-10 bg-white rounded-xl flex items-center justify-center border border-gray-200 shadow-xs text-gray-600 hover:text-gray-900 transition-colors shrink-0"
+              aria-label="Notifications"
+            >
+              <Bell size={18} />
+            </Link>
           </div>
           
           <div className="flex items-center gap-3 w-full sm:w-auto">
-            <div className="bg-white border border-[#e9e9e9] rounded-xl px-4 py-2.5 flex items-center gap-2.5 flex-1 sm:w-[320px] shadow-xs min-h-[44px]">
-              <Search size={18} className="text-gray-400 shrink-0" />
+            <div className="bg-white border border-[#e9e9e9] rounded-xl px-3.5 py-2 flex items-center gap-2.5 flex-1 sm:w-[300px] lg:w-[320px] shadow-xs min-h-[42px]">
+              <Search size={17} className="text-gray-400 shrink-0" />
               <input 
                 type="text" 
                 placeholder="Search courses, tags, mentors..." 
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="flex-1 text-[14px] leading-[1.45] text-[#575757] bg-transparent outline-none w-full"
+                className="flex-1 text-[14px] leading-[1.45] text-[#575757] bg-transparent outline-none w-full min-w-0"
               />
             </div>
-            <button 
-              className="w-11 h-11 bg-white rounded-xl flex items-center justify-center border border-gray-200 shadow-xs text-gray-600 hover:text-gray-900 transition-colors shrink-0"
+            <Link
+              href="/student/settings"
+              className="hidden sm:flex w-11 h-11 bg-white rounded-xl items-center justify-center border border-gray-200 shadow-xs text-gray-600 hover:text-gray-900 transition-colors shrink-0"
               aria-label="Notifications"
             >
               <Bell size={18} />
-            </button>
+            </Link>
           </div>
         </header>
 
-        <div className="px-4 lg:px-10 pb-10 flex flex-col gap-6">
+        <div className="px-4 lg:px-10 pt-4 lg:pt-0 pb-6 flex flex-col gap-6">
           {/* Topics filter hidden as requested */}
 
           {/* Dynamic Grid - 3 Columns matching Image 2 */}

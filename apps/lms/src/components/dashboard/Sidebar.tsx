@@ -124,6 +124,20 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
     };
   }, [role, pathname, syncLiveSettings]);
 
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && setIsOpen) setIsOpen(false);
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isOpen, setIsOpen]);
+
   const getNavItems = () => {
     switch(role) {
       case "student":
@@ -225,14 +239,14 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
       <div className={`w-[260px] h-screen h-[100dvh] border-r border-[#E2E8F0] bg-[#F8FAFC] flex flex-col fixed left-0 top-0 z-50 overflow-hidden shrink-0 select-none transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
         {/* Logo */}
         <div className="h-20 px-4 sm:px-5 shrink-0 border-b border-[#E2E8F0] flex justify-between items-center bg-white/90 backdrop-blur-md">
-          <Link href={`/${role}`} className="flex items-center">
+          <Link href={`/${role}`} className="flex items-center min-w-0">
             <Image 
               src="/WhatsApp_Image_2026-10-21_at_1.17.39_PM-removebg-preview.png" 
               alt="GEONIXA LMS" 
               width={220}
               height={48}
               style={{ width: "auto", height: "auto" }}
-              className="h-12 w-auto max-w-[215px] object-contain hover:scale-[1.02] transition-transform duration-200" 
+              className="h-10 sm:h-12 w-auto max-w-[165px] sm:max-w-[215px] object-contain hover:scale-[1.02] transition-transform duration-200" 
               priority
             />
           </Link>
@@ -341,6 +355,41 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
         </div>
       </div>
     </div>
+
+    {/* Sticky Mobile Quick Navigation Bar for Student Portal */}
+    {role === "student" && (
+      <nav
+        aria-label="Mobile quick navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E2E8F0] px-1.5 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-[0_-4px_20px_rgba(15,23,42,0.06)]"
+      >
+        {[
+          { icon: LayoutDashboard, label: "Home", href: "/student", matchExact: true },
+          { icon: BookOpen, label: "Courses", href: "/student/courses", matchExact: false },
+          { icon: Video, label: "Live", href: "/student/live-classes", matchExact: false },
+          { icon: FileCheck, label: "Tasks", href: "/student/assignments", matchExact: false },
+          { icon: HelpCircle, label: "Help", href: "/student/help", matchExact: false },
+        ].map((nav) => {
+          const NavIcon = nav.icon;
+          const active = nav.matchExact
+            ? pathname === nav.href
+            : pathname === nav.href || (pathname.startsWith(nav.href + "/") && !pathname.startsWith("/student/courses/explore"));
+          return (
+            <Link
+              key={nav.href}
+              href={nav.href}
+              className={`flex flex-col items-center justify-center min-w-[54px] py-1 px-2 rounded-xl transition-colors ${
+                active ? "text-[#FF5500] bg-[#FFF4ED]" : "text-slate-500 hover:text-slate-900"
+              }`}
+            >
+              <NavIcon size={19} strokeWidth={active ? 2.4 : 2} />
+              <span className={`text-[10px] mt-0.5 leading-tight ${active ? "font-extrabold" : "font-semibold"}`}>
+                {nav.label}
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
+    )}
   </>
 );
 }

@@ -251,47 +251,50 @@ export default function StudentDashboard() {
 
       <main className="flex-1 lg:ml-[260px] flex flex-col h-full overflow-hidden min-w-0">
         {/* Top Fixed Header */}
-        <header className="px-4 lg:px-8 py-4 lg:py-5 flex justify-between items-center bg-[#F9FAFB] shrink-0 z-10 border-b border-gray-200/80">
-          <div className="flex items-center gap-3">
+        <header className="px-4 lg:px-8 py-3.5 lg:py-5 flex justify-between items-center gap-2 bg-[#F9FAFB] shrink-0 z-10 border-b border-gray-200/80">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
             <button
-              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg min-touch-target flex items-center justify-center cursor-pointer"
+              className="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg min-touch-target flex items-center justify-center cursor-pointer shrink-0"
               onClick={() => setIsSidebarOpen(true)}
               aria-label="Open navigation menu"
             >
-              <Menu size={24} />
+              <Menu size={22} />
             </button>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl lg:text-3xl font-extrabold text-gray-900 tracking-tight">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 min-w-0">
+                <h1 className="text-lg sm:text-xl lg:text-3xl font-extrabold text-gray-900 tracking-tight truncate">
                   Welcome, {data?.studentName || cachedName || "Student"}!
                 </h1>
-                <span className="hidden sm:inline-flex px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-bold rounded-md">
+                <span className="hidden sm:inline-flex shrink-0 px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-bold rounded-md">
                   🟢 Dynamic Live Sync
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               onClick={() => { setLoading(true); loadData(); }}
-              className="px-3.5 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 shadow-xs hover:bg-gray-50 transition-colors flex items-center gap-1.5 cursor-pointer min-touch-target"
+              className="p-2.5 sm:px-3.5 sm:py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 shadow-xs hover:bg-gray-50 transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-w-[40px] min-h-[40px]"
               title="Sync live dashboard data"
+              aria-label="Sync live dashboard data"
             >
-              <RefreshCw size={14} className={`text-[#FF5500] ${loading ? "animate-spin" : ""}`} />
+              <RefreshCw size={15} className={`text-[#FF5500] ${loading ? "animate-spin" : ""}`} />
               <span className="hidden sm:inline">Sync</span>
             </button>
             <Link 
               href="/student/settings"
-              className="w-10 h-10 bg-white rounded-full flex items-center justify-center border border-gray-200 shadow-xs text-gray-600 hover:text-gray-900 transition-colors relative"
+              className="w-10 h-10 bg-white rounded-full flex items-center justify-center border border-gray-200 shadow-xs text-gray-600 hover:text-gray-900 transition-colors relative shrink-0"
               title="Settings & Notifications"
+              aria-label="Settings & Notifications"
             >
               <Bell size={18} />
             </Link>
             <Link
               href="/student/courses/explore"
-              className="w-10 h-10 bg-white rounded-full flex items-center justify-center border border-gray-200 shadow-xs text-gray-600 hover:text-gray-900 transition-colors"
+              className="w-10 h-10 bg-white rounded-full flex items-center justify-center border border-gray-200 shadow-xs text-gray-600 hover:text-gray-900 transition-colors shrink-0"
               title="Search and Browse Courses"
+              aria-label="Search and Browse Courses"
             >
               <Search size={18} />
             </Link>
@@ -299,24 +302,24 @@ export default function StudentDashboard() {
         </header>
 
         {/* Scrollable Dashboard Content */}
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar pb-24 lg:pb-8">
         {/* Dashboard Main Grid Layout */}
-        <div className="p-4 lg:p-8 flex flex-col xl:flex-row gap-6 lg:gap-8">
+        <div className="p-4 lg:p-8 flex flex-col xl:flex-row gap-5 lg:gap-8">
           
           {/* Main Left Content: Stats & Enrolled Courses */}
-          <div className="flex-1 flex flex-col gap-6 lg:gap-8 w-full min-w-0">
+          <div className="flex-1 flex flex-col gap-5 lg:gap-8 w-full min-w-0">
             {/* 3 Dynamic Stats Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
               {stats.map((stat, i) => {
                 const Icon = stat.icon;
                 return (
-                  <div key={i} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-xs flex items-center gap-4">
-                    <div className={`w-12 h-12 ${stat.iconBg} rounded-xl flex items-center justify-center shrink-0`}>
-                      <Icon size={22} className={stat.iconColor} />
+                  <div key={i} className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-xs flex items-center gap-3.5 sm:gap-4 min-w-0">
+                    <div className={`w-11 h-11 sm:w-12 sm:h-12 ${stat.iconBg} rounded-xl flex items-center justify-center shrink-0`}>
+                      <Icon size={20} className={stat.iconColor} />
                     </div>
-                    <div>
-                      <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">{stat.label}</p>
-                      <p className="text-xl lg:text-2xl font-black text-gray-900">{stat.value}</p>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-0.5 truncate">{stat.label}</p>
+                      <p className="text-lg sm:text-xl lg:text-2xl font-black text-gray-900 truncate">{stat.value}</p>
                     </div>
                   </div>
                 );
@@ -364,7 +367,7 @@ export default function StudentDashboard() {
                       key={course.id || i} 
                       className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-5 hover:border-orange-200 transition-colors"
                     >
-                      <div className="w-full sm:w-[110px] h-[80px] sm:h-[90px] rounded-xl bg-gray-100 overflow-hidden relative shrink-0">
+                      <div className="w-full sm:w-[110px] h-[150px] sm:h-[90px] rounded-xl bg-gray-100 overflow-hidden relative shrink-0">
                         <Image 
                           src={course.image || "/images/course_machine_learning.png"} 
                           alt={course.title} 
@@ -384,11 +387,11 @@ export default function StudentDashboard() {
                             style={{ width: `${Math.max(course.progress, 5)}%` }} 
                           />
                         </div>
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <p className="text-xs text-gray-500 truncate max-w-md">Next: {course.lesson}</p>
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+                          <p className="text-xs text-gray-500 truncate max-w-full sm:max-w-md">Next: {course.lesson}</p>
                           <Link
                             href={`/student/courses/${course.id}`}
-                            className="bg-[#FF5A26] hover:bg-[#E5481B] text-white text-xs font-bold py-2 px-4 rounded-lg transition-colors inline-flex items-center gap-1.5 shadow-2xs"
+                            className="w-full sm:w-auto bg-[#FF5A26] hover:bg-[#E5481B] text-white text-xs font-bold py-2.5 px-4 rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 shadow-2xs shrink-0"
                           >
                             <span>Resume Module</span>
                           </Link>
@@ -401,7 +404,7 @@ export default function StudentDashboard() {
             </div>
 
             {/* Quick Cohort Support Info */}
-            <div className="bg-gradient-to-r from-orange-50/60 to-amber-50/60 border border-orange-100/80 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="bg-gradient-to-r from-orange-50/60 to-amber-50/60 border border-orange-100/80 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <span className="text-[10px] font-bold text-[#FF5A26] uppercase tracking-wider block mb-1">
                   Mentor Cohort Support
@@ -415,7 +418,7 @@ export default function StudentDashboard() {
               </div>
               <Link
                 href="/student/live-classes"
-                className="shrink-0 bg-white border border-orange-200 text-[#FF5A26] hover:bg-orange-50 text-xs font-bold py-2 px-4 rounded-xl transition-colors inline-flex items-center gap-1.5"
+                className="w-full sm:w-auto shrink-0 bg-white border border-orange-200 text-[#FF5A26] hover:bg-orange-50 text-xs font-bold py-2.5 px-4 rounded-xl transition-colors inline-flex items-center justify-center gap-1.5"
               >
                 <Video size={14} />
                 <span>View Live Schedule</span>
