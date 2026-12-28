@@ -101,11 +101,39 @@ export default function CourseDetailPage() {
     });
   }, [id, targetFolderId]);
 
+  const markClassCompleted = useCallback((classId: string) => {
+    if (!classId) return;
+    setCompletedClassIds((prev) => {
+      if (prev.includes(classId)) return prev;
+      const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+      fetch("/api/student/progress", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          courseId: id,
+          folderId: targetFolderId,
+          classId,
+          completed: true
+        })
+      }).catch(() => {});
+
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("geonixa_progress_updated", {
+          detail: { courseId: id, folderId: targetFolderId, classId, completed: true }
+        }));
+      }
+      return [...prev, classId];
+    });
+  }, [id, targetFolderId]);
+
   const handleVideoEnded = useCallback(() => {
     if (activePlayingClass?.id) {
-      handleToggleComplete(activePlayingClass.id);
+      markClassCompleted(activePlayingClass.id);
     }
-  }, [activePlayingClass, handleToggleComplete]);
+  }, [activePlayingClass, markClassCompleted]);
 
   const getStudentVideoSrc = useCallback((cls: CourseClass) => {
     const fileId = cls.driveFileId || (cls.videoUrl || cls.driveUrl || "").match(/\/file\/d\/([a-zA-Z0-9_-]{15,100})/)?.[1] || (cls.videoUrl || cls.driveUrl || "").match(/[?&]id=([a-zA-Z0-9_-]{15,100})/)?.[1];
@@ -125,42 +153,15 @@ export default function CourseDetailPage() {
     setTimeout(() => setCopiedNotes(false), 2000);
   }, []);
 
-  // Dynamic Watch Time Logger: reports video watch time and auto-marks progress
+  // Dynamic Watch Time Logger: only auto-marks complete when the full video is watched (>= 98% or ended)
   const lastRecordedTimeRef = useRef<number>(0);
-  const handleTimeUpdate = useCallback((currentTime: number, duration?: number) => {
-    if (activePlayingClass?.id) {
-      const clsId = activePlayingClass.id;
-      if (
-        (duration && duration > 0 && currentTime / duration >= 0.8) ||
-        (currentTime >= 30)
-      ) {
-        setCompletedClassIds((prev) => {
-          if (!prev.includes(clsId)) {
-            const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
-            fetch("/api/student/progress", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                ...(token ? { Authorization: `Bearer ${token}` } : {})
-              },
-              body: JSON.stringify({
-                courseId: id,
-                folderId: targetFolderId,
-                classId: clsId,
-                completed: true
-              })
-            }).catch(() => {});
+  useEffect(() => {
+    lastRecordedTimeRef.current = 0;
+  }, [activePlayingClass?.id]);
 
-            if (typeof window !== "undefined") {
-              window.dispatchEvent(new CustomEvent("geonixa_progress_updated", {
-                detail: { courseId: id, folderId: targetFolderId, classId: clsId, completed: true }
-              }));
-            }
-            return [...prev, clsId];
-          }
-          return prev;
-        });
-      }
+  const handleTimeUpdate = useCallback((currentTime: number, duration?: number) => {
+    if (activePlayingClass?.id && duration && duration > 0 && currentTime / duration >= 0.98) {
+      markClassCompleted(activePlayingClass.id);
     }
 
     if (Math.abs(currentTime - lastRecordedTimeRef.current) >= 20) {
@@ -178,7 +179,7 @@ export default function CourseDetailPage() {
         }).catch(() => {});
       }
     }
-  }, [activePlayingClass, id, targetFolderId]);
+  }, [activePlayingClass, markClassCompleted]);
 
   const [userRole, setUserRole] = useState<string>("STUDENT");
   const [currentUserEmail, setCurrentUserEmail] = useState<string>("");
@@ -472,7 +473,7 @@ export default function CourseDetailPage() {
                         
                         {/* Subfolder Classes */}
                         {isOpen && (
-                          <div className="px-3.5 sm:px-5 py-2 divide-y divide-gray-100 bg-white">
+                          <div className="p-3 sm:p-4 space-y-2.5 bg-[#F8FAFC]/70">
                             {(() => {
                               const q = curriculumSearch.trim().toLowerCase();
                               const visibleClasses = q
@@ -484,7 +485,7 @@ export default function CourseDetailPage() {
                                 : classes;
                               if (visibleClasses.length === 0) {
                                 return (
-                                  <p className="py-4 text-xs text-slate-400 italic">
+                                  <p className="py-4 text-center text-xs text-slate-400 italic">
                                     {q ? "No classes match your search." : "No classes in this subfolder yet."}
                                   </p>
                                 );
@@ -492,41 +493,60 @@ export default function CourseDetailPage() {
                               return visibleClasses.map((cls: CourseClass, idx: number) => {
                                 const isPlaying = activePlayingClass?.id === cls.id;
                                 const isCompleted = completedClassIds.includes(cls.id);
+                                const cleanDesc = cls.description?.replace(/Duration:\s*45\s*mins/gi, "").trim();
 
                                 return (
                                   <div 
                                     key={cls.id || idx}
-                                    className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 group transition-colors"
+                                    className={`rounded-xl border bg-white p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${
+                                      isPlaying
+                                        ? "border-[#FF5500] ring-1 ring-[#FF5500]/20 shadow-xs"
+                                        : isCompleted
+                                        ? "border-emerald-200/90 hover:border-emerald-300"
+                                        : "border-slate-200/90 hover:border-slate-300"
+                                    }`}
                                   >
-                                    <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+                                    <div className="flex items-start gap-3 min-w-0 flex-1">
                                       {isFolderUnlocked ? (
                                         <button
-                                          onClick={() => setActivePlayingClass(cls)}
-                                          className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-transform ${
+                                          type="button"
+                                          onClick={() => {
+                                            setActivePlayingClass(cls);
+                                            setPlayerTab("overview");
+                                          }}
+                                          className={`w-9 h-9 rounded-xl font-black text-xs flex items-center justify-center shrink-0 transition-transform cursor-pointer ${
                                             isPlaying 
-                                              ? "bg-emerald-600 text-white animate-bounce" 
-                                              : "bg-[#FFF4ED] text-[#FF5500] group-hover:scale-110"
+                                              ? "bg-[#FF5500] text-white shadow-xs" 
+                                              : isCompleted
+                                              ? "bg-emerald-50 text-emerald-600 border border-emerald-200"
+                                              : "bg-[#FFF4ED] text-[#FF5500] border border-[#FFE0CC]"
                                           }`}
+                                          aria-label={`Play ${cls.title}`}
                                         >
-                                          <PlayCircle size={18} />
+                                          {isCompleted && !isPlaying ? (
+                                            <CheckCircle2 size={16} />
+                                          ) : (
+                                            <span>{String(cls.order || idx + 1).padStart(2, "0")}</span>
+                                          )}
                                         </button>
                                       ) : (
-                                        <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center shrink-0">
+                                        <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center shrink-0">
                                           <Lock size={15} className="text-amber-600" />
                                         </div>
                                       )}
 
                                       <div className="min-w-0 flex-1">
-                                        <div className="flex flex-wrap items-center gap-2">
+                                        <div className="flex items-start justify-between gap-2">
                                           <h4 
                                             onClick={() => {
                                               if (isFolderUnlocked) {
                                                 setActivePlayingClass(cls);
+                                                setPlayerTab("overview");
                                               } else {
                                                 alert(`Access Restricted: You are not assigned to the "${folder.name}" batch. Only enrolled students can watch classes in this batch.`);
                                               }
                                             }}
-                                            className={`text-xs sm:text-sm font-bold break-words ${
+                                            className={`text-sm font-extrabold leading-snug break-words ${
                                               isFolderUnlocked 
                                                 ? "text-[#0F172A] hover:text-[#FF5500] cursor-pointer" 
                                                 : "text-slate-400 cursor-not-allowed"
@@ -535,21 +555,28 @@ export default function CourseDetailPage() {
                                             {cls.title}
                                           </h4>
                                           {cls.status && cls.status !== "Ready" && (
-                                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 shrink-0">
+                                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 shrink-0">
                                               {cls.status}
                                             </span>
                                           )}
                                         </div>
-                                        <p className="text-[11px] text-[#64748B] mt-0.5 break-words">
-                                          <span>⏱ {cls.duration && cls.duration !== "45 mins" ? cls.duration : "Stream Ready"}</span> · 
-                                          <span className="ml-1 text-slate-500">{cls.description?.replace(/Duration:\s*45\s*mins/gi, '')}</span>
-                                        </p>
+                                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#64748B] mt-1">
+                                          <span className="font-semibold text-slate-600">
+                                            ⏱ {cls.duration && cls.duration !== "45 mins" ? cls.duration : "Stream Ready"}
+                                          </span>
+                                          {cleanDesc && (
+                                            <>
+                                              <span className="text-slate-300">•</span>
+                                              <span className="text-slate-500 line-clamp-1">{cleanDesc}</span>
+                                            </>
+                                          )}
+                                        </div>
                                       </div>
                                     </div>
 
-                                    <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap">
+                                    <div className="flex items-center gap-2 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                                       {isFolderUnlocked ? (
-                                        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+                                        <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap sm:flex-nowrap">
                                           {cls.notesPdfUrl && (
                                             <button
                                               type="button"
@@ -557,11 +584,11 @@ export default function CourseDetailPage() {
                                                 setActivePlayingClass(cls);
                                                 setPlayerTab("notes");
                                               }}
-                                              className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
+                                              className="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
                                               title={cls.notesPdfName || "View Class Notes PDF"}
                                             >
-                                              <FileText size={13} />
-                                              <span>Notes PDF</span>
+                                              <FileText size={14} />
+                                              <span>Notes</span>
                                             </button>
                                           )}
 
@@ -569,30 +596,31 @@ export default function CourseDetailPage() {
                                           <button
                                             type="button"
                                             onClick={(e) => handleToggleComplete(cls.id, e)}
-                                            className={`px-2.5 py-1.5 text-xs font-bold rounded-lg border flex items-center gap-1.5 transition-all cursor-pointer ${
+                                            className={`px-3 py-2 text-xs font-bold rounded-xl border flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0 ${
                                               isCompleted
                                                 ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100"
-                                                : "bg-white text-slate-500 border-slate-200 hover:border-slate-300 hover:text-slate-800"
+                                                : "bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300 hover:text-slate-900"
                                             }`}
                                             title={isCompleted ? "Completed (Click to unmark)" : "Click to mark as complete"}
                                           >
-                                            <CheckCircle2 size={13} className={isCompleted ? "text-emerald-600 fill-emerald-100" : "text-slate-400"} />
+                                            <CheckCircle2 size={14} className={isCompleted ? "text-emerald-600 fill-emerald-100" : "text-slate-400"} />
                                             <span>{isCompleted ? "Completed" : "Mark Complete"}</span>
                                           </button>
 
                                           <button
+                                            type="button"
                                             onClick={() => {
                                               setActivePlayingClass(cls);
                                               setPlayerTab("overview");
                                             }}
-                                            className="px-3 py-1.5 bg-[#FFF4ED] hover:bg-[#FFE8DC] text-[#FF5500] text-xs font-bold rounded-lg border border-[#FFCCB3] flex items-center gap-1 transition-colors cursor-pointer ml-auto sm:ml-0"
+                                            className="flex-1 sm:flex-initial px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-extrabold rounded-xl shadow-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                                           >
-                                            <PlayCircle size={13} />
+                                            <PlayCircle size={14} />
                                             <span>Watch Class</span>
                                           </button>
                                         </div>
                                       ) : (
-                                        <span className="px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold rounded-md flex items-center gap-1">
+                                        <span className="px-3 py-1.5 bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold rounded-lg flex items-center gap-1">
                                           <Lock size={12} />
                                           <span>Locked</span>
                                         </span>

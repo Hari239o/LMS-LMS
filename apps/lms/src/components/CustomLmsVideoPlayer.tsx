@@ -78,9 +78,19 @@ export default function CustomLmsVideoPlayer({
   const [showControls, setShowControls] = useState<boolean>(true);
   const hideControlsTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Hover scrub time
+  // Hover / drag scrub time
   const [hoverTime, setHoverTime] = useState<number | null>(null);
   const [hoverPosition, setHoverPosition] = useState<number>(0);
+  const [isScrubbing, setIsScrubbing] = useState<boolean>(false);
+
+  // Helper to read the most accurate live duration from <video> or state
+  const getLiveDuration = useCallback((): number => {
+    const video = videoRef.current;
+    if (video && Number.isFinite(video.duration) && video.duration > 0) {
+      return video.duration;
+    }
+    return Number.isFinite(duration) && duration > 0 ? duration : 0;
+  }, [duration]);
 
   // Restart hide controls timer
   const triggerActivity = useCallback(() => {
@@ -88,12 +98,21 @@ export default function CustomLmsVideoPlayer({
     if (hideControlsTimerRef.current) {
       clearTimeout(hideControlsTimerRef.current);
     }
-    if (isPlaying && !settingsOpen) {
+    if (isPlaying && !settingsOpen && !isScrubbing) {
       hideControlsTimerRef.current = setTimeout(() => {
         setShowControls(false);
       }, 3500);
     }
-  }, [isPlaying, settingsOpen]);
+  }, [isPlaying, settingsOpen, isScrubbing]);
+
+  const syncVideoDuration = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (Number.isFinite(video.duration) && video.duration > 0) {
+      setDuration(video.duration);
+      onDurationDetected?.(formatTimeMMSS(video.duration), video.duration);
+    }
+  }, [onDurationDetected]);
 
   // Handle WebM duration calculation workaround
   const handleLoadedMetadata = useCallback(() => {
@@ -115,11 +134,10 @@ export default function CustomLmsVideoPlayer({
         }
       };
       video.addEventListener('seeked', onSeeked);
-    } else if (Number.isFinite(video.duration) && video.duration > 0) {
-      setDuration(video.duration);
-      onDurationDetected?.(formatTimeMMSS(video.duration), video.duration);
+    } else {
+      syncVideoDuration();
     }
-  }, [onDurationDetected]);
+  }, [onDurationDetected, syncVideoDuration]);
 
   // Time update and buffer monitoring
   const handleTimeUpdate = useCallback(() => {
@@ -165,7 +183,9 @@ export default function CustomLmsVideoPlayer({
   const skipBackward = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
-    video.currentTime = Math.max(0, video.currentTime - 10);
+    const nextTime = Math.max(0, video.currentTime - 10);
+    video.currentTime = nextTime;
+    setCurrentTime(nextTime);
     triggerActivity();
   }, [triggerActivity]);
 
@@ -173,10 +193,12 @@ export default function CustomLmsVideoPlayer({
   const skipForward = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
-    const maxDur = Number.isFinite(video.duration) ? video.duration : Infinity;
-    video.currentTime = Math.min(maxDur, video.currentTime + 10);
+    const liveDur = getLiveDuration();
+    const nextTime = liveDur > 0 ? Math.min(liveDur, video.currentTime + 10) : video.currentTime + 10;
+    video.currentTime = nextTime;
+    setCurrentTime(nextTime);
     triggerActivity();
-  }, [triggerActivity]);
+  }, [getLiveDuration, triggerActivity]);
 
   // Volume & Mute control
   const handleVolumeChange = useCallback((newVol: number) => {
@@ -248,26 +270,62 @@ export default function CustomLmsVideoPlayer({
     setSettingsOpen(false);
   }, []);
 
-  // Scrubber seeking
-  const handleSeek = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+  // Pointer & Touch Scrubber Seeking (works smoothly on mobile drag + desktop click/drag)
+  const seekToClientX = useCallback((clientX: number, commitToVideo: boolean) => {
     const video = videoRef.current;
     const progressEl = progressContainerRef.current;
-    if (!video || !progressEl || !Number.isFinite(duration) || duration <= 0) return;
+    const liveDur = getLiveDuration();
+    if (!video || !progressEl || liveDur <= 0) return;
 
     const rect = progressEl.getBoundingClientRect();
-    const pos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    video.currentTime = pos * duration;
+    if (rect.width <= 0) return;
+    const pos = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const targetTime = pos * liveDur;
+
+    setHoverPosition(pos * 100);
+    setHoverTime(targetTime);
+    if (commitToVideo) {
+      video.currentTime = targetTime;
+      setCurrentTime(targetTime);
+    }
     triggerActivity();
-  }, [duration, triggerActivity]);
+  }, [getLiveDuration, triggerActivity]);
 
-  const handleMouseMoveScrub = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+  const handleScrubPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    setIsScrubbing(true);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+    seekToClientX(e.clientX, true);
+  }, [seekToClientX]);
+
+  const handleScrubPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     const progressEl = progressContainerRef.current;
-    if (!progressEl || !Number.isFinite(duration) || duration <= 0) return;
+    const liveDur = getLiveDuration();
+    if (!progressEl || liveDur <= 0) return;
     const rect = progressEl.getBoundingClientRect();
+    if (rect.width <= 0) return;
     const pos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     setHoverPosition(pos * 100);
-    setHoverTime(pos * duration);
-  }, [duration]);
+    setHoverTime(pos * liveDur);
+    if (isScrubbing) {
+      seekToClientX(e.clientX, true);
+    }
+  }, [getLiveDuration, isScrubbing, seekToClientX]);
+
+  const handleScrubPointerUp = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isScrubbing) return;
+    e.stopPropagation();
+    setIsScrubbing(false);
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {}
+    seekToClientX(e.clientX, true);
+    if (e.pointerType === 'touch') {
+      setHoverTime(null);
+    }
+  }, [isScrubbing, seekToClientX]);
 
   // Keyboard controls
   useEffect(() => {
@@ -314,10 +372,17 @@ export default function CustomLmsVideoPlayer({
         ref={videoRef}
         src={src}
         autoPlay={autoPlay}
+        preload="metadata"
         playsInline
-        crossOrigin="anonymous"
         controlsList="nodownload"
         onLoadedMetadata={handleLoadedMetadata}
+        onDurationChange={syncVideoDuration}
+        onCanPlay={() => {
+          setIsBuffering(false);
+          syncVideoDuration();
+        }}
+        onSeeked={() => setIsBuffering(false)}
+        onSeeking={() => setIsBuffering(true)}
         onTimeUpdate={handleTimeUpdate}
         onEnded={onEnded}
         onWaiting={() => setIsBuffering(true)}
@@ -357,42 +422,54 @@ export default function CustomLmsVideoPlayer({
           showControls || !isPlaying ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       >
-        {/* Full-width Scrubber Bar with mobile touch target */}
-        <div className="py-1.5 -my-1.5">
-          <div
-            ref={progressContainerRef}
-            onClick={handleSeek}
-            onMouseMove={handleMouseMoveScrub}
-            onMouseLeave={() => setHoverTime(null)}
-            className="relative w-full h-1.5 hover:h-2.5 bg-white/25 hover:bg-white/35 rounded-full cursor-pointer transition-all flex items-center group/scrubber"
-          >
-          {/* Buffered Progress */}
-          <div
-            style={{ width: `${bufferedPercent}%` }}
-            className="absolute left-0 top-0 bottom-0 bg-white/40 rounded-full transition-all pointer-events-none"
-          />
-
-          {/* Played Progress */}
-          <div
-            style={{ width: `${playedPercent}%` }}
-            className="absolute left-0 top-0 bottom-0 bg-white rounded-full transition-all pointer-events-none"
-          />
-
-          {/* Vertical Seeker Knob matching Image 2 */}
-          <div
-            style={{ left: `${playedPercent}%` }}
-            className="absolute -translate-x-1/2 w-1.5 h-4 bg-white rounded-full shadow-lg pointer-events-none"
-          />
-
-          {/* Hover Timestamp Tooltip */}
-          {hoverTime !== null && (
+        {/* Full-width Scrubber Bar with generous mobile touch target & pointer drag */}
+        <div
+          ref={progressContainerRef}
+          onPointerDown={handleScrubPointerDown}
+          onPointerMove={handleScrubPointerMove}
+          onPointerUp={handleScrubPointerUp}
+          onPointerCancel={handleScrubPointerUp}
+          onPointerLeave={() => {
+            if (!isScrubbing) setHoverTime(null);
+          }}
+          onClick={(e) => e.stopPropagation()}
+          className="py-2.5 -my-1.5 cursor-pointer touch-none select-none group/scrubber"
+          role="slider"
+          aria-label="Seek video timeline"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(duration || 0)}
+          aria-valuenow={Math.round(currentTime)}
+        >
+          <div className="relative w-full h-2 sm:h-1.5 sm:group-hover/scrubber:h-2.5 bg-white/30 rounded-full transition-all flex items-center">
+            {/* Buffered Progress */}
             <div
-              style={{ left: `${hoverPosition}%` }}
-              className="absolute -top-8 -translate-x-1/2 bg-black/90 backdrop-blur-md text-white text-[10px] font-mono font-bold px-2 py-0.5 rounded shadow pointer-events-none border border-white/10"
-            >
-              {formatTimeMMSS(hoverTime)}
-            </div>
-          )}
+              style={{ width: `${Math.min(100, Math.max(0, bufferedPercent))}%` }}
+              className="absolute left-0 top-0 bottom-0 bg-white/45 rounded-full pointer-events-none"
+            />
+
+            {/* Played Progress */}
+            <div
+              style={{ width: `${Math.min(100, Math.max(0, playedPercent))}%` }}
+              className="absolute left-0 top-0 bottom-0 bg-[#FF5500] rounded-full pointer-events-none"
+            />
+
+            {/* Seeker Thumb */}
+            <div
+              style={{ left: `${Math.min(100, Math.max(0, playedPercent))}%` }}
+              className={`absolute -translate-x-1/2 rounded-full bg-white shadow-lg ring-2 ring-[#FF5500] pointer-events-none transition-transform ${
+                isScrubbing ? 'w-4 h-4 scale-110' : 'w-3.5 h-3.5 sm:w-3 sm:h-3'
+              }`}
+            />
+
+            {/* Hover / Drag Timestamp Tooltip */}
+            {hoverTime !== null && (
+              <div
+                style={{ left: `${hoverPosition}%` }}
+                className="absolute -top-9 -translate-x-1/2 bg-black/95 backdrop-blur-md text-white text-[11px] font-mono font-bold px-2 py-0.5 rounded-md shadow pointer-events-none border border-white/15 whitespace-nowrap"
+              >
+                {formatTimeMMSS(hoverTime)}
+              </div>
+            )}
           </div>
         </div>
 
