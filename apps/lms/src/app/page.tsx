@@ -141,15 +141,15 @@ export default function WelcomePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#FAFBFC] flex flex-col font-['Outfit',sans-serif] selection:bg-[#FF5500]/20 selection:text-[#FF5500] overflow-x-hidden">
-      {/* Enlarged Responsive Navbar */}
+    <div className="min-h-screen bg-[#FAFBFC] flex flex-col font-['Outfit',sans-serif] selection:bg-[#FF5500]/20 selection:text-[#FF5500] overflow-x-clip">
+      {/* Fixed Responsive Navbar */}
       <PublicNavbar />
 
       {/* =========================================================================
           SECTION 1: HERO SECTION WITH STAGGERED FADE-UP & FLOATING MICRO-INTERACTIONS
           (Razorpay Signature: Scroll-Triggered Entrance Animation)
          ========================================================================= */}
-      <section className="relative pt-10 sm:pt-16 md:pt-24 pb-16 sm:pb-24 px-4 sm:px-8 md:px-14 max-w-7xl mx-auto w-full">
+      <section className="relative pt-4 sm:pt-10 md:pt-14 pb-14 sm:pb-24 px-4 sm:px-8 md:px-14 max-w-7xl mx-auto w-full">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
           
           {/* Left Column Text (Staggered Motion Reveal) */}
@@ -175,7 +175,7 @@ export default function WelcomePage() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.2, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-              className="text-4xl sm:text-5xl md:text-6xl font-black text-[#0F172A] leading-[1.12] tracking-tight"
+              className="text-3xl sm:text-5xl md:text-6xl font-black text-[#0F172A] leading-[1.12] tracking-tight break-words max-w-full"
             >
               Learn Without Limits. <br className="hidden sm:inline" />
               Build with <span className="text-[#FF5500] underline decoration-[#FF5500]/30 underline-offset-8">Practitioners</span>.
@@ -198,13 +198,13 @@ export default function WelcomePage() {
               transition={{ delay: 0.4, duration: 0.7 }}
               className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 w-full sm:w-auto pt-2"
             >
-              <Link href="/signup">
+              <Link href="/signup" className="w-full sm:w-auto">
                 <button className="w-full sm:w-auto px-7 py-4 text-base font-extrabold text-white bg-[#FF5500] hover:bg-[#E04604] rounded-2xl shadow-md hover:shadow-xl hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2.5 cursor-pointer">
                   <span>Get Started Free</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </Link>
-              <Link href="/login">
+              <Link href="/login" className="w-full sm:w-auto">
                 <button className="w-full sm:w-auto px-7 py-4 text-base font-bold text-[#0F172A] bg-white border border-slate-300 hover:border-slate-400 hover:bg-slate-50 rounded-2xl shadow-xs hover:shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer">
                   <span>Sign In to Portal</span>
                 </button>
@@ -216,7 +216,7 @@ export default function WelcomePage() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.5, duration: 0.6 }}
-              className="flex items-center gap-4 pt-2 text-xs text-[#64748B] font-medium"
+              className="flex flex-wrap items-center gap-2.5 sm:gap-4 pt-2 text-xs text-[#64748B] font-medium"
             >
               <div className="flex items-center gap-1.5 text-emerald-600 font-bold">
                 <CheckCircle2 className="w-4 h-4" />
@@ -610,13 +610,13 @@ export default function WelcomePage() {
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl mx-auto">
               Join thousands of engineers mastering modern skills. Create your student account and get assigned to your cohort by an administrator.
             </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
-              <Link href="/signup">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-4 pt-4">
+              <Link href="/signup" className="w-full sm:w-auto">
                 <button className="w-full sm:w-auto px-8 py-4 text-base font-extrabold text-[#0F172A] bg-white hover:bg-slate-100 rounded-2xl shadow-lg hover:shadow-xl transition-all cursor-pointer">
                   Register Student Account
                 </button>
               </Link>
-              <Link href="/login">
+              <Link href="/login" className="w-full sm:w-auto">
                 <button className="w-full sm:w-auto px-8 py-4 text-base font-bold text-white bg-transparent border-2 border-white/30 hover:border-white rounded-2xl transition-all cursor-pointer">
                   Sign In to Portal
                 </button>
