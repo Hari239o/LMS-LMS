@@ -20,7 +20,10 @@ export interface BatchDoc {
 
 export async function GET(req: Request) {
   try {
-    await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']).catch(() => ({ authenticated: false, user: null }));
+    const authResult = await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json({ error: authResult.error || 'Forbidden' }, { status: authResult.status || 403 });
+    }
 
     const batchesCol = await getCollection<BatchDoc>('batches');
     const usersCol = await getCollection<User>('users');
@@ -81,7 +84,10 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']).catch(() => ({ authenticated: false, user: null }));
+    const authResult = await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json({ error: authResult.error || 'Forbidden' }, { status: authResult.status || 403 });
+    }
 
     const body = await req.json();
 
@@ -265,7 +271,10 @@ export async function POST(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
-    await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']).catch(() => ({ authenticated: false, user: null }));
+    const authResult = await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json({ error: authResult.error || 'Forbidden' }, { status: authResult.status || 403 });
+    }
 
     const url = new URL(req.url);
     let batchNameOrId = url.searchParams.get('batch') || url.searchParams.get('id') || url.searchParams.get('name') || '';

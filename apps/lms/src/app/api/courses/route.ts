@@ -1,20 +1,30 @@
 import { NextResponse } from 'next/server';
-import { getCollection } from '@/lib/server/db';
+import { getCollection, getDb } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
+import { getStudentEnrollmentContext, sanitizeCourseForViewer } from '@/lib/server/course-access';
 import { Course } from '@/lib/server/types';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
   try {
-    const coursesCol = await getCollection<Course>('courses');
-    const courses = await coursesCol.find({}).sort({ createdAt: -1 }).toArray();
-
-    const normalized = courses.map((c) => ({
-      ...c,
-      id: c.id || c._id?.toString(),
+    const authResult = await authenticateRequest(req).catch(() => ({
+      authenticated: false,
+      user: null,
     }));
+    const viewer = authResult.authenticated && authResult.user ? authResult.user : null;
 
-    return NextResponse.json(normalized);
-  } catch (error: any) {
+    const db = await getDb();
+    const coursesCol = db.collection<Course>('courses');
+    const courses = await coursesCol.find({}).sort({ createdAt: -1 }).toArray();
+    const ctx = await getStudentEnrollmentContext(db, viewer);
+
+    const sanitized = courses.map((c) => sanitizeCourseForViewer(c, ctx));
+
+    return NextResponse.json(sanitized, {
+      headers: { 'Cache-Control': 'no-store, max-age=0' },
+    });
+  } catch (error: unknown) {
     console.error('Error fetching courses:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

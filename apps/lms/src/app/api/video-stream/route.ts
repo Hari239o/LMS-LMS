@@ -1,7 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { authenticateRequest } from '@/lib/server/auth';
+import { getDb } from '@/lib/server/db';
+import { canUserStreamMedia, getStudentEnrollmentContext } from '@/lib/server/course-access';
 
 export async function GET(req: NextRequest) {
   try {
+    const authResult = await authenticateRequest(req).catch(() => ({
+      authenticated: false,
+      user: null,
+      status: 401,
+    }));
+    if (!authResult.authenticated || !authResult.user) {
+      return new NextResponse('Unauthorized: Sign in required to stream course videos', { status: 401 });
+    }
+
     const { searchParams } = new URL(req.url);
     const fileId = searchParams.get('id');
     const rawUrl = searchParams.get('url');
@@ -21,6 +33,13 @@ export async function GET(req: NextRequest) {
 
     if (!targetFileId) {
       return new NextResponse('Missing video or drive file ID', { status: 400 });
+    }
+
+    const db = await getDb();
+    const ctx = await getStudentEnrollmentContext(db, authResult.user);
+    const allowed = await canUserStreamMedia(db, ctx, targetFileId, rawUrl);
+    if (!allowed) {
+      return new NextResponse('Forbidden: Admin course assignment required to stream this class', { status: 403 });
     }
 
     const streamUrl = `https://drive.usercontent.google.com/download?id=${targetFileId}&export=download&confirm=t`;
@@ -59,7 +78,7 @@ export async function GET(req: NextRequest) {
 
     responseHeaders.set('Content-Type', mimeType);
     responseHeaders.set('Accept-Ranges', 'bytes');
-    responseHeaders.set('Cache-Control', 'public, max-age=7200, immutable');
+    responseHeaders.set('Cache-Control', 'private, no-store');
 
     const contentLength = driveRes.headers.get('content-length');
     if (contentLength) {

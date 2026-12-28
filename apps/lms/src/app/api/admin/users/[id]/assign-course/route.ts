@@ -11,7 +11,13 @@ export async function POST(
   try {
     const p = await params;
     const userId = p.id || p.userId;
-    await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']).catch(() => ({ authenticated: false, user: null }));
+    const authResult = await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json(
+        { error: authResult.error || 'Forbidden: Admin access required' },
+        { status: authResult.status || 403 }
+      );
+    }
 
     const body = await req.json();
     if (body.action === 'revoke' || body.action === 'unassign') {
@@ -498,7 +504,13 @@ export async function DELETE(
   try {
     const p = await params;
     const userId = p.id || p.userId;
-    await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']).catch(() => ({ authenticated: false, user: null }));
+    const authResult = await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json(
+        { error: authResult.error || 'Forbidden: Admin access required' },
+        { status: authResult.status || 403 }
+      );
+    }
 
     let courseName = '';
     let studentEmail = '';

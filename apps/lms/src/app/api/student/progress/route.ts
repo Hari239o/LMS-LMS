@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
+import { computeFolderUnlockState, getStudentEnrollmentContext } from '@/lib/server/course-access';
+import { Course } from '@/lib/server/types';
 import { ObjectId } from 'mongodb';
 
 export async function GET(req: Request) {
@@ -74,6 +76,35 @@ export async function POST(req: Request) {
     const userEmail = (user.email || '').toLowerCase().trim();
     const userId = (user.id || user._id?.toString() || '').trim();
 
+    if (courseId) {
+      const ctx = await getStudentEnrollmentContext(db, user);
+      if (ctx.role === 'STUDENT') {
+        const courseDoc = await db.collection<Course>('courses').findOne({
+          $or: [
+            ...(ObjectId.isValid(String(courseId)) ? [{ _id: new ObjectId(String(courseId)) }] : []),
+            { id: String(courseId) },
+            { title: String(courseId) },
+          ],
+        });
+        if (!courseDoc) {
+          return NextResponse.json({ error: 'Course not found' }, { status: 404 });
+        }
+        const { hasCourseAccess, unlockedFolderIds } = computeFolderUnlockState(courseDoc, ctx);
+        const allowed = folderId ? unlockedFolderIds.has(String(folderId)) : hasCourseAccess;
+        if (!allowed) {
+          return NextResponse.json(
+            { error: 'Forbidden: Admin course assignment required' },
+            { status: 403 }
+          );
+        }
+      }
+    } else {
+      const ctx = await getStudentEnrollmentContext(db, user);
+      if (ctx.role === 'STUDENT') {
+        return NextResponse.json({ error: 'courseId is required' }, { status: 400 });
+      }
+    }
+
     const filter = user._id
       ? { _id: new ObjectId(user._id.toString()) }
       : { email: userEmail };
@@ -103,11 +134,16 @@ export async function POST(req: Request) {
       { upsert: true }
     );
 
-    // 2. Update user's completedClasses array
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    // 2. Update user's completedClasses array and record active study date
     if (isCompleted) {
       await db.collection('users').updateOne(filter, {
-        $addToSet: { completedClasses: String(classId) } as any,
-        $set: { updatedAt: Date.now() }
+        $addToSet: {
+          completedClasses: String(classId),
+          activeStudyDates: todayStr,
+        } as any,
+        $set: { lastActiveDate: todayStr, updatedAt: Date.now() }
       });
     } else {
       await db.collection('users').updateOne(filter, {

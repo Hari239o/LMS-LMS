@@ -150,34 +150,21 @@ export default function MyCoursesPage() {
       try {
         if (showLoader) setLoading(true);
 
-        // 1. Identify enrolled identifiers from current session
+        // 1. Identify enrolled identifiers strictly from verified DB (/api/auth/me), never localStorage
         let subscribedIds: string[] = [];
         let userEmail = "";
         let userId = "";
 
         if (typeof window !== "undefined") {
           try {
-            const storedUser = localStorage.getItem("user");
-            if (storedUser) {
-              const u = JSON.parse(storedUser);
-              userEmail = (u.email || "").toLowerCase().trim();
-              userId = String(u.id || u._id || "").trim();
-              if (Array.isArray(u.enrolledCourses)) subscribedIds.push(...u.enrolledCourses);
-              if (Array.isArray(u.assignedCourses)) subscribedIds.push(...u.assignedCourses);
-              if (Array.isArray(u.batches)) subscribedIds.push(...u.batches);
-              if (Array.isArray(u.mainCourses)) subscribedIds.push(...u.mainCourses);
-              if (u.batch) subscribedIds.push(u.batch);
-            }
             localStorage.removeItem("geonixa_subscribed_courses");
-          } catch (e) {
-            console.error("Error reading localStorage:", e);
-          }
+          } catch {}
         }
 
         const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
         const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
-        // Try getting fresh user profile from API
+        // Get verified user profile from API
         try {
           const meRes = await fetch("/api/auth/me", { cache: "no-store", headers: authHeaders });
           if (meRes.ok) {
@@ -197,7 +184,7 @@ export default function MyCoursesPage() {
             subscribedIds = freshIds;
           }
         } catch {
-          // fallback to localStorage
+          subscribedIds = [];
         }
 
         // Normalize subscribed strings for case-insensitive and format-agnostic matching
@@ -286,6 +273,8 @@ export default function MyCoursesPage() {
               const savedProgress = userProgressMap[fId] ?? userProgressMap[cId];
               const realProgress = typeof savedProgress === "number" ? Math.max(calculatedProgress, savedProgress) : calculatedProgress;
 
+              const isServerUnlocked = (folder as MentorFolder & { isUnlocked?: boolean }).isUnlocked;
+
               // Check if student has access to this subfolder course
               const isAssignedByEmail = userEmail && (
                 (Array.isArray(folder.assignedStudentEmails) && folder.assignedStudentEmails.map((e) => e.toLowerCase().trim()).includes(userEmail)) ||
@@ -301,13 +290,11 @@ export default function MyCoursesPage() {
                   sub === fName.toLowerCase() ||
                   sub === `${cTitle.toLowerCase()} - ${fName.toLowerCase()}` ||
                   sub === `${cId.toLowerCase()}:${fId.toLowerCase()}` ||
-                  sub === `${cId.toLowerCase()}:${fName.toLowerCase()}` ||
-                  sub === cId.toLowerCase() ||
-                  sub === cTitle.toLowerCase()
+                  sub === `${cId.toLowerCase()}:${fName.toLowerCase()}`
                 );
               });
 
-              if (isAssignedByEmail || isAssignedById || hasEnrolledSub) {
+              if (isServerUnlocked === true || (typeof isServerUnlocked !== "boolean" && (isAssignedByEmail || isAssignedById || hasEnrolledSub))) {
                 hasFolderAccess = true;
                 studentCourseCards.push({
                   id: `${cId}?folderId=${encodeURIComponent(fId)}`,
@@ -327,7 +314,8 @@ export default function MyCoursesPage() {
             });
           }
 
-          const hasAccess = hasDirectEnroll || hasFolderAccess;
+          const serverHasAccess = (courseDoc as RawCourseCatalogItem & { hasAccess?: boolean }).hasAccess;
+          const hasAccess = typeof serverHasAccess === "boolean" ? serverHasAccess : (hasDirectEnroll || hasFolderAccess);
 
           const courseClasses = Array.isArray((courseDoc as any).classes) ? (courseDoc as any).classes : [];
           const cTotalClasses = courseClasses.length;
@@ -584,7 +572,7 @@ export default function MyCoursesPage() {
                         {course.hasAccess ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-600/95 text-white backdrop-blur-md shadow-sm">
                             <CheckCircle2 className="w-3 h-3" />
-                            Subscribed
+                            Access Granted
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-white/95 text-amber-700 backdrop-blur-md border border-amber-200 shadow-sm">

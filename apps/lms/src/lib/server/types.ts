@@ -73,6 +73,9 @@ export interface CourseClass {
   videoUrl?: string;
   driveUrl?: string;
   driveFileId?: string;
+  streamUrl?: string;
+  previewUrl?: string;
+  isLocked?: boolean;
   notes?: string;
   notesPdfUrl?: string;
   notesPdfName?: string;
@@ -100,6 +103,7 @@ export interface MentorFolder {
   assignedStudentEmails?: string[];
   assignedStudentIds?: string[];
   enrolledStudents?: string[];
+  isUnlocked?: boolean;
   createdAt?: number;
   [key: string]: unknown;
 }

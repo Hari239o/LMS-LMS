@@ -9,9 +9,7 @@ import {
   PlayCircle, 
   BookOpen, 
   CheckCircle2, 
-  X,
-  CreditCard,
-  Check
+  X
 } from "lucide-react";
 import PublicNavbar from "@/components/PublicNavbar";
 
@@ -30,6 +28,7 @@ interface CourseItem {
   thumbnail?: string;
   badge?: string;
   progress?: number;
+  hasAccess?: boolean;
   classes?: Array<{ title: string; duration: string; isLive?: boolean }>;
 }
 
@@ -81,11 +80,7 @@ export default function ExploreCoursesPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTopic, setSelectedTopic] = useState("All Topics");
 
-  // Subscription state
-  const [enrolledCourseIds, setEnrolledCourseIds] = useState<string[]>([]);
-  const [userRole, setUserRole] = useState<string>("STUDENT");
-  const [subscribingCourse, setSubscribingCourse] = useState<CourseItem | null>(null);
-  const [subscribingLoading, setSubscribingLoading] = useState(false);
+  // Strict admin-verified access state (never from localStorage self-subscription)
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const topics = [
@@ -100,44 +95,28 @@ export default function ExploreCoursesPage() {
   // Helper to show temporary toast
   const triggerToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 4000);
+    setTimeout(() => setToastMessage(null), 4500);
   };
 
-  // Load subscriptions and courses
+  // Load courses with server-verified access state
   useEffect(() => {
     let active = true;
 
-    // Load enrolled/subscribed courses from localStorage
     if (typeof window !== "undefined") {
       try {
-        const storedUser = localStorage.getItem("user");
-        let initialEnrolled: string[] = [];
-        if (storedUser) {
-          const u = JSON.parse(storedUser);
-          if (u.role) setUserRole(u.role);
-          if (Array.isArray(u.enrolledCourses)) {
-            initialEnrolled = [...u.enrolledCourses];
-          }
-        }
-        const persistedSubs = localStorage.getItem("geonixa_subscribed_courses");
-        if (persistedSubs) {
-          const parsed = JSON.parse(persistedSubs);
-          if (Array.isArray(parsed)) {
-            initialEnrolled = Array.from(new Set([...initialEnrolled, ...parsed]));
-          }
-        }
-        setEnrolledCourseIds(initialEnrolled);
-      } catch (e) {
-        console.error("Failed to parse user subscription data", e);
-      }
+        localStorage.removeItem("geonixa_subscribed_courses");
+      } catch {}
     }
 
-    // Fetch dynamic catalog courses
-    fetch("/api/courses")
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+    const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+
+    // Fetch dynamic catalog courses (backend strictly computes hasAccess per authenticated user)
+    fetch("/api/courses", { cache: "no-store", headers: authHeaders })
       .then((res) => res.json())
       .then((data) => {
         if (!active) return;
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           const normalized = data.map((c: any, idx: number) => {
             const courseTitle = c.title || c.name || `Masterclass Module ${idx + 1}`;
             return {
@@ -148,85 +127,18 @@ export default function ExploreCoursesPage() {
               instructor: c.instructor || "Industry Lead Mentor",
               price: c.price || "₹4,999",
               duration: c.duration || "48 hours",
-              enrolledCount: c.enrolledCount || 1250,
+              enrolledCount: c.enrolledCount || 0,
               description: c.description || "In-depth masterclass curriculum structured across hands-on mentor subfolders and live code sessions.",
               thumbnail: c.thumbnail,
               badge: getCoursePill(courseTitle, c.category),
               progress: 0,
-              classes: c.classes || [
-                { title: `Class 1: ${courseTitle} — Core Fundamentals & Architecture`, duration: "45m" },
-                { title: `Class 2: Hands-on Implementation & Environment Setup`, duration: "1h 15m" },
-                { title: `Class 3: Deep Dive: Enterprise Patterns & State Flow`, duration: "55m" },
-                { title: `Class 4: Interactive Live Lab with Code Review`, duration: "1h 30m" },
-                { title: `Class 5: Production Deployment & Capstone Assessment`, duration: "1h 10m" }
-              ]
+              hasAccess: Boolean(c.hasAccess),
+              classes: Array.isArray(c.classes) ? c.classes : [],
             };
           });
           setCourses(normalized);
         } else {
-          // Provide baseline matching Image 2 exactly
-          setCourses([
-            {
-              id: "cloud-sep-2026",
-              title: "CLOUD COMPUTING SEP",
-              category: "Cloud Computing",
-              badge: "CLOUD COMPUTING SEP",
-              instructor: "Senior Cloud Architect",
-              price: "₹4,999",
-              progress: 0,
-              thumbnail: DEFAULT_COURSE_IMAGES.cloud
-            },
-            {
-              id: "web-july-2026",
-              title: "Web development JULY",
-              category: "Web Development",
-              badge: "Web development JULY",
-              instructor: "Lead Full-Stack Engineer",
-              price: "₹4,999",
-              progress: 0,
-              thumbnail: DEFAULT_COURSE_IMAGES.web
-            },
-            {
-              id: "ai-june-2026",
-              title: "AI DS ML JUNE",
-              category: "Data Science & AI",
-              badge: "AI DS ML JUNE",
-              instructor: "AI Research Scientist",
-              price: "₹4,999",
-              progress: 0,
-              thumbnail: DEFAULT_COURSE_IMAGES.ai
-            },
-            {
-              id: "ai-jan-2026",
-              title: "AI DS ML JANUARY",
-              category: "Data Science & AI",
-              badge: "AI DS ML JANUARY",
-              instructor: "AI Research Scientist",
-              price: "₹4,999",
-              progress: 0,
-              thumbnail: DEFAULT_COURSE_IMAGES.ai
-            },
-            {
-              id: "ai-feb-2026",
-              title: "AI DS ML FEBRUARY",
-              category: "Data Science & AI",
-              badge: "AI DS ML FEBRUARY",
-              instructor: "Machine Learning Specialist",
-              price: "₹4,999",
-              progress: 0,
-              thumbnail: DEFAULT_COURSE_IMAGES.ai
-            },
-            {
-              id: "digital-marketing-2026",
-              title: "DIGITAL MARKETING",
-              category: "Digital Marketing",
-              badge: "DIGITAL MARKETING",
-              instructor: "Growth Marketing Director",
-              price: "₹4,999",
-              progress: 0,
-              thumbnail: DEFAULT_COURSE_IMAGES.marketing
-            }
-          ]);
+          setCourses([]);
         }
       })
       .catch((err) => {
@@ -241,53 +153,7 @@ export default function ExploreCoursesPage() {
     };
   }, []);
 
-  const hasAccess = (courseId: string, courseTitle?: string) => {
-    if (userRole === "ADMIN") return true;
-    if (enrolledCourseIds.includes(courseId)) return true;
-    if (courseTitle && enrolledCourseIds.some(id => id.toLowerCase() === courseTitle.toLowerCase())) return true;
-    return false;
-  };
-
-  const handleSubscribe = async () => {
-    if (!subscribingCourse) return;
-    try {
-      setSubscribingLoading(true);
-      const courseId = subscribingCourse.id;
-      const updatedList = Array.from(new Set([...enrolledCourseIds, courseId, subscribingCourse.title || ""]));
-
-      // Update state
-      setEnrolledCourseIds(updatedList);
-
-      // Persist to local storage
-      if (typeof window !== "undefined") {
-        localStorage.setItem("geonixa_subscribed_courses", JSON.stringify(updatedList));
-        try {
-          const userStr = localStorage.getItem("user");
-          if (userStr) {
-            const user = JSON.parse(userStr);
-            user.enrolledCourses = updatedList;
-            localStorage.setItem("user", JSON.stringify(user));
-          }
-        } catch (e) {
-          console.error(e);
-        }
-      }
-
-      // Call backend enrollment API in background
-      fetch(`/api/courses/${encodeURIComponent(courseId)}/enroll`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" }
-      }).catch(() => {});
-
-      const courseName = subscribingCourse.title || "Course";
-      setSubscribingCourse(null);
-      triggerToast(`Subscribed! Classes for "${courseName}" are now unlocked.`);
-    } catch {
-      alert("Failed to complete subscription. Please try again.");
-    } finally {
-      setSubscribingLoading(false);
-    }
-  };
+  const hasAccess = (course: CourseItem) => Boolean(course.hasAccess);
 
   const filteredCourses = courses.filter((c) => {
     const titleMatch = (c.title || "").toLowerCase().includes(searchQuery.toLowerCase());
@@ -302,12 +168,12 @@ export default function ExploreCoursesPage() {
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-['Outfit',sans-serif]">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-5 right-5 z-50 bg-[#0F172A] text-white px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 text-xs font-bold border border-slate-700 animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
-            <Check className="w-3.5 h-3.5" />
+        <div className="fixed top-16 sm:top-20 inset-x-4 sm:inset-x-auto sm:right-5 sm:max-w-md z-50 bg-[#0F172A] text-white px-4 sm:px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 text-xs font-bold border border-slate-700 animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="w-6 h-6 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+            <Lock className="w-3.5 h-3.5" />
           </div>
-          <span>{toastMessage}</span>
-          <button onClick={() => setToastMessage(null)} className="ml-2 text-slate-400 hover:text-white">
+          <span className="flex-1 min-w-0">{toastMessage}</span>
+          <button onClick={() => setToastMessage(null)} className="ml-2 text-slate-400 hover:text-white shrink-0 cursor-pointer">
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -329,7 +195,7 @@ export default function ExploreCoursesPage() {
                 Explore Courses
               </h1>
               <p className="text-xs md:text-sm text-[#64748B] mt-0.5">
-                Subscribe to unlock access for watching all mentor classes and curriculum modules.
+                Browse available courses. Access to classes is granted exclusively by an administrator.
               </p>
             </div>
           </div>
@@ -379,7 +245,7 @@ export default function ExploreCoursesPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredCourses.map((course, idx) => {
-              const access = hasAccess(course.id, course.title);
+              const access = hasAccess(course);
               const courseImg = course.thumbnail || getCourseImage(course.title, course.category, idx);
               const pillLabel = course.badge || getCoursePill(course.title, course.category);
 
@@ -410,7 +276,7 @@ export default function ExploreCoursesPage() {
                       {access ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-600/90 text-white backdrop-blur-md shadow-sm">
                           <CheckCircle2 className="w-3 h-3" />
-                          Subscribed
+                          Access Granted
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-slate-950/80 text-amber-300 backdrop-blur-md border border-white/10 shadow-sm">
@@ -447,19 +313,20 @@ export default function ExploreCoursesPage() {
                     {/* Action Button */}
                     <div className="mt-5 pt-3 border-t border-[#F1F5F9]">
                       {access ? (
-                        <Link href={`/student/courses/${course.id}`} className="block w-full">
-                          <button className="w-full py-2.5 px-4 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-extrabold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2">
+                        <Link href={`/student/courses/${encodeURIComponent(course.id)}`} className="block w-full">
+                          <button className="w-full py-2.5 px-4 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-extrabold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer">
                             <PlayCircle className="w-4 h-4" />
                             <span>Watch Classes</span>
                           </button>
                         </Link>
                       ) : (
                         <button
-                          onClick={() => setSubscribingCourse(course)}
-                          className="w-full py-2.5 px-4 bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-extrabold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2"
+                          type="button"
+                          onClick={() => triggerToast(`Course Locked: Self-enrollment is disabled. Only an administrator can grant access to "${course.title}".`)}
+                          className="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-xl border border-slate-200 shadow-2xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
                         >
-                          <Lock className="w-3.5 h-3.5 text-amber-400" />
-                          <span>Subscribe to Watch Classes</span>
+                          <Lock className="w-3.5 h-3.5 text-slate-400" />
+                          <span>Locked · Admin Assignment Required</span>
                         </button>
                       )}
                     </div>
@@ -470,80 +337,6 @@ export default function ExploreCoursesPage() {
           </div>
         )}
       </main>
-
-      {/* Subscription Modal */}
-      {subscribingCourse && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl max-w-md w-full p-6 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between pb-4 border-b border-[#F1F5F9]">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-[#FFF4ED] text-[#FF5500] flex items-center justify-center">
-                  <CreditCard className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-extrabold text-[#0F172A]">Subscribe to Course</h3>
-                  <p className="text-[11px] text-[#64748B]">Instant access to watch all classes</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setSubscribingCourse(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="py-4 space-y-4 text-xs">
-              <div className="p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex items-center justify-between">
-                <div>
-                  <p className="text-[10px] text-[#64748B] font-bold uppercase tracking-wider">Course Title</p>
-                  <p className="text-sm font-extrabold text-[#0F172A] mt-0.5 uppercase">{subscribingCourse.title}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-[10px] text-[#64748B] font-bold uppercase tracking-wider">Plan</p>
-                  <p className="text-sm font-extrabold text-[#FF5500]">{String(subscribingCourse.price || "₹4,999")}</p>
-                </div>
-              </div>
-
-              <div className="space-y-2 text-[#334155]">
-                <p className="font-bold text-[#0F172A]">Subscription Includes:</p>
-                <div className="space-y-1.5 pl-1">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Immediate access to watch all recorded & live classes</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Mentor folder tracking and production resources</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Interactive video streaming player & lecture notes</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-[#F1F5F9] flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setSubscribingCourse(null)}
-                className="px-4 py-2 text-xs font-bold text-[#64748B] hover:text-[#0F172A]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={subscribingLoading}
-                onClick={handleSubscribe}
-                className="px-5 py-2.5 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-extrabold rounded-xl shadow-sm transition-colors disabled:opacity-50 flex items-center gap-1.5"
-              >
-                <span>{subscribingLoading ? "Subscribing..." : "Confirm & Unlock Classes"}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -84,8 +84,10 @@ interface IssueDoc {
 export async function GET(req: Request) {
   const startTime = Date.now();
   try {
-    // Graceful authentication check for local / development
-    await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']).catch(() => ({ authenticated: false }));
+    const authResult = await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json({ error: authResult.error || 'Forbidden' }, { status: authResult.status || 403 });
+    }
 
     const db = await getDb();
 

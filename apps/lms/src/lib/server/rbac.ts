@@ -73,8 +73,8 @@ export const CANONICAL_RBAC_PERMISSIONS: CanonicalRbacPermission[] = [
   },
   {
     id: 'p8',
-    perm: 'Enroll in courses & watch video lectures',
-    description: 'Access enrolled course materials, video streams, and class notes',
+    perm: 'Access assigned courses & watch video lectures',
+    description: 'Access admin-assigned course materials, video streams, and class notes',
     category: 'Learner Portal',
     admin: true,
     mentor: true,

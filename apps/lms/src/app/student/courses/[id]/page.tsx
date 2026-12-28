@@ -210,91 +210,51 @@ export default function CourseDetailPage() {
     }
   }, [activePlayingClass, id, targetFolderId]);
 
-  const [userRole, setUserRole] = useState<string>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const u = JSON.parse(localStorage.getItem("user") || "{}");
-        return u.role || "STUDENT";
-      } catch {
-        return "STUDENT";
-      }
-    }
-    return "STUDENT";
-  });
-
-  const [currentUserEmail, setCurrentUserEmail] = useState<string>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const u = JSON.parse(localStorage.getItem("user") || "{}");
-        return (u.email || "").toLowerCase();
-      } catch {
-        return "";
-      }
-    }
-    return "";
-  });
-
-  const [currentUserId, setCurrentUserId] = useState<string>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const u = JSON.parse(localStorage.getItem("user") || "{}");
-        return u.id || u._id || "";
-      } catch {
-        return "";
-      }
-    }
-    return "";
-  });
-
-  const [enrolledCourseIds, setEnrolledCourseIds] = useState<string[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const list: string[] = [];
-        const u = JSON.parse(localStorage.getItem("user") || "{}");
-        if (Array.isArray(u.enrolledCourses)) list.push(...u.enrolledCourses);
-        if (Array.isArray(u.assignedCourses)) list.push(...u.assignedCourses);
-        return Array.from(new Set(list));
-      } catch {
-        return [];
-      }
-    }
-    return [];
-  });
+  const [userRole, setUserRole] = useState<string>("STUDENT");
+  const [currentUserEmail, setCurrentUserEmail] = useState<string>("");
+  const [currentUserId, setCurrentUserId] = useState<string>("");
+  const [enrolledCourseIds, setEnrolledCourseIds] = useState<string[]>([]);
 
   const [openFolders, setOpenFolders] = useState<Record<string, boolean>>({});
   const [catalogCourses, setCatalogCourses] = useState<Course[]>([]);
 
   useEffect(() => {
-    // 1. Clear any legacy mock storage
+    // 1. Clear any legacy mock storage and stale client-side enrolledCourses cache
     if (typeof window !== "undefined") {
       try {
         localStorage.removeItem("geonixa_subscribed_courses");
       } catch {}
     }
 
-    // 2. Fetch fresh user verification from /api/auth/me
-    fetch("/api/auth/me")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((me) => {
-        if (me) {
-          if (me.role) setUserRole(me.role);
-          if (me.email) setCurrentUserEmail(me.email.toLowerCase().trim());
-          if (me.id || me._id) setCurrentUserId(String(me.id || me._id).trim());
-          const freshIds: string[] = [];
-          if (Array.isArray(me.enrolledCourses)) freshIds.push(...me.enrolledCourses);
-          if (Array.isArray(me.assignedCourses)) freshIds.push(...me.assignedCourses);
-          if (me.courseId) freshIds.push(me.courseId);
-          setEnrolledCourseIds(freshIds);
-        }
-      })
-      .catch(() => {});
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+    const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
-    // 3. Fetch course data
-    const fetchCourse = async () => {
+    // 2. Fetch fresh user verification from /api/auth/me and course data with auth headers
+    const fetchAll = async () => {
       try {
-        const res = await fetch(`/api/courses/${encodeURIComponent(id)}`);
-        if (res.ok) {
-          const data = await res.json();
+        const [meRes, courseRes] = await Promise.all([
+          fetch("/api/auth/me", { cache: "no-store", headers: authHeaders }).catch(() => null),
+          fetch(`/api/courses/${encodeURIComponent(id)}`, { cache: "no-store", headers: authHeaders }),
+        ]);
+
+        if (meRes && meRes.ok) {
+          const me = await meRes.json();
+          if (me) {
+            if (me.role) setUserRole(me.role);
+            if (me.email) setCurrentUserEmail(me.email.toLowerCase().trim());
+            if (me.id || me._id) setCurrentUserId(String(me.id || me._id).trim());
+            const freshIds: string[] = [];
+            if (Array.isArray(me.enrolledCourses)) freshIds.push(...me.enrolledCourses);
+            if (Array.isArray(me.assignedCourses)) freshIds.push(...me.assignedCourses);
+            if (Array.isArray(me.batches)) freshIds.push(...me.batches);
+            if (me.batch) freshIds.push(me.batch);
+            if (me.courseId) freshIds.push(me.courseId);
+            setEnrolledCourseIds(freshIds);
+          }
+        }
+
+        if (courseRes.ok) {
+          const data = await courseRes.json();
           setCourseData(data);
           // Auto open mentor folders
           if (data.mentorFolders && Array.isArray(data.mentorFolders)) {
@@ -311,10 +271,10 @@ export default function CourseDetailPage() {
         setIsCourseLoading(false);
       }
     };
-    fetchCourse();
+    fetchAll();
 
     // 4. Fetch dynamic catalog courses for related tracks
-    fetch("/api/courses")
+    fetch("/api/courses", { cache: "no-store", headers: authHeaders })
       .then((res) => (res.ok ? res.json() : []))
       .then((catalog) => {
         if (Array.isArray(catalog)) {
@@ -324,7 +284,7 @@ export default function CourseDetailPage() {
       .catch(() => {});
 
     // 5. Fetch rating stats
-    fetch(`/api/student/courses/${encodeURIComponent(id)}/rating`)
+    fetch(`/api/student/courses/${encodeURIComponent(id)}/rating`, { headers: authHeaders })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!data) return;
@@ -344,9 +304,18 @@ export default function CourseDetailPage() {
     ? courseData.mentorFolders
     : [];
 
+  const isPrivilegedViewer =
+    userRole.toUpperCase().includes("ADMIN") || userRole.toUpperCase().includes("MENTOR");
+
   // Function to check if a student has access to a specific subfolder course
+  // Strictly trusts server-verified `folder.isUnlocked` / `courseData.hasAccess`
   const checkFolderAccess = (folder: MentorFolder): boolean => {
-    // Check direct assignment in MongoDB subfolder document by admin
+    if (typeof folder.isUnlocked === "boolean") {
+      return folder.isUnlocked;
+    }
+    if (isPrivilegedViewer) return true;
+
+    // Fallback check against /api/auth/me DB fields (never localStorage)
     if (currentUserEmail && Array.isArray(folder.assignedStudentEmails)) {
       if (folder.assignedStudentEmails.map((e) => e.toLowerCase().trim()).includes(currentUserEmail)) {
         return true;
@@ -363,7 +332,6 @@ export default function CourseDetailPage() {
       }
     }
 
-    // Check enrolled identifiers in user profile
     const fId = (folder.id || "").toLowerCase().trim();
     const fName = (folder.name || "").toLowerCase().trim();
     const cTitle = courseTitle.toLowerCase().trim();
@@ -377,21 +345,17 @@ export default function CourseDetailPage() {
         cl === fName ||
         cl === `${cTitle} - ${fName}` ||
         cl === `${cId}:${fId}` ||
-        cl === `${cId}:${fName}` ||
-        cl === cId ||
-        cl === cTitle
+        cl === `${cId}:${fName}`
       );
     });
   };
 
-  // Student has access to this course ONLY if assigned by admin
-  const hasAccess = 
-    enrolledCourseIds.some((c: string) => {
-      if (!c || typeof c !== "string") return false;
-      const cl = c.toLowerCase().trim();
-      return cl === id.toLowerCase().trim() || cl === courseId.toLowerCase().trim() || cl === courseTitle.toLowerCase().trim();
-    }) ||
-    mentorFolders.some(checkFolderAccess);
+  const serverHasAccess = (courseData as (Course & { hasAccess?: boolean }) | null)?.hasAccess;
+  // Student has access to this course ONLY if assigned by admin (server-verified)
+  const hasAccess =
+    typeof serverHasAccess === "boolean"
+      ? serverHasAccess
+      : isPrivilegedViewer || mentorFolders.some(checkFolderAccess);
 
   const toggleFolder = (folderId: string) => {
     setOpenFolders((prev: Record<string, boolean>) => ({ ...prev, [folderId]: !prev[folderId] }));
@@ -956,7 +920,7 @@ export default function CourseDetailPage() {
   </main>
 
       {/* SECURE STUDENT CINEMA VIDEO PLAYER MODAL */}
-      {activePlayingClass && (
+      {activePlayingClass && hasAccess && (!activePlayingFolder || checkFolderAccess(activePlayingFolder)) && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-2 sm:p-6 animate-in fade-in">
           {(() => {
             const currentClassIndex = cohortClasses.findIndex((c: CourseClass) => c.id === activePlayingClass.id);

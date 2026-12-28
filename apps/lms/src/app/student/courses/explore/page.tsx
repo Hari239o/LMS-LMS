@@ -28,6 +28,7 @@ interface DynamicCourse {
   badge?: string;
   thumbnail?: string;
   progress?: number;
+  hasAccess?: boolean;
   classes?: Array<{ title: string; duration: string }>;
   mentorFolders?: MentorFolder[];
 }
@@ -43,6 +44,7 @@ interface RawExploreCourse {
   level?: string;
   duration?: string;
   thumbnail?: string;
+  hasAccess?: boolean;
   classes?: Array<{ title: string; duration: string }>;
   mentorFolders?: MentorFolder[];
 }
@@ -92,46 +94,10 @@ export default function CourseDiscoveryPage() {
   const [courses, setCourses] = useState<DynamicCourse[]>([]);
   const [loading, setLoading] = useState(true);
   
-  // Access control state
-  const [currentUserEmail, setCurrentUserEmail] = useState<string>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const storedUser = localStorage.getItem("user");
-        if (storedUser) {
-          const u = JSON.parse(storedUser);
-          return u.email ? u.email.toLowerCase().trim() : "";
-        }
-      } catch {}
-    }
-    return "";
-  });
-  const [currentUserId, setCurrentUserId] = useState<string>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const storedUser = localStorage.getItem("user");
-        if (storedUser) {
-          const u = JSON.parse(storedUser);
-          return String(u.id || u._id || "").trim();
-        }
-      } catch {}
-    }
-    return "";
-  });
-  const [enrolledCourseIds, setEnrolledCourseIds] = useState<string[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const storedUser = localStorage.getItem("user");
-        if (storedUser) {
-          const u = JSON.parse(storedUser);
-          const initEnrolled: string[] = [];
-          if (Array.isArray(u.enrolledCourses)) initEnrolled.push(...u.enrolledCourses);
-          if (Array.isArray(u.assignedCourses)) initEnrolled.push(...u.assignedCourses);
-          return initEnrolled;
-        }
-      } catch {}
-    }
-    return [];
-  });
+  // Access control state (strictly hydrated from server DB, never localStorage)
+  const [currentUserEmail, setCurrentUserEmail] = useState<string>("");
+  const [currentUserId, setCurrentUserId] = useState<string>("");
+  const [enrolledCourseIds, setEnrolledCourseIds] = useState<string[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const topics = ["All Topics", "Cloud Computing", "Web Development", "Data Science & AI", "Digital Marketing", "UI/UX Design"];
@@ -202,6 +168,7 @@ export default function CourseDiscoveryPage() {
               thumbnail: c.thumbnail,
               badge: getCoursePill(courseTitle, c.category),
               progress: 0,
+              hasAccess: Boolean(c.hasAccess),
               mentorFolders: c.mentorFolders,
               classes: realClasses,
             };
@@ -225,6 +192,7 @@ export default function CourseDiscoveryPage() {
 
   // Strict Access: student ONLY has access if admin explicitly enrolled or assigned them
   const hasAccess = (course: DynamicCourse): boolean => {
+    if (typeof course.hasAccess === "boolean") return course.hasAccess;
     const cId = (course.id || "").toLowerCase().trim();
     const cTitle = (course.title || "").toLowerCase().trim();
 
@@ -393,7 +361,7 @@ export default function CourseDiscoveryPage() {
                         {access ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-600/95 text-white backdrop-blur-md shadow-sm">
                             <CheckCircle2 className="w-3 h-3" />
-                            Subscribed
+                            Access Granted
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-white/95 text-amber-700 backdrop-blur-md border border-amber-200 shadow-sm">
