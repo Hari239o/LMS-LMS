@@ -60,3 +60,5 @@ replace.py
 uploads/
 public/uploads/
 src/app/uploads/
+
+.vercel
