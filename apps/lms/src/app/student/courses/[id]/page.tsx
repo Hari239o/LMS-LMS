@@ -5,18 +5,15 @@ import CustomLmsVideoPlayer from "@/components/CustomLmsVideoPlayer";
 import { 
   Bell, 
   Search, 
-  Star, 
   Clock, 
   Award, 
   PlayCircle, 
   ChevronDown, 
   ChevronUp, 
   Lock, 
-  Unlock,
   Video,
   X,
   CheckCircle2,
-  Zap,
   FileText,
   ExternalLink,
   ChevronRight,
@@ -32,28 +29,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Course, CourseClass, MentorFolder } from "@/lib/server/types";
-import CourseRatingModal from "@/components/student/CourseRatingModal";
 
 export default function CourseDetailPage() {
   const params = useParams();
   const id = (params?.id as string) || "1";
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"Curriculum" | "Overview">(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const tab = new URLSearchParams(window.location.search).get("tab");
-        if (tab && tab.toLowerCase() === "overview") return "Overview";
-      } catch {}
-    }
-    return "Curriculum";
-  });
   const [completedClassIds, setCompletedClassIds] = useState<string[]>([]);
   const [courseData, setCourseData] = useState<Course | null>(null);
   const [isCourseLoading, setIsCourseLoading] = useState<boolean>(true);
-  const [ratingModalOpen, setRatingModalOpen] = useState(false);
-  const [allowCourseReviews, setAllowCourseReviews] = useState(true);
-  const [currentRating, setCurrentRating] = useState<number>(0);
-  const [totalRatingsCount, setTotalRatingsCount] = useState<number>(0);
   const [targetFolderId] = useState<string>(() => {
     if (typeof window !== "undefined") {
       try {
@@ -73,7 +56,7 @@ export default function CourseDetailPage() {
   const [liveDuration, setLiveDuration] = useState("");
   const [detectedDurations, setDetectedDurations] = useState<Record<string, string>>({});
 
-  // Fetch student progress and live course review policy
+  // Fetch student progress
   useEffect(() => {
     const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
     fetch(`/api/student/progress?courseId=${encodeURIComponent(id)}`, {
@@ -83,15 +66,6 @@ export default function CourseDetailPage() {
       .then((data) => {
         if (data && Array.isArray(data.completedClasses)) {
           setCompletedClassIds(data.completedClasses);
-        }
-      })
-      .catch(() => {});
-
-    fetch("/api/settings", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((s) => {
-        if (s && typeof s.allowCourseReviews === "boolean") {
-          setAllowCourseReviews(s.allowCourseReviews);
         }
       })
       .catch(() => {});
@@ -216,7 +190,6 @@ export default function CourseDetailPage() {
   const [enrolledCourseIds, setEnrolledCourseIds] = useState<string[]>([]);
 
   const [openFolders, setOpenFolders] = useState<Record<string, boolean>>({});
-  const [catalogCourses, setCatalogCourses] = useState<Course[]>([]);
 
   useEffect(() => {
     // 1. Clear any legacy mock storage and stale client-side enrolledCourses cache
@@ -272,32 +245,10 @@ export default function CourseDetailPage() {
       }
     };
     fetchAll();
-
-    // 4. Fetch dynamic catalog courses for related tracks
-    fetch("/api/courses", { cache: "no-store", headers: authHeaders })
-      .then((res) => (res.ok ? res.json() : []))
-      .then((catalog) => {
-        if (Array.isArray(catalog)) {
-          setCatalogCourses(catalog);
-        }
-      })
-      .catch(() => {});
-
-    // 5. Fetch rating stats
-    fetch(`/api/student/courses/${encodeURIComponent(id)}/rating`, { headers: authHeaders })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!data) return;
-        if (typeof data.averageRating === "number") setCurrentRating(data.averageRating);
-        if (typeof data.totalRatings === "number") setTotalRatingsCount(data.totalRatings);
-      })
-      .catch(() => {});
   }, [id]);
 
   const courseTitle = courseData?.title || courseData?.name || "Course Masterclass";
   const courseCategory = courseData?.category || "Software Development";
-  const courseLevel = courseData?.level || "Intermediate";
-  const courseInstructor = courseData?.assignedMentorName || courseData?.instructor || "Assigned Mentor";
   const courseId = courseData?.id || courseData?._id?.toString() || id;
 
   const mentorFolders: MentorFolder[] = (courseData?.mentorFolders && courseData.mentorFolders.length > 0)
@@ -362,20 +313,6 @@ export default function CourseDetailPage() {
   };
 
   const totalClassesCount = mentorFolders.reduce((sum: number, f: MentorFolder) => sum + (f.classes?.length || 0), 0);
-
-  // Dynamic courses from MongoDB for the right sidebar
-  const dynamicRelatedCourses = useMemo(() => {
-    return catalogCourses
-      .filter((c: Course) => {
-        const cId = (c.id || (typeof c._id === "string" ? c._id : c._id?.toString()) || "").toLowerCase().trim();
-        const cTitle = (c.title || c.name || "").toLowerCase().trim();
-        const curId = String(id).toLowerCase().trim();
-        const curCourseId = String(courseId).toLowerCase().trim();
-        const curTitle = String(courseTitle).toLowerCase().trim();
-        return cId !== curId && cId !== curCourseId && cTitle !== curTitle;
-      })
-      .slice(0, 4);
-  }, [catalogCourses, id, courseId, courseTitle]);
 
   const activePlayingFolder = useMemo(() => {
     if (!activePlayingClass || !courseData?.mentorFolders) return null;
@@ -493,206 +430,15 @@ export default function CourseDetailPage() {
             />
           </div>
 
-          {/* Navigation Tabs */}
+          {/* Navigation Tab */}
           <div className="flex border-b border-[#E2E8F0] gap-4 sm:gap-8 overflow-x-auto no-scrollbar">
-            <button
-              type="button"
-              onClick={() => setActiveTab("Curriculum")}
-              className={`pb-3 text-sm font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTab === "Curriculum"
-                  ? "text-[#FF5500] border-[#FF5500]"
-                  : "border-transparent text-[#64748B] hover:text-[#0F172A]"
-              }`}
-            >
-              Curriculum & Mentor Subfolders
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("Overview")}
-              className={`pb-3 text-sm font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTab === "Overview"
-                  ? "text-[#FF5500] border-[#FF5500]"
-                  : "border-transparent text-[#64748B] hover:text-[#0F172A]"
-              }`}
-            >
-              Course Overview
-            </button>
+            <span className="pb-3 text-sm font-bold border-b-2 text-[#FF5500] border-[#FF5500] whitespace-nowrap shrink-0">
+              Curriculum &amp; Mentor Subfolders
+            </span>
           </div>
 
-          {/* TAB 1: COURSE OVERVIEW (Exact match to Image 1) */}
-          {activeTab === "Overview" && (
-            <div className="flex flex-col xl:flex-row gap-8 items-start">
-              {/* Left Column: Course Overview Card */}
-              <div className="flex-1 w-full flex flex-col gap-6">
-                <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-sm">
-                  <div className="flex flex-wrap items-center gap-3 mb-3">
-                    <span className="bg-[#f5f5f5] text-[#1f1f1f] text-xs font-semibold tracking-wide uppercase px-2 py-1 rounded">
-                      {courseLevel}
-                    </span>
-                    <div className="flex items-center gap-1.5 text-xs">
-                      <Star size={14} className="text-amber-500 fill-amber-500" />
-                      <span className="font-semibold text-[#1b1b1b]">
-                        {currentRating > 0 ? currentRating.toFixed(1) : (courseData?.rating ? courseData.rating.toFixed(1) : "0.0")}
-                      </span>
-                      <span className="text-[#575757] font-normal">
-                        {totalRatingsCount > 0 ? `(${totalRatingsCount} student review${totalRatingsCount === 1 ? '' : 's'})` : `(${totalClassesCount} Live Classes Available)`}
-                      </span>
-                    </div>
-                  </div>
-                  
-                  <h2 className="text-xl font-bold text-[#1b1b1b] leading-[1.2] mb-2">
-                    {courseTitle}
-                  </h2>
-                  
-                  <p className="text-xs text-[#575757] leading-relaxed mb-4">
-                    {courseData?.description || "Master industry grade skills structured across mentor subfolders with live interactive classes and practical production code."}
-                  </p>
-                  
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-8 h-8 rounded-full bg-[#FFF4ED] text-[#FF5500] font-bold text-xs flex items-center justify-center border border-[#FFCCB3]">
-                      {courseInstructor.charAt(0)}
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-[#1b1b1b]">{courseInstructor}</p>
-                      <p className="text-[11px] text-[#64748B]">Assigned Mentors · {mentorFolders.length} Subfolders</p>
-                    </div>
-                  </div>
-
-                  {/* ACCESS STATUS NOTIFICATION */}
-                  {hasAccess ? (
-                    <div className="space-y-3">
-                      <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-2.5">
-                        <Unlock size={16} className="text-emerald-600 shrink-0" />
-                        <div className="text-xs text-emerald-800">
-                          <strong>Course Enrolled:</strong> You have been granted access to watch classes in your assigned mentor subfolder batches below.
-                        </div>
-                      </div>
-                      <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-2">
-                          <div className="flex items-center gap-0.5 text-amber-400">
-                            {[1, 2, 3, 4, 5].map((s) => (
-                              <Star
-                                key={s}
-                                size={16}
-                                className={s <= Math.round(currentRating || courseData?.rating || 0) ? "fill-amber-400 text-amber-400" : "text-slate-200"}
-                              />
-                            ))}
-                          </div>
-                          <span className="text-xs font-bold text-slate-800">
-                            {currentRating > 0 || (courseData?.rating && courseData.rating > 0)
-                              ? `${(currentRating || courseData?.rating || 0).toFixed(1)} / 5.0 Rating`
-                              : "Rate your experience"}
-                          </span>
-                        </div>
-                        {allowCourseReviews ? (
-                          <button
-                            type="button"
-                            onClick={() => setRatingModalOpen(true)}
-                            className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <Star size={14} className="fill-white" />
-                            <span>{currentRating > 0 ? "Edit Your Rating" : "Rate Course & Mentor"}</span>
-                          </button>
-                        ) : (
-                          <span className="text-[11px] font-semibold text-slate-400">
-                            Course reviews disabled by administrator
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="p-6 bg-amber-50/70 border border-amber-200/90 rounded-2xl space-y-3">
-                      <div className="flex items-center gap-2.5 text-amber-900 font-extrabold text-sm">
-                        <div className="w-7 h-7 rounded-lg bg-amber-100 flex items-center justify-center text-amber-700 shrink-0">
-                          <Lock size={16} />
-                        </div>
-                        <span>Course Access Restricted · Admin Assignment Required</span>
-                      </div>
-                      <p className="text-xs text-amber-800 leading-relaxed max-w-xl">
-                        You have not been assigned to this course by your administrator yet. Access to video classes and curriculum materials is locked until an administrator assigns you to this course.
-                      </p>
-                      <div className="pt-2 flex flex-wrap gap-2.5">
-                        <Link 
-                          href="/student/courses"
-                          className="px-4 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
-                        >
-                          ← Back to My Courses
-                        </Link>
-                        <Link 
-                          href="/student/courses/explore"
-                          className="px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 transition-all flex items-center gap-1.5 cursor-pointer"
-                        >
-                          Browse Course Catalog
-                        </Link>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Right Column: Explore More Courses (Image 1 Right Card) */}
-              <div className="w-full xl:w-[360px] shrink-0">
-                <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 flex flex-col gap-5 sticky top-28 shadow-sm">
-                  <div>
-                    <h3 className="text-base font-bold text-[#0F172A] leading-[1.2]">Explore More Courses</h3>
-                    <p className="text-xs text-[#64748B] mt-1">Available programs in Geonixa platform</p>
-                  </div>
-                  
-                  {dynamicRelatedCourses.length === 0 ? (
-                    <div className="p-6 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs text-slate-400">
-                      No other courses available at this time.
-                    </div>
-                  ) : (
-                    <div className="flex flex-col gap-3">
-                      {dynamicRelatedCourses.map((c: Course, idx: number) => {
-                        const cId = c.id || (typeof c._id === "string" ? c._id : c._id?.toString()) || `dyn-${idx}`;
-                        const cTitle = c.title || c.name || "Course Masterclass";
-                        const cInstructor = c.assignedMentorName || c.instructor || "Lead Mentor";
-                        const cClassesCount = (c as any).classes?.length || (c as any).mentorFolders?.reduce((acc: number, f: any) => acc + (f.classes?.length || 0), 0) || 0;
-                        const cImage = c.thumbnail || "https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=800&q=80";
-
-                        return (
-                          <Link 
-                            key={cId} 
-                            href={`/student/courses/${encodeURIComponent(cId)}`}
-                            className="flex gap-3.5 group p-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200 transition-all cursor-pointer"
-                          >
-                            <div className="w-[85px] h-[65px] rounded-lg overflow-hidden shrink-0 relative bg-slate-100 border border-slate-100">
-                              <Image 
-                                src={cImage} 
-                                alt={cTitle} 
-                                fill 
-                                sizes="85px"
-                                className="object-cover group-hover:scale-105 transition-transform duration-300" 
-                              />
-                            </div>
-                            
-                            <div className="flex flex-col gap-0.5 justify-center min-w-0 flex-1">
-                              <h4 className="text-xs font-bold text-[#0F172A] group-hover:text-[#FF5500] transition-colors truncate">
-                                {cTitle}
-                              </h4>
-                              <div className="flex items-center text-[11px] text-[#64748B] gap-1 truncate">
-                                <span>{cInstructor}</span>
-                                <span>•</span>
-                                <span>{cClassesCount > 0 ? `${cClassesCount} Classes` : (c.category || "General")}</span>
-                              </div>
-                              <div className="text-xs font-extrabold text-[#FF5500] mt-0.5">
-                                {c.price ? `₹${c.price}` : "Enrolled Track"}
-                              </div>
-                            </div>
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 2: COURSE CURRICULUM (Exact match to Image 2 - clean and focused) */}
-          {activeTab === "Curriculum" && (
-            <div className="flex flex-col gap-6">
+          {/* COURSE CURRICULUM */}
+          <div className="flex flex-col gap-6">
               {!hasAccess && (
                 <div className="p-6 bg-amber-50/70 border border-amber-200/90 rounded-2xl space-y-3">
                   <div className="flex items-center gap-2.5 text-amber-900 font-extrabold text-sm">
@@ -707,17 +453,6 @@ export default function CourseDetailPage() {
                 </div>
               )}
 
-              {/* Subfolders Curriculum Header */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <h3 className="text-base font-bold text-[#0F172A]">Course Curriculum: Mentor Subfolders</h3>
-                  <p className="text-xs text-[#64748B]">Each subfolder is an independent mentor/month cohort batch with video classes.</p>
-                </div>
-                <span className="text-xs font-bold px-2.5 py-1 bg-white border border-[#E2E8F0] rounded-lg text-slate-700 shrink-0">
-                  {totalClassesCount} Total Classes
-                </span>
-              </div>
-              
               {/* Expandable Mentor Subfolders List */}
               <div className="flex flex-col gap-4">
                 {mentorFolders.length === 0 ? (
@@ -912,10 +647,8 @@ export default function CourseDetailPage() {
                   })
                 )}
               </div>
-            </div>
+            </>
           )}
-        </>
-      )}
     </div>
   </main>
 
@@ -1024,55 +757,6 @@ export default function CourseDetailPage() {
                           el?.scrollIntoView({ behavior: "smooth" });
                         }}
                       />
-                    </div>
-
-                    {/* Lesson Navigation Sub-Bar with Class PDF Notes Shortcut */}
-                    <div className="flex items-center justify-between flex-wrap gap-2 text-xs text-slate-600 py-2 bg-[#F8FAFC] border border-slate-200/80 rounded-xl px-3">
-                      <div className="flex items-center gap-2">
-                        {hasPrev ? (
-                          <button
-                            type="button"
-                            onClick={() => prevClass && setActivePlayingClass(prevClass)}
-                            className="text-xs font-bold text-slate-700 hover:text-[#FF5500] flex items-center gap-1.5 cursor-pointer transition-colors"
-                          >
-                            <ChevronLeft className="w-5 h-5 text-slate-500" />
-                            <span>Previous: {prevClass?.title}</span>
-                          </button>
-                        ) : (
-                          <span className="text-slate-400 italic">First lesson in this cohort</span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="px-3.5 py-1 bg-white border border-slate-200 rounded-full font-bold text-[11px] text-slate-700 shadow-2xs">
-                          Lesson {currentClassIndex >= 0 ? currentClassIndex + 1 : 1} of {cohortClasses.length}
-                        </span>
-                        {activePlayingClass.notesPdfUrl && (
-                          <button
-                            type="button"
-                            onClick={() => setPlayerTab("notes")}
-                            className="px-3 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-full font-bold text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                          >
-                            <FileText className="w-3.5 h-3.5" />
-                            <span>View Class PDF Notes</span>
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {hasNext ? (
-                          <button
-                            type="button"
-                            onClick={() => nextClass && setActivePlayingClass(nextClass)}
-                            className="text-xs font-bold text-slate-700 hover:text-[#FF5500] flex items-center gap-1.5 cursor-pointer transition-colors"
-                          >
-                            <span>Next: {nextClass?.title}</span>
-                            <ChevronRight className="w-5 h-5 text-slate-500" />
-                          </button>
-                        ) : (
-                          <span className="text-slate-400 italic">Final lesson in cohort</span>
-                        )}
-                      </div>
                     </div>
                   </div>
 
@@ -1313,19 +997,6 @@ export default function CourseDetailPage() {
           })()}
         </div>
       )}
-
-      <CourseRatingModal
-        isOpen={ratingModalOpen}
-        onClose={() => setRatingModalOpen(false)}
-        courseId={id}
-        courseTitle={courseTitle}
-        folderId={targetFolderId}
-        mentorName={courseInstructor}
-        onRatingSubmitted={(newRating) => {
-          setCurrentRating(newRating);
-          setTotalRatingsCount((prev) => prev + 1);
-        }}
-      />
     </div>
   );
 }
