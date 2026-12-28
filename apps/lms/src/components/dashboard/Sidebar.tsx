@@ -1,11 +1,11 @@
 "use client";
 import React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { 
   LayoutDashboard, BookOpen, Search, Video, FileCheck, Award, 
   UserCheck, FileBarChart, FolderOpen, Layers, 
-  MessageSquare, HelpCircle, Settings, Users, BookMarked
+  MessageSquare, HelpCircle, Settings, Users, BookMarked, LogOut
 } from "lucide-react";
 import Image from "next/image";
 
@@ -17,6 +17,7 @@ interface SidebarProps {
 
 export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [userName, setUserName] = React.useState<string>("");
   const [userRoleTitle, setUserRoleTitle] = React.useState<string>("");
   const [isProfileCompleted, setIsProfileCompleted] = React.useState<boolean | null>(null);
@@ -209,6 +210,20 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
     ];
   };
 
+  const handleLogout = () => {
+    try {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      sessionStorage.clear();
+      document.cookie = "token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+      document.cookie = "auth_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    } catch {
+      // ignore storage errors
+    }
+    if (setIsOpen) setIsOpen(false);
+    router.push("/login");
+  };
+
   return (
     <>
       {/* Real-time Maintenance Mode Gate for Student Portal */}
@@ -236,23 +251,22 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
       )}
       
       {/* Sidebar */}
-      <div className={`w-[260px] max-w-[85vw] h-screen h-[100dvh] border-r border-[#E2E8F0] bg-[#F8FAFC] flex flex-col fixed left-0 top-0 z-50 overflow-hidden shrink-0 select-none transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
+      <div className={`w-[260px] max-w-[84vw] border-r border-[#E2E8F0] bg-[#F8FAFC] flex flex-col fixed inset-y-0 left-0 z-50 overflow-hidden shrink-0 select-none transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
         {/* Logo */}
-        <div className="h-20 px-4 sm:px-5 shrink-0 border-b border-[#E2E8F0] flex justify-between items-center bg-white/90 backdrop-blur-md">
+        <div className="h-14 lg:h-20 px-4 sm:px-5 shrink-0 border-b border-[#E2E8F0] flex justify-between items-center bg-white/90 backdrop-blur-md">
           <Link href={`/${role}`} className="flex items-center min-w-0">
             <Image 
               src="/WhatsApp_Image_2026-10-21_at_1.17.39_PM-removebg-preview.png" 
               alt="GEONIXA LMS" 
               width={220}
               height={48}
-              style={{ width: "auto", height: "auto" }}
-              className="h-10 sm:h-12 w-auto max-w-[165px] sm:max-w-[215px] object-contain hover:scale-[1.02] transition-transform duration-200" 
+              className="h-7 sm:h-9 lg:h-11 w-auto max-w-[140px] sm:max-w-[180px] lg:max-w-[215px] object-contain hover:scale-[1.02] transition-transform duration-200" 
               priority
             />
           </Link>
           <button 
             type="button"
-            className="lg:hidden text-gray-500 hover:text-gray-900 p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg cursor-pointer"
+            className="lg:hidden text-gray-500 hover:text-gray-900 h-9 w-9 flex items-center justify-center rounded-lg cursor-pointer"
             onClick={() => setIsOpen && setIsOpen(false)}
             aria-label="Close Navigation"
           >
@@ -261,7 +275,7 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
         </div>
 
       {/* Nav Sections */}
-      <div className="flex-1 overflow-y-auto custom-scrollbar px-4 py-4 space-y-7">
+      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-3.5 sm:px-4 py-3 lg:py-4 space-y-4 lg:space-y-6">
         {maintenanceNotice && (
           <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] font-semibold text-amber-800 leading-snug">
             Maintenance Notice: {maintenanceNotice}
@@ -269,10 +283,10 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
         )}
         {getNavItems().map((section, idx) => (
           <div key={idx}>
-            <p className="text-[11px] font-medium text-[#737373] leading-[20px] mb-2 px-2 uppercase tracking-wide">
+            <p className="text-[10px] lg:text-[11px] font-medium text-[#737373] leading-[18px] mb-1.5 px-2 uppercase tracking-wide">
               {section.title}
             </p>
-            <div className="space-y-1">
+            <div className="space-y-0.5 lg:space-y-1">
               {section.items.map((item, i) => {
                 const Icon = item.icon;
                 const isExact = pathname === item.href;
@@ -290,8 +304,8 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
                     key={i}
                     onClick={() => setIsOpen && setIsOpen(false)}
                   >
-                    <div className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[14px] leading-[20px] transition-colors ${isActive ? 'bg-[#fff0ea] text-[#242424] font-bold' : 'text-[#242424] font-medium hover:bg-gray-50'}`}>
-                      <Icon size={18} className={isActive ? 'text-[#ff4d00]' : 'text-[#737373]'} />
+                    <div className={`w-full flex items-center gap-2.5 px-3 py-1.5 lg:py-2 rounded-lg text-[13px] lg:text-[14px] leading-[20px] transition-colors ${isActive ? 'bg-[#fff0ea] text-[#242424] font-bold' : 'text-[#242424] font-medium hover:bg-gray-50'}`}>
+                      <Icon size={17} className={isActive ? 'text-[#ff4d00]' : 'text-[#737373]'} />
                       {item.label}
                     </div>
                   </Link>
@@ -303,10 +317,10 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
 
         {/* Account Section - Shared */}
         <div>
-          <p className="text-[11px] font-medium text-[#737373] leading-[20px] mb-2 px-2 uppercase tracking-wide">
+          <p className="text-[10px] lg:text-[11px] font-medium text-[#737373] leading-[18px] mb-1.5 px-2 uppercase tracking-wide">
             ACCOUNT
           </p>
-          <div className="space-y-1">
+          <div className="space-y-0.5 lg:space-y-1">
             {getAccountItems().map((item, i) => {
               const Icon = item.icon;
               const isActive = pathname === item.href;
@@ -317,9 +331,9 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
                   key={i}
                   onClick={() => setIsOpen && setIsOpen(false)}
                 >
-                  <div className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-[14px] leading-[20px] transition-colors ${isActive ? 'bg-[#fff0ea] text-[#242424] font-bold' : 'text-[#242424] font-medium hover:bg-gray-50'}`}>
+                  <div className={`w-full flex items-center justify-between gap-2.5 px-3 py-1.5 lg:py-2 rounded-lg text-[13px] lg:text-[14px] leading-[20px] transition-colors ${isActive ? 'bg-[#fff0ea] text-[#242424] font-bold' : 'text-[#242424] font-medium hover:bg-gray-50'}`}>
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <Icon size={18} className={isActive ? 'text-[#ff4d00]' : 'text-[#737373]'} />
+                      <Icon size={17} className={isActive ? 'text-[#ff4d00]' : 'text-[#737373]'} />
                       <span className="truncate">{item.label}</span>
                     </div>
                   </div>
@@ -330,23 +344,31 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
         </div>
       </div>
 
-      {/* Profile snippet - Pinned at bottom */}
-      <div className="p-4 pb-safe border-t border-[#E2E8F0] bg-white/90 backdrop-blur-md mt-auto shrink-0">
-        <div className="flex items-center gap-3 bg-white/80 border border-[#E2E8F0] p-3 rounded-[10px]">
-          <div className="w-9 h-9 rounded-full bg-[#FFF4ED] border border-[#FFD6BF] text-[#FF5500] font-extrabold text-xs flex items-center justify-center shrink-0">
+      {/* Profile snippet & Logout - Pinned cleanly above mobile bottom edge */}
+      <div className="p-3 sm:p-3.5 pb-[max(0.9rem,env(safe-area-inset-bottom))] border-t border-[#E2E8F0] bg-white/95 backdrop-blur-md mt-auto shrink-0 space-y-2">
+        <div className="flex items-center gap-2.5 bg-white border border-[#E2E8F0] p-2.5 rounded-xl">
+          <div className="w-8 h-8 rounded-full bg-[#FFF4ED] border border-[#FFD6BF] text-[#FF5500] font-extrabold text-xs flex items-center justify-center shrink-0">
             {(userName || (role === 'student' ? 'ST' : role === 'mentor' ? 'MN' : 'AD')).slice(0, 2).toUpperCase()}
           </div>
-          <div className="flex-1 overflow-hidden">
-            <p className="text-[14px] font-semibold text-[#242424] truncate leading-tight">
+          <div className="flex-1 min-w-0">
+            <p className="text-[13px] font-semibold text-[#242424] truncate leading-tight">
               {userName || (role === 'student' ? 'Student Scholar' : role === 'mentor' ? 'Verified Mentor' : 'Super Admin')}
             </p>
-            <p className="text-[11px] font-normal text-[#737373] truncate leading-tight mt-0.5 flex items-center gap-1.5">
-              <span className="truncate">
-                {userRoleTitle || (role === 'student' ? 'GEONIXA Scholar' : role === 'mentor' ? 'Senior Mentor' : 'Super Admin')}
-              </span>
+            <p className="text-[11px] font-normal text-[#737373] truncate leading-tight mt-0.5">
+              {userRoleTitle || (role === 'student' ? 'GEONIXA Scholar' : role === 'mentor' ? 'Senior Mentor' : 'Super Admin')}
             </p>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="w-full py-2 px-3 rounded-xl border border-red-200 bg-red-50/80 hover:bg-red-600 text-red-600 hover:text-white hover:border-red-600 transition-colors flex items-center justify-center gap-2 text-xs font-bold cursor-pointer"
+          aria-label="Log Out"
+        >
+          <LogOut size={15} className="shrink-0" />
+          <span>Log Out</span>
+        </button>
       </div>
     </div>
 
