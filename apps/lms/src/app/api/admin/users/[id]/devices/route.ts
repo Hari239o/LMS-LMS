@@ -4,6 +4,8 @@ import { authenticateRequest } from '@/lib/server/auth';
 import { User } from '@/lib/server/types';
 import { ObjectId } from 'mongodb';
 
+export const dynamic = 'force-dynamic';
+
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ id?: string; userId?: string }> }
@@ -54,11 +56,14 @@ export async function POST(
 
     const updated = await usersCol.findOne(filter as Record<string, unknown>);
 
-    return NextResponse.json({
-      success: true,
-      slot,
-      boundDevices: updated?.boundDevices || { desktop: null, mobile: null },
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        slot,
+        boundDevices: updated?.boundDevices || { desktop: null, mobile: null },
+      },
+      { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    );
   } catch (error: unknown) {
     console.error('Error resetting student device lock:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

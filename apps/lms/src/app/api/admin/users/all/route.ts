@@ -3,6 +3,8 @@ import { getCollection } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
 import { User } from '@/lib/server/types';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: Request) {
   try {
     await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']).catch(() => ({ authenticated: false, user: null }));
@@ -58,7 +60,11 @@ export async function GET(req: Request) {
       return copy;
     });
 
-    return NextResponse.json(normalized);
+    return NextResponse.json(normalized, {
+      headers: {
+        'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+      },
+    });
   } catch (error: unknown) {
     const errorMsg = error instanceof Error ? error.message : 'Internal Server Error';
     console.error('Error fetching all users:', error);

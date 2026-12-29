@@ -4,6 +4,8 @@ import { authenticateRequest } from '@/lib/server/auth';
 import { User } from '@/lib/server/types';
 import { ObjectId } from 'mongodb';
 
+export const dynamic = 'force-dynamic';
+
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ id?: string; userId?: string }> }
@@ -57,11 +59,14 @@ export async function POST(
       });
     }
 
-    return NextResponse.json({
-      success: true,
-      status: normalizedStatus,
-      isRevoked: isRevoking,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        status: normalizedStatus,
+        isRevoked: isRevoking,
+      },
+      { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    );
   } catch (error: any) {
     console.error('Error updating user status:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

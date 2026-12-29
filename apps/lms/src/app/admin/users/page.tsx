@@ -37,7 +37,11 @@ import {
   Laptop,
   Smartphone,
   RotateCcw,
-  ShieldOff
+  ShieldOff,
+  Loader2,
+  ShieldCheck,
+  Monitor,
+  Unlink
 } from "lucide-react";
 
 interface BoundDeviceSlot {
@@ -221,6 +225,8 @@ function AdminUsersContent() {
   const [profileStudent, setProfileStudent] = useState<StudentUser | null>(null);
   const [studentToDelete, setStudentToDelete] = useState<StudentUser | null>(null);
   const [deletingStudentLoading, setDeletingStudentLoading] = useState(false);
+  const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
+  const [deviceUpdatingKey, setDeviceUpdatingKey] = useState<string | null>(null);
 
   // Toast Notification
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -248,6 +254,17 @@ function AdminUsersContent() {
       setStudents(validStudents);
       setBatches(validBatches);
       setCourses(validCourses);
+
+      setProfileStudent((prev) => {
+        if (!prev) return prev;
+        const prevId = prev.id || prev._id;
+        return validStudents.find((s) => (s.id || s._id) === prevId) || prev;
+      });
+      setTargetStudent((prev) => {
+        if (!prev) return prev;
+        const prevId = prev.id || prev._id;
+        return validStudents.find((s) => (s.id || s._id) === prevId) || prev;
+      });
     } catch (err) {
       console.error("Error loading user data:", err);
     } finally {
@@ -913,28 +930,41 @@ function AdminUsersContent() {
     );
 
   const handleToggleStudentStatus = async (studentId: string, student: StudentUser) => {
+    const resolvedId = studentId || student.id || student._id || "";
+    if (!resolvedId) return;
     const currentlyRevoked = isStudentRevoked(student);
     const nextStatus = currentlyRevoked ? "Active" : "Revoked";
+    setStatusUpdatingId(resolvedId);
     try {
-      await updateAdminUserStatus(studentId, nextStatus);
+      await updateAdminUserStatus(resolvedId, nextStatus);
+      const isNowRevoked = nextStatus === "Revoked";
+      setStudents((prev) =>
+        prev.map((s) =>
+          (s.id || s._id) === resolvedId
+            ? { ...s, status: nextStatus, isRevoked: isNowRevoked }
+            : s
+        )
+      );
       setTargetStudent((prev) =>
-        prev && (prev.id === studentId || prev._id === studentId)
-          ? { ...prev, status: nextStatus, isRevoked: nextStatus === "Revoked" }
+        prev && (prev.id === resolvedId || prev._id === resolvedId)
+          ? { ...prev, status: nextStatus, isRevoked: isNowRevoked }
           : prev
       );
       setProfileStudent((prev) =>
-        prev && (prev.id === studentId || prev._id === studentId)
-          ? { ...prev, status: nextStatus, isRevoked: nextStatus === "Revoked" }
+        prev && (prev.id === resolvedId || prev._id === resolvedId)
+          ? { ...prev, status: nextStatus, isRevoked: isNowRevoked }
           : prev
       );
       showToast(
-        nextStatus === "Revoked"
+        isNowRevoked
           ? `Access revoked for ${student.name} — login disabled immediately`
           : `Access restored for ${student.name}`
       );
-      await loadData();
+      await loadData(true);
     } catch {
       alert("Failed to update student status");
+    } finally {
+      setStatusUpdatingId(null);
     }
   };
 
@@ -943,23 +973,36 @@ function AdminUsersContent() {
     slot: "desktop" | "mobile" | "all",
     studentName: string
   ) => {
+    const resolvedId = studentId || "";
+    if (!resolvedId) return;
+    const opKey = `${resolvedId}:${slot}`;
+    setDeviceUpdatingKey(opKey);
     try {
-      const res = await resetStudentDeviceLock(studentId, slot);
+      const res = await resetStudentDeviceLock(resolvedId, slot);
       const slotLabel = slot === "desktop" ? "Laptop" : slot === "mobile" ? "Mobile" : "All devices";
-      showToast(`${slotLabel} lock reset for ${studentName}`);
+      showToast(`${slotLabel} unlinked for ${studentName}`);
+      setStudents((prev) =>
+        prev.map((s) =>
+          (s.id || s._id) === resolvedId
+            ? { ...s, boundDevices: res.boundDevices }
+            : s
+        )
+      );
       setTargetStudent((prev) =>
-        prev && (prev.id === studentId || prev._id === studentId)
+        prev && (prev.id === resolvedId || prev._id === resolvedId)
           ? { ...prev, boundDevices: res.boundDevices }
           : prev
       );
       setProfileStudent((prev) =>
-        prev && (prev.id === studentId || prev._id === studentId)
+        prev && (prev.id === resolvedId || prev._id === resolvedId)
           ? { ...prev, boundDevices: res.boundDevices }
           : prev
       );
-      await loadData();
+      await loadData(true);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to reset device lock");
+      alert(err instanceof Error ? err.message : "Failed to unlink device");
+    } finally {
+      setDeviceUpdatingKey(null);
     }
   };
 
@@ -992,7 +1035,7 @@ function AdminUsersContent() {
     <div className="flex h-screen h-[100dvh] w-full max-w-full bg-[#F8FAFC] font-['Outfit',sans-serif] overflow-hidden">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-5 right-5 z-50 flex items-center gap-2 bg-[#0F172A] text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="fixed top-5 right-5 z-[100] flex items-center gap-2 bg-[#0F172A] text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 animate-in fade-in slide-in-from-top-2 duration-200">
           <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
           <span className="text-xs font-semibold">{toastMessage}</span>
           <button onClick={() => setToastMessage(null)} className="ml-2 text-slate-400 hover:text-white">
@@ -1267,19 +1310,26 @@ function AdminUsersContent() {
                               <td className="py-4 px-3 align-middle">
                                 {(() => {
                                   const revoked = isStudentRevoked(s);
+                                  const sid = s.id || s._id || "";
+                                  const isUpdating = statusUpdatingId === sid;
                                   return (
                                     <button
                                       type="button"
-                                      onClick={() => handleToggleStudentStatus(s.id, s)}
-                                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                                      disabled={isUpdating}
+                                      onClick={() => handleToggleStudentStatus(sid, s)}
+                                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-60 ${
                                         !revoked
                                           ? "bg-emerald-50 text-emerald-700 border border-emerald-200/70 hover:bg-emerald-100"
                                           : "bg-red-50 text-red-700 border border-red-200/70 hover:bg-red-100"
                                       }`}
                                       title={revoked ? "Click to restore login access" : "Click to revoke login access"}
                                     >
-                                      <span className={`w-1.5 h-1.5 rounded-full ${!revoked ? "bg-emerald-500" : "bg-red-500"}`} />
-                                      {revoked ? "Revoked" : "Active"}
+                                      {isUpdating ? (
+                                        <Loader2 className="w-3 h-3 animate-spin" />
+                                      ) : (
+                                        <span className={`w-1.5 h-1.5 rounded-full ${!revoked ? "bg-emerald-500" : "bg-red-500"}`} />
+                                      )}
+                                      {isUpdating ? "Updating..." : revoked ? "Revoked" : "Active"}
                                     </button>
                                   );
                                 })()}
@@ -1547,25 +1597,43 @@ function AdminUsersContent() {
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => handleToggleStudentStatus(targetStudent.id, targetStudent)}
-                  className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  disabled={statusUpdatingId === (targetStudent.id || targetStudent._id || "")}
+                  onClick={() => handleToggleStudentStatus(targetStudent.id || targetStudent._id || "", targetStudent)}
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-extrabold uppercase tracking-wide inline-flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60 ${
                     isStudentRevoked(targetStudent)
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
-                      : "bg-red-50 text-red-700 border-red-200 hover:bg-red-100"
+                      ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                      : "bg-[#FF3B1F] hover:bg-[#E02E14] text-white"
                   }`}
                 >
-                  <ShieldOff className="w-3.5 h-3.5" />
-                  <span>{isStudentRevoked(targetStudent) ? "Restore Login" : "Revoke Login"}</span>
+                  {statusUpdatingId === (targetStudent.id || targetStudent._id || "") ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : isStudentRevoked(targetStudent) ? (
+                    <Check className="w-3.5 h-3.5" />
+                  ) : (
+                    <X className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {statusUpdatingId === (targetStudent.id || targetStudent._id || "")
+                      ? "Updating..."
+                      : isStudentRevoked(targetStudent)
+                      ? "Restore Access"
+                      : "Revoke Access"}
+                  </span>
                 </button>
                 {(targetStudent.boundDevices?.desktop || targetStudent.boundDevices?.mobile) && (
                   <button
                     type="button"
-                    onClick={() => handleResetDevice(targetStudent.id, "all", targetStudent.name)}
-                    className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                    title="Reset both laptop and mobile device locks"
+                    disabled={deviceUpdatingKey === `${targetStudent.id || targetStudent._id || ""}:all`}
+                    onClick={() => handleResetDevice(targetStudent.id || targetStudent._id || "", "all", targetStudent.name)}
+                    className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-white hover:border-[#FF3B1F] hover:text-[#FF3B1F] text-slate-700 border border-slate-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60"
+                    title="Unlink both laptop and mobile device locks"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Reset Devices</span>
+                    {deviceUpdatingKey === `${targetStudent.id || targetStudent._id || ""}:all` ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Unlink className="w-3.5 h-3.5" />
+                    )}
+                    <span>Unlink Devices</span>
                   </button>
                 )}
                 {/* Quick Student Switcher */}
@@ -2211,8 +2279,9 @@ function AdminUsersContent() {
         </div>
       )}
 
-      {/* STUDENT PROFILE POPUP MODAL (Opens when clicking student profile icon) */}
+      {/* STUDENT PROFILE POPUP MODAL (Clean Pure White UI - Opens when clicking student profile icon) */}
       {profileStudent && (() => {
+        const sid = profileStudent.id || profileStudent._id || "";
         const avatarSrc = getStudentAvatar(profileStudent);
         const initials = getStudentInitials(profileStudent.name);
         const revoked = isStudentRevoked(profileStudent);
@@ -2220,6 +2289,10 @@ function AdminUsersContent() {
         const subCourses = getStudentSubCourses(profileStudent, courses);
         const desktopSlot = profileStudent.boundDevices?.desktop || null;
         const mobileSlot = profileStudent.boundDevices?.mobile || null;
+        const isStatusUpdating = statusUpdatingId === sid;
+        const isDesktopUpdating = deviceUpdatingKey === `${sid}:desktop` || deviceUpdatingKey === `${sid}:all`;
+        const isMobileUpdating = deviceUpdatingKey === `${sid}:mobile` || deviceUpdatingKey === `${sid}:all`;
+        const isAnyDeviceUpdating = deviceUpdatingKey === `${sid}:all`;
 
         return (
           <div
@@ -2228,20 +2301,20 @@ function AdminUsersContent() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-2xl w-full overflow-hidden animate-in zoom-in-95 duration-150"
+              className="bg-white rounded-3xl shadow-2xl border border-slate-200/90 max-w-2xl w-full overflow-hidden animate-in zoom-in-95 duration-150"
             >
-              {/* Header with Pure White Avatar */}
-              <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between gap-4 bg-slate-50/70">
+              {/* Clean Pure White Header */}
+              <div className="px-6 py-5 bg-white border-b border-slate-100 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5 min-w-0">
                   {avatarSrc ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
                       src={avatarSrc}
                       alt={profileStudent.name}
-                      className="w-12 h-12 rounded-full object-cover bg-white border border-slate-200 shadow-xs shrink-0"
+                      className="w-12 h-12 rounded-full object-cover bg-white border border-slate-200 shrink-0"
                     />
                   ) : (
-                    <div className="w-12 h-12 rounded-full bg-white text-[#0F172A] border border-slate-200 font-extrabold text-sm flex items-center justify-center shadow-xs shrink-0">
+                    <div className="w-12 h-12 rounded-full bg-white text-[#0F172A] border border-slate-200 font-extrabold text-sm flex items-center justify-center shrink-0">
                       {initials}
                     </div>
                   )}
@@ -2258,128 +2331,194 @@ function AdminUsersContent() {
                 <button
                   type="button"
                   onClick={() => setProfileStudent(null)}
-                  className="p-2 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-slate-900 cursor-pointer shrink-0"
+                  className="p-2 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-slate-900 hover:border-slate-300 transition-colors cursor-pointer shrink-0"
                   aria-label="Close student profile"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              {/* Body: Devices (1L + 1M), Learning Meter, Access Status */}
-              <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto custom-scrollbar">
+              {/* Body: Clean Flat White Rows Separated by Hairline Dividers */}
+              <div className="bg-white divide-y divide-slate-100 max-h-[75vh] overflow-y-auto custom-scrollbar">
                 {/* 1. ACCESS STATUS */}
-                <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 flex flex-wrap items-center justify-between gap-3">
+                <div className="px-6 py-4 bg-white flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                       Access Status
                     </p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <span
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 ${
-                          !revoked
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            : "bg-red-50 text-red-700 border border-red-200"
-                        }`}
-                      >
-                        <span className={`w-1.5 h-1.5 rounded-full ${!revoked ? "bg-emerald-500" : "bg-red-500"}`} />
-                        {revoked ? "Revoked (Login Blocked)" : "Active (Login Allowed)"}
-                      </span>
-                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Controls whether student can sign into the portal
+                    </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleStudentStatus(profileStudent.id, profileStudent)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                      revoked
-                        ? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600"
-                        : "bg-white hover:bg-red-50 text-red-600 border-red-200"
-                    }`}
-                  >
-                    <ShieldOff className="w-3.5 h-3.5" />
-                    <span>{revoked ? "Restore Login Access" : "Revoke Login Access"}</span>
-                  </button>
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border ${
+                        !revoked
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : "bg-red-50 text-red-700 border-red-200"
+                      }`}
+                    >
+                      {!revoked ? (
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <ShieldOff className="w-3.5 h-3.5 text-red-600" />
+                      )}
+                      <span>{revoked ? "Revoked" : "Active"}</span>
+                    </span>
+
+                    <button
+                      type="button"
+                      disabled={isStatusUpdating}
+                      onClick={() => handleToggleStudentStatus(sid, profileStudent)}
+                      className={`px-3.5 py-1.5 rounded-lg text-[11px] font-extrabold uppercase tracking-wide inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs disabled:opacity-60 ${
+                        revoked
+                          ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                          : "bg-[#FF3B1F] hover:bg-[#E02E14] text-white"
+                      }`}
+                    >
+                      {isStatusUpdating ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : revoked ? (
+                        <Check className="w-3.5 h-3.5" />
+                      ) : (
+                        <X className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {isStatusUpdating
+                          ? revoked
+                            ? "Restoring..."
+                            : "Revoking..."
+                          : revoked
+                          ? "RESTORE ACCESS"
+                          : "REVOKE ACCESS"}
+                      </span>
+                    </button>
+                  </div>
                 </div>
 
-                {/* 2. DEVICES (1L + 1M) */}
-                <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                {/* 2. SECURITY PAIRING · DEVICES (1L + 1M) */}
+                <div className="px-6 py-4 bg-white">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
                     <div>
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                        Devices (1L + 1M)
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        Devices (1L + 1M) · Security Pairing
                       </p>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-xs text-slate-500 mt-0.5">
                         Strictly 1 Laptop &amp; 1 Mobile device per student
                       </p>
                     </div>
                     {(desktopSlot || mobileSlot) && (
                       <button
                         type="button"
-                        onClick={() => handleResetDevice(profileStudent.id, "all", profileStudent.name)}
-                        className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        disabled={isAnyDeviceUpdating}
+                        onClick={() => handleResetDevice(sid, "all", profileStudent.name)}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:border-[#FF3B1F] hover:text-[#FF3B1F] text-slate-600 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60"
                       >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Reset All Devices</span>
+                        {isAnyDeviceUpdating ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Unlink className="w-3.5 h-3.5" />
+                        )}
+                        <span>{isAnyDeviceUpdating ? "Unlinking All..." : "Unlink All"}</span>
                       </button>
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {/* Laptop Slot */}
-                    <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-700 shrink-0">
+                  <div className="divide-y divide-slate-100 border-t border-slate-100">
+                    {/* Laptop Slot Row */}
+                    <div className="py-3.5 bg-white flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-700 shrink-0">
                           <Laptop className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-[11px] font-bold text-slate-500">Laptop / Desktop</p>
-                          <p className="text-xs font-extrabold text-slate-900 truncate">
-                            {desktopSlot ? desktopSlot.deviceName : "Not linked yet"}
+                          <p className="text-xs font-bold text-[#0F172A]">Laptop / Desktop</p>
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {desktopSlot ? desktopSlot.deviceName : "No laptop linked"}
                           </p>
                         </div>
                       </div>
-                      {desktopSlot && (
-                        <button
-                          type="button"
-                          onClick={() => handleResetDevice(profileStudent.id, "desktop", profileStudent.name)}
-                          className="px-2.5 py-1 rounded-lg bg-white hover:bg-red-50 text-red-600 border border-red-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                          <span>Reset</span>
-                        </button>
-                      )}
+
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        {desktopSlot ? (
+                          <>
+                            <span className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1.5">
+                              <Monitor className="w-3.5 h-3.5 text-emerald-600" />
+                              <span>Linked</span>
+                            </span>
+                            <button
+                              type="button"
+                              disabled={isDesktopUpdating}
+                              onClick={() => handleResetDevice(sid, "desktop", profileStudent.name)}
+                              className="px-3.5 py-1.5 rounded-lg bg-[#FF3B1F] hover:bg-[#E02E14] text-white text-[11px] font-extrabold uppercase tracking-wide inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs disabled:opacity-60"
+                            >
+                              {isDesktopUpdating ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <X className="w-3.5 h-3.5" />
+                              )}
+                              <span>{isDesktopUpdating ? "Unlinking..." : "UNLINK DEVICE"}</span>
+                            </button>
+                          </>
+                        ) : (
+                          <span className="px-3.5 py-1.5 rounded-lg bg-white text-slate-400 border border-slate-200 text-[11px] font-bold uppercase tracking-wide inline-flex items-center gap-1.5">
+                            <Monitor className="w-3.5 h-3.5" />
+                            <span>UNPAIRED</span>
+                          </span>
+                        )}
+                      </div>
                     </div>
 
-                    {/* Mobile Slot */}
-                    <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-700 shrink-0">
+                    {/* Mobile Slot Row */}
+                    <div className="py-3.5 bg-white flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-700 shrink-0">
                           <Smartphone className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-[11px] font-bold text-slate-500">Mobile Device</p>
-                          <p className="text-xs font-extrabold text-slate-900 truncate">
-                            {mobileSlot ? mobileSlot.deviceName : "Not linked yet"}
+                          <p className="text-xs font-bold text-[#0F172A]">Mobile Device</p>
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {mobileSlot ? mobileSlot.deviceName : "No mobile linked"}
                           </p>
                         </div>
                       </div>
-                      {mobileSlot && (
-                        <button
-                          type="button"
-                          onClick={() => handleResetDevice(profileStudent.id, "mobile", profileStudent.name)}
-                          className="px-2.5 py-1 rounded-lg bg-white hover:bg-red-50 text-red-600 border border-red-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                          <span>Reset</span>
-                        </button>
-                      )}
+
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        {mobileSlot ? (
+                          <>
+                            <span className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1.5">
+                              <Smartphone className="w-3.5 h-3.5 text-emerald-600" />
+                              <span>Linked</span>
+                            </span>
+                            <button
+                              type="button"
+                              disabled={isMobileUpdating}
+                              onClick={() => handleResetDevice(sid, "mobile", profileStudent.name)}
+                              className="px-3.5 py-1.5 rounded-lg bg-[#FF3B1F] hover:bg-[#E02E14] text-white text-[11px] font-extrabold uppercase tracking-wide inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs disabled:opacity-60"
+                            >
+                              {isMobileUpdating ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <X className="w-3.5 h-3.5" />
+                              )}
+                              <span>{isMobileUpdating ? "Unlinking..." : "UNLINK DEVICE"}</span>
+                            </button>
+                          </>
+                        ) : (
+                          <span className="px-3.5 py-1.5 rounded-lg bg-white text-slate-400 border border-slate-200 text-[11px] font-bold uppercase tracking-wide inline-flex items-center gap-1.5">
+                            <Smartphone className="w-3.5 h-3.5" />
+                            <span>UNPAIRED</span>
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
 
                 {/* 3. LEARNING METER & ENROLLMENTS */}
-                <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
+                <div className="px-6 py-4 bg-white space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                       Learning Meter
                     </p>
                     <span className="text-sm font-extrabold text-[#0F172A]">
@@ -2398,7 +2537,7 @@ function AdminUsersContent() {
                     {mainCourses.map((cName) => (
                       <span
                         key={cName}
-                        className="px-2.5 py-1 bg-orange-50/70 border border-orange-200/70 text-[#C2410C] font-semibold text-[11px] rounded-lg"
+                        className="px-2.5 py-1 bg-white border border-orange-200 text-[#C2410C] font-semibold text-[11px] rounded-lg"
                       >
                         {cName}
                       </span>
@@ -2406,7 +2545,7 @@ function AdminUsersContent() {
                     {subCourses.map((bName) => (
                       <span
                         key={bName}
-                        className="px-2.5 py-1 bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-[11px] rounded-lg"
+                        className="px-2.5 py-1 bg-white border border-slate-200 text-slate-700 font-semibold text-[11px] rounded-lg"
                       >
                         {bName}
                       </span>
@@ -2418,8 +2557,8 @@ function AdminUsersContent() {
                 </div>
               </div>
 
-              {/* Footer Actions */}
-              <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+              {/* Clean Pure White Footer Actions */}
+              <div className="px-6 py-4 bg-white border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                 <button
                   type="button"
                   onClick={() => {

@@ -58,24 +58,44 @@ export default function StudentLayout({
 
     // Live session & revocation check (ensures revoked or device-reset students cannot stay logged in)
     let cancelled = false;
-    fetch("/api/auth/me", {
-      cache: "no-store",
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((res) => {
-        if (cancelled) return;
-        if (res.status === 401 || res.status === 403) {
-          try {
-            localStorage.removeItem("token");
-            localStorage.removeItem("user");
-            document.cookie = "token=; path=/; max-age=0";
-          } catch {}
-          setIsAuthenticated(false);
-          const errParam = res.status === 403 ? "revoked" : "device_reset";
-          router.replace(`/login?error=${errParam}`);
-        }
+    let lastCheckedAt = 0;
+
+    const verifyLiveSession = (force = false) => {
+      if (cancelled) return;
+      const now = Date.now();
+      if (!force && now - lastCheckedAt < 5000) return;
+      lastCheckedAt = now;
+
+      const latestToken = typeof window !== "undefined" ? localStorage.getItem("token") || token : token;
+      fetch("/api/auth/me", {
+        cache: "no-store",
+        headers: { Authorization: `Bearer ${latestToken}` },
       })
-      .catch(() => {});
+        .then((res) => {
+          if (cancelled) return;
+          if (res.status === 401 || res.status === 403) {
+            try {
+              localStorage.removeItem("token");
+              localStorage.removeItem("user");
+              document.cookie = "token=; path=/; max-age=0";
+            } catch {}
+            setIsAuthenticated(false);
+            const errParam = res.status === 403 ? "revoked" : "device_reset";
+            router.replace(`/login?error=${errParam}`);
+          }
+        })
+        .catch(() => {});
+    };
+
+    verifyLiveSession(true);
+
+    const onFocusOrVisible = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      verifyLiveSession(false);
+    };
+    window.addEventListener("focus", onFocusOrVisible);
+    document.addEventListener("visibilitychange", onFocusOrVisible);
+    const intervalId = window.setInterval(() => verifyLiveSession(false), 30000);
 
     if (
       pathname?.startsWith("/student/exams") ||
@@ -88,6 +108,9 @@ export default function StudentLayout({
 
     return () => {
       cancelled = true;
+      window.removeEventListener("focus", onFocusOrVisible);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
+      window.clearInterval(intervalId);
     };
   }, [router, pathname]);
 
