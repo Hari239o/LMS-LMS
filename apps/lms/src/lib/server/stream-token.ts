@@ -222,16 +222,79 @@ function pemToArrayBuffer(pem: string): ArrayBuffer {
 let cachedDriveToken: { token: string; expiresAt: number } | null = null;
 let inFlightDriveToken: Promise<string | null> | null = null;
 
+async function deriveAesKey(): Promise<CryptoKey> {
+  const secretBytes = encodeUtf8(getSecret());
+  const digest = await globalThis.crypto.subtle.digest(
+    'SHA-256',
+    secretBytes.buffer.slice(secretBytes.byteOffset, secretBytes.byteOffset + secretBytes.byteLength) as ArrayBuffer
+  );
+  return globalThis.crypto.subtle.importKey('raw', digest, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+
+export async function sealDriveToken(accessToken: string, expiresAtMs: number): Promise<string | null> {
+  try {
+    const key = await deriveAesKey();
+    const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+    const plain = encodeUtf8(JSON.stringify({ t: accessToken, exp: expiresAtMs }));
+    const cipherBuf = await globalThis.crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv },
+      key,
+      plain.buffer.slice(plain.byteOffset, plain.byteOffset + plain.byteLength) as ArrayBuffer
+    );
+    return `${toBase64Url(iv)}.${toBase64Url(new Uint8Array(cipherBuf))}`;
+  } catch {
+    return null;
+  }
+}
+
+export async function unsealDriveToken(sealed: string | null | undefined): Promise<{ token: string; expiresAt: number } | null> {
+  if (!sealed) return null;
+  const parts = sealed.split('.');
+  if (parts.length !== 2) return null;
+  try {
+    const iv = fromBase64Url(parts[0]);
+    const cipher = fromBase64Url(parts[1]);
+    const key = await deriveAesKey();
+    const plainBuf = await globalThis.crypto.subtle.decrypt(
+      {
+        name: 'AES-GCM',
+        iv: iv.buffer.slice(iv.byteOffset, iv.byteOffset + iv.byteLength) as ArrayBuffer,
+      },
+      key,
+      cipher.buffer.slice(cipher.byteOffset, cipher.byteOffset + cipher.byteLength) as ArrayBuffer
+    );
+    const parsed = JSON.parse(decodeUtf8(new Uint8Array(plainBuf))) as { t?: string; exp?: number };
+    if (!parsed?.t || typeof parsed.exp !== 'number') return null;
+    if (parsed.exp <= Date.now() + 2 * 60 * 1000) return null;
+    return { token: parsed.t, expiresAt: parsed.exp };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Acquires and caches a Google Drive OAuth2 access token using WebCrypto (Edge & Node compatible).
+ * Checks encrypted cookie token first to avoid extra oauth2.googleapis.com round-trips across Edge isolates.
  */
-export async function getGoogleDriveAccessTokenEdge(): Promise<string | null> {
+export async function getGoogleDriveAccessTokenEdge(
+  sealedCookieToken?: string | null
+): Promise<{ token: string; expiresAt: number; fromCookie: boolean } | null> {
   const now = Date.now();
   if (cachedDriveToken && cachedDriveToken.expiresAt > now + 5 * 60 * 1000) {
-    return cachedDriveToken.token;
+    return { token: cachedDriveToken.token, expiresAt: cachedDriveToken.expiresAt, fromCookie: true };
   }
+
+  if (sealedCookieToken) {
+    const unsealed = await unsealDriveToken(sealedCookieToken);
+    if (unsealed) {
+      cachedDriveToken = { token: unsealed.token, expiresAt: unsealed.expiresAt };
+      return { token: unsealed.token, expiresAt: unsealed.expiresAt, fromCookie: true };
+    }
+  }
+
   if (inFlightDriveToken) {
-    return inFlightDriveToken;
+    const tok = await inFlightDriveToken;
+    return tok && cachedDriveToken ? { token: tok, expiresAt: cachedDriveToken.expiresAt, fromCookie: false } : null;
   }
 
   inFlightDriveToken = (async () => {
@@ -301,5 +364,8 @@ export async function getGoogleDriveAccessTokenEdge(): Promise<string | null> {
     }
   })();
 
-  return inFlightDriveToken;
+  const fetched = await inFlightDriveToken;
+  return fetched && cachedDriveToken
+    ? { token: fetched, expiresAt: cachedDriveToken.expiresAt, fromCookie: false }
+    : null;
 }

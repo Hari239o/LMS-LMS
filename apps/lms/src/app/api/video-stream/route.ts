@@ -3,15 +3,14 @@ import {
   extractBearerOrCookieToken,
   extractCookieValue,
   getGoogleDriveAccessTokenEdge,
+  sealDriveToken,
   verifyJwtHs256Edge,
   verifyStreamTicket,
 } from '@/lib/server/stream-token';
 
 export const runtime = 'edge';
 
-const INITIAL_CHUNK_BYTES = 1536 * 1024; // 1.5 MB fast initial probe (allows immediate jump to MP4 moov atom)
-const STREAM_CHUNK_BYTES = 4 * 1024 * 1024; // 4 MB bounded range chunk for smooth zero-stall playback
-const MAX_RANGE_SPAN_BYTES = 6 * 1024 * 1024;
+const INITIAL_PROBE_BYTES = 65536; // 64 KB fast header probe (instant jump to moov atom without multi-MB delay)
 
 function extractDriveId(fileId: string | null, rawUrl: string | null): string | null {
   if (fileId && fileId.trim()) return fileId.trim();
@@ -24,35 +23,22 @@ function extractDriveId(fileId: string | null, rawUrl: string | null): string | 
   return null;
 }
 
-function buildBoundedRangeForDriveApi(rangeHeader: string | null): string {
+function buildFastRangeForDriveApi(rangeHeader: string | null): string {
   if (!rangeHeader) {
-    return `bytes=0-${INITIAL_CHUNK_BYTES - 1}`;
+    return `bytes=0-${INITIAL_PROBE_BYTES - 1}`;
   }
-  const openMatch = rangeHeader.match(/^bytes=(\d+)-$/i);
-  if (openMatch) {
-    const start = Number(openMatch[1]);
-    const chunkSize = start === 0 ? INITIAL_CHUNK_BYTES : STREAM_CHUNK_BYTES;
-    return `bytes=${start}-${start + chunkSize - 1}`;
+  const openZeroMatch = /^bytes=0-$/i.test(rangeHeader.trim());
+  if (openZeroMatch) {
+    return `bytes=0-${INITIAL_PROBE_BYTES - 1}`;
   }
-  const closedMatch = rangeHeader.match(/^bytes=(\d+)-(\d+)$/i);
-  if (closedMatch) {
-    const start = Number(closedMatch[1]);
-    const end = Number(closedMatch[2]);
-    if (Number.isFinite(start) && Number.isFinite(end) && end >= start) {
-      if (end - start + 1 > MAX_RANGE_SPAN_BYTES) {
-        return `bytes=${start}-${start + STREAM_CHUNK_BYTES - 1}`;
-      }
-      return `bytes=${start}-${end}`;
-    }
-  }
+  // For start > 0 or explicit ranges, stream unbounded continuously so Edge never stalls every 4MB
   return rangeHeader;
 }
 
 function buildSafeRangeForPublicFallback(rangeHeader: string | null): string | undefined {
   if (!rangeHeader) return undefined;
-  // On drive.usercontent.google.com, sending end > fileSize returns an error, so only cap start=0 open-ended probes safely
   if (/^bytes=0-$/i.test(rangeHeader.trim())) {
-    return `bytes=0-${INITIAL_CHUNK_BYTES - 1}`;
+    return `bytes=0-${INITIAL_PROBE_BYTES - 1}`;
   }
   return rangeHeader;
 }
@@ -138,16 +124,24 @@ export async function GET(req: NextRequest) {
 
     const clientRange = req.headers.get('range');
     let upstreamRes: Response | null = null;
+    let setDriveCookieHeader: string | null = null;
 
-    // 4. Primary: Authenticated Google Drive API v3 (bypasses anonymous "Quota exceeded" limits + clamps ranges cleanly)
-    const driveAccessToken = await getGoogleDriveAccessTokenEdge();
-    if (driveAccessToken) {
+    // 4. Primary: Authenticated Google Drive API v3 (uses sealed vs_gt cookie first for 0ms OAuth time)
+    const sealedDriveCookie = extractCookieValue(req, 'vs_gt');
+    const driveTok = await getGoogleDriveAccessTokenEdge(sealedDriveCookie);
+    if (driveTok?.token) {
+      if (!driveTok.fromCookie) {
+        const sealed = await sealDriveToken(driveTok.token, driveTok.expiresAt);
+        if (sealed) {
+          setDriveCookieHeader = `vs_gt=${encodeURIComponent(sealed)}; Path=/api/video-stream; HttpOnly; SameSite=Lax; Max-Age=2400`;
+        }
+      }
       const driveApiUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(targetFileId)}?alt=media&supportsAllDrives=true`;
-      const boundedRange = buildBoundedRangeForDriveApi(clientRange);
+      const fastRange = buildFastRangeForDriveApi(clientRange);
       const apiRes = await fetch(driveApiUrl, {
         headers: {
-          Authorization: `Bearer ${driveAccessToken}`,
-          Range: boundedRange,
+          Authorization: `Bearer ${driveTok.token}`,
+          Range: fastRange,
         },
       });
       if (apiRes.ok || apiRes.status === 206) {
@@ -188,7 +182,7 @@ export async function GET(req: NextRequest) {
     const contentDisposition = upstreamRes.headers.get('content-disposition') || '';
     responseHeaders.set('Content-Type', resolveMimeType(rawCt, contentDisposition));
     responseHeaders.set('Accept-Ranges', 'bytes');
-    responseHeaders.set('Cache-Control', 'private, max-age=3600');
+    responseHeaders.set('Cache-Control', 'private, max-age=86400');
     responseHeaders.set('Content-Disposition', 'inline');
     responseHeaders.set('X-Content-Type-Options', 'nosniff');
 
@@ -204,6 +198,9 @@ export async function GET(req: NextRequest) {
 
     if (setAuthCookieHeader) {
       responseHeaders.append('Set-Cookie', setAuthCookieHeader);
+    }
+    if (setDriveCookieHeader) {
+      responseHeaders.append('Set-Cookie', setDriveCookieHeader);
     }
 
     return new NextResponse(upstreamRes.body, {

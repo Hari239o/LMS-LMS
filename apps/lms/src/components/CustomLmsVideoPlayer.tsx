@@ -112,29 +112,22 @@ export default function CustomLmsVideoPlayer({
     }
   }, [isPlaying, settingsOpen]);
 
-  // Handle WebM duration calculation workaround
+  // Read true duration once available without triggering an EOF 1e101 seek that stalls initial playback
   const handleLoadedMetadata = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
 
     setIsBuffering(false);
 
-    if (video.duration === Infinity) {
-      // Chrome WebM duration fix: seek to end to read true duration then restore to 0
-      video.currentTime = 1e101;
-      const onSeeked = () => {
-        video.removeEventListener('seeked', onSeeked);
-        const trueDur = video.duration;
-        video.currentTime = 0;
-        if (Number.isFinite(trueDur) && trueDur > 0) {
-          setDuration(trueDur);
-          onDurationDetected?.(formatTimeMMSS(trueDur), trueDur);
-        }
-      };
-      video.addEventListener('seeked', onSeeked);
-    } else if (Number.isFinite(video.duration) && video.duration > 0) {
+    if (Number.isFinite(video.duration) && video.duration > 0) {
       setDuration(video.duration);
       onDurationDetected?.(formatTimeMMSS(video.duration), video.duration);
+    } else if (video.seekable && video.seekable.length > 0) {
+      const end = video.seekable.end(video.seekable.length - 1);
+      if (Number.isFinite(end) && end > 0) {
+        setDuration(end);
+        onDurationDetected?.(formatTimeMMSS(end), end);
+      }
     }
   }, [onDurationDetected]);
 
@@ -162,18 +155,23 @@ export default function CustomLmsVideoPlayer({
     }
   }, [onTimeUpdate]);
 
+  // Track whether user explicitly paused so autoPlay/onCanPlay resumes immediately on initial load
+  const userPausedRef = useRef<boolean>(false);
+
   // Play / Pause toggle
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
 
     if (video.paused || video.ended) {
+      userPausedRef.current = false;
       video.play().then(() => {
         setIsPlaying(true);
       }).catch(() => {
         setIsPlaying(false);
       });
     } else {
+      userPausedRef.current = true;
       video.pause();
       setIsPlaying(false);
     }
@@ -392,10 +390,13 @@ export default function CustomLmsVideoPlayer({
     };
 
     const handleWindowBlur = () => {
-      const video = videoRef.current;
-      if (video && !video.paused) video.pause();
-      setIsPlaying(false);
-      setPrivacyCurtain(true);
+      setTimeout(() => {
+        if (document.activeElement?.tagName === 'IFRAME' && !document.hidden) return;
+        const video = videoRef.current;
+        if (video && !video.paused) video.pause();
+        setIsPlaying(false);
+        setPrivacyCurtain(true);
+      }, 0);
     };
 
     const handleWindowFocus = () => {
@@ -404,19 +405,30 @@ export default function CustomLmsVideoPlayer({
 
     const handleCaptureKey = (e: KeyboardEvent) => {
       const key = (e.key || '').toLowerCase();
-      const isPrintScreen = e.key === 'PrintScreen' || e.code === 'PrintScreen';
+      const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
+      const isPrintScreen = e.key === 'PrintScreen' || e.code === 'PrintScreen' || e.keyCode === 44;
+      const isWinKey = !isMac && (e.key === 'Meta' || e.key === 'OS' || e.code === 'MetaLeft' || e.code === 'MetaRight');
       const isWinSnip = (e.metaKey || e.ctrlKey) && e.shiftKey && ['s', 'r'].includes(key);
+      const isWinRecordOrGameBar = (e.metaKey && ['g', 'r'].includes(key)) || (e.altKey && ['r', 'f9', 'f10'].includes(key));
       const isMacCapture = e.metaKey && e.shiftKey && ['3', '4', '5', '6'].includes(key);
       const isPrintOrSave = (e.ctrlKey || e.metaKey) && ['p', 's', 'u'].includes(key);
       const isDevTools =
         e.key === 'F12' ||
         ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'j', 'c'].includes(key));
 
-      if (isPrintScreen || isWinSnip || isMacCapture || isPrintOrSave || isDevTools) {
+      if (isWinKey) {
+        // Pre-emptively hide video frame the moment Windows key is touched (catches Win+G, Win+Alt+R, Win+Shift+S)
+        const video = videoRef.current;
+        if (video && !video.paused) video.pause();
+        setIsPlaying(false);
+        setPrivacyCurtain(true);
+      }
+
+      if (isPrintScreen || isWinSnip || isWinRecordOrGameBar || isMacCapture || isPrintOrSave || isDevTools) {
         e.preventDefault();
         e.stopPropagation();
         triggerSecurityLock(
-          isPrintScreen || isWinSnip || isMacCapture
+          isPrintScreen || isWinSnip || isWinRecordOrGameBar || isMacCapture
             ? 'Screenshots & screen capture are blocked during class playback.'
             : 'Saving, printing, or inspecting protected class video is disabled.'
         );
@@ -435,6 +447,25 @@ export default function CustomLmsVideoPlayer({
       } catch {}
     }
 
+    // 250ms focus heartbeat catches capture overlays that swallow blur events
+    const focusPoll = setInterval(() => {
+      const inOwnIframe = document.activeElement?.tagName === 'IFRAME' && !document.hidden;
+      if (document.hidden || (!document.hasFocus() && !inOwnIframe)) {
+        const video = videoRef.current;
+        if (video && !video.paused) video.pause();
+        setIsPlaying(false);
+        setPrivacyCurtain(true);
+      }
+    }, 250);
+
+    const handleTouchGuard = (e: TouchEvent) => {
+      if (e.touches && e.touches.length >= 3) {
+        e.preventDefault();
+        e.stopPropagation();
+        triggerSecurityLock('Multi-finger screenshot gesture blocked during class playback.');
+      }
+    };
+
     const watermarkTimer = setInterval(() => {
       setWatermarkSlot((prev) => (prev + 1) % 6);
     }, 7000);
@@ -444,14 +475,19 @@ export default function CustomLmsVideoPlayer({
     window.addEventListener('focus', handleWindowFocus);
     window.addEventListener('keydown', handleCaptureKey, { capture: true });
     window.addEventListener('keyup', handleCaptureKey, { capture: true });
+    window.addEventListener('touchstart', handleTouchGuard, { capture: true, passive: false });
+    window.addEventListener('touchmove', handleTouchGuard, { capture: true, passive: false });
 
     return () => {
+      clearInterval(focusPoll);
       clearInterval(watermarkTimer);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('blur', handleWindowBlur);
       window.removeEventListener('focus', handleWindowFocus);
       window.removeEventListener('keydown', handleCaptureKey, { capture: true });
       window.removeEventListener('keyup', handleCaptureKey, { capture: true });
+      window.removeEventListener('touchstart', handleTouchGuard, { capture: true });
+      window.removeEventListener('touchmove', handleTouchGuard, { capture: true });
       if (mediaDevices && originalGetDisplayMedia) {
         try {
           mediaDevices.getDisplayMedia = originalGetDisplayMedia;
@@ -520,7 +556,7 @@ export default function CustomLmsVideoPlayer({
       }
       className="geonixa-protected-media relative w-full aspect-video bg-black rounded-xl sm:rounded-2xl overflow-hidden shadow-2xl select-none group max-h-[560px] flex items-center justify-center"
     >
-      {/* Video Element */}
+      {/* Video Element (pointer-events blocked directly; clicks handled by protective overlay shield) */}
       <video
         ref={videoRef}
         src={effectiveSrc}
@@ -541,6 +577,9 @@ export default function CustomLmsVideoPlayer({
         onCanPlay={() => {
           setIsBuffering(false);
           setHasLoadError(false);
+          if (autoPlay && !userPausedRef.current && !isProtectedShieldActive && videoRef.current?.paused) {
+            videoRef.current.play().catch(() => {});
+          }
         }}
         onCanPlayThrough={() => setIsBuffering(false)}
         onTimeUpdate={handleTimeUpdate}
@@ -556,21 +595,38 @@ export default function CustomLmsVideoPlayer({
           setIsBuffering(false);
           setHasLoadError(true);
         }}
-        onClick={togglePlay}
-        onDoubleClick={toggleFullscreen}
-        className={`w-full h-full object-contain cursor-pointer transition-opacity duration-75 ${
+        className={`w-full h-full object-contain pointer-events-none select-none transition-opacity duration-75 ${
           isProtectedShieldActive ? 'opacity-0 invisible' : 'opacity-100 visible'
         }`}
       />
 
-      {/* Dynamic Drifting Forensic Watermark (visible in normal + fullscreen mode) */}
+      {/* Transparent Protective Input Shield (blocks mobile long-press save & raw video inspect while supporting play/fullscreen) */}
+      <div
+        onClick={togglePlay}
+        onDoubleClick={toggleFullscreen}
+        onContextMenu={(e) => protectContent && e.preventDefault()}
+        onDragStart={(e) => protectContent && e.preventDefault()}
+        className="absolute inset-0 z-10 cursor-pointer select-none"
+      />
+
+      {/* Multi-Layer Drifting Forensic Watermark (visible in normal + fullscreen mode) */}
       {protectContent && watermarkText && !isProtectedShieldActive && (
-        <div
-          aria-hidden="true"
-          className={`absolute ${watermarkPositions[watermarkSlot]} pointer-events-none select-none z-10 px-2.5 py-1 rounded bg-black/25 backdrop-blur-[1px] text-[10px] sm:text-[11px] font-mono font-semibold text-white/55 tracking-wide transition-all duration-1000`}
-        >
-          {watermarkText}
-        </div>
+        <>
+          <div
+            aria-hidden="true"
+            className={`absolute ${watermarkPositions[watermarkSlot]} pointer-events-none select-none z-10 px-2.5 py-1 rounded bg-black/25 backdrop-blur-[1px] text-[10px] sm:text-[11px] font-mono font-semibold text-white/55 tracking-wide transition-all duration-1000`}
+          >
+            {watermarkText}
+          </div>
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none select-none z-10 flex items-center justify-center overflow-hidden"
+          >
+            <span className="rotate-[-20deg] text-[11px] sm:text-sm font-mono font-bold text-white/15 tracking-widest whitespace-nowrap">
+              {watermarkText}
+            </span>
+          </div>
+        </>
       )}
 
       {/* Buffering Spinner */}

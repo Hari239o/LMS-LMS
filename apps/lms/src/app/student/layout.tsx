@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
+import ContentProtectionGuard from "@/components/security/ContentProtectionGuard";
 
 export default function StudentLayout({
   children,
@@ -11,6 +12,7 @@ export default function StudentLayout({
   const router = useRouter();
   const pathname = usePathname();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const [studentIdentity, setStudentIdentity] = useState<{ email?: string; id?: string }>({});
 
   useEffect(() => {
     let token: string | null = null;
@@ -40,6 +42,7 @@ export default function StudentLayout({
         router.replace(`/login?redirect=${encodeURIComponent(pathname || "/student")}`);
         return;
       }
+      setStudentIdentity({ email: user.email, id: String(user.id || user._id || "") });
     } catch {
       setIsAuthenticated(false);
       router.replace(`/login?redirect=${encodeURIComponent(pathname || "/student")}`);
@@ -74,11 +77,25 @@ export default function StudentLayout({
     );
   }
 
+  const isProtectedRoute = Boolean(
+    pathname?.startsWith("/student/courses") ||
+      pathname?.startsWith("/student/live-classes") ||
+      pathname?.startsWith("/student/resources") ||
+      pathname?.startsWith("/student/assignments") ||
+      pathname?.startsWith("/student/projects")
+  );
+
   return (
-    <div className="min-h-screen flex flex-col">
-      <div className="flex-1 flex flex-col">
-        {children}
+    <ContentProtectionGuard
+      enabled={isProtectedRoute}
+      userEmail={studentIdentity.email}
+      userId={studentIdentity.id}
+    >
+      <div className="min-h-screen flex flex-col">
+        <div className="flex-1 flex flex-col">
+          {children}
+        </div>
       </div>
-    </div>
+    </ContentProtectionGuard>
   );
 }

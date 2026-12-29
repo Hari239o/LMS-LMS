@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Sidebar from "@/components/dashboard/Sidebar";
-import CustomLmsVideoPlayer from "@/components/CustomLmsVideoPlayer";
+import CustomLmsVideoPlayer, { formatTimeMMSS } from "@/components/CustomLmsVideoPlayer";
 import { 
   Bell, 
   Search, 
@@ -15,12 +15,9 @@ import {
   ExternalLink,
   ChevronRight,
   ChevronLeft,
-  Copy,
-  Check,
   ListVideo,
   Play,
-  Menu,
-  Download
+  Menu
 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -48,9 +45,9 @@ export default function CourseDetailPage() {
   const [activePlayingClass, setActivePlayingClass] = useState<CourseClass | null>(null);
   const [playerTab, setPlayerTab] = useState<"overview" | "notes">("overview");
   const [curriculumSearch, setCurriculumSearch] = useState("");
-  const [copiedNotes, setCopiedNotes] = useState(false);
   const [liveDuration, setLiveDuration] = useState("");
   const [detectedDurations, setDetectedDurations] = useState<Record<string, string>>({});
+  const [hoveredWarmClass, setHoveredWarmClass] = useState<CourseClass | null>(null);
 
   // Fetch student progress
   useEffect(() => {
@@ -163,12 +160,7 @@ export default function CourseDetailPage() {
     return cls.videoUrl || "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
   }, []);
 
-  const handleCopyNotes = useCallback((text: string) => {
-    if (!text) return;
-    navigator.clipboard.writeText(text);
-    setCopiedNotes(true);
-    setTimeout(() => setCopiedNotes(false), 2000);
-  }, []);
+  // Note: pre-warming is handled via warmTargetClass hidden <video preload="metadata"> below
 
   // Dynamic Watch Time Logger: only auto-marks complete after watching full video (>= 95% with >= 85% continuous playback)
   const lastRecordedTimeRef = useRef<number>(0);
@@ -350,6 +342,20 @@ export default function CourseDetailPage() {
     if (!courseData?.mentorFolders) return [];
     return courseData.mentorFolders.flatMap((f: MentorFolder) => f.classes || []);
   }, [activePlayingFolder, courseData]);
+
+  // Silent background metadata pre-warmer (caches header + MP4 moov atom before student clicks Watch Class)
+  const warmTargetClass = useMemo(() => {
+    if (activePlayingClass) {
+      const idx = cohortClasses.findIndex((c: CourseClass) => c.id === activePlayingClass.id);
+      if (idx >= 0 && idx < cohortClasses.length - 1) {
+        return cohortClasses[idx + 1];
+      }
+      return null;
+    }
+    if (hoveredWarmClass) return hoveredWarmClass;
+    const unlockedFolder = mentorFolders.find((f) => Boolean(f.isUnlocked) || isPrivilegedViewer);
+    return unlockedFolder?.classes?.[0] || null;
+  }, [activePlayingClass, cohortClasses, hoveredWarmClass, mentorFolders, isPrivilegedViewer]);
 
   return (
     <div className="h-screen h-[100dvh] w-full max-w-full overflow-hidden bg-[#F9FAFB] font-['Outfit',sans-serif] flex">
@@ -602,6 +608,8 @@ export default function CourseDetailPage() {
                                         <>
                                           <button
                                             type="button"
+                                            onMouseEnter={() => setHoveredWarmClass(cls)}
+                                            onTouchStart={() => setHoveredWarmClass(cls)}
                                             onClick={() => {
                                               setActivePlayingClass(cls);
                                               setPlayerTab("overview");
@@ -664,6 +672,26 @@ export default function CourseDetailPage() {
         )}
     </div>
   </main>
+
+      {/* Hidden metadata pre-warmer for instant first-frame playback */}
+      {warmTargetClass && warmTargetClass.id !== activePlayingClass?.id && (
+        <video
+          key={`warm-${warmTargetClass.id}`}
+          src={getStudentVideoSrc(warmTargetClass)}
+          preload="metadata"
+          muted
+          playsInline
+          aria-hidden="true"
+          className="hidden"
+          onLoadedMetadata={(e) => {
+            const vid = e.currentTarget;
+            if (Number.isFinite(vid.duration) && vid.duration > 0 && warmTargetClass.id) {
+              const formatted = formatTimeMMSS(vid.duration);
+              setDetectedDurations((prev) => (prev[warmTargetClass.id] ? prev : { ...prev, [warmTargetClass.id]: formatted }));
+            }
+          }}
+        />
+      )}
 
       {/* SECURE STUDENT CINEMA VIDEO PLAYER MODAL */}
       {activePlayingClass && hasAccess && (!activePlayingFolder || checkFolderAccess(activePlayingFolder)) && (
@@ -818,68 +846,45 @@ export default function CourseDetailPage() {
 
                       {/* Content Section: Notes & PDF on Right Side */}
                       {playerTab === "notes" ? (
-                        <div className="space-y-3.5 text-xs animate-in fade-in duration-200 flex-1 flex flex-col">
+                        <div
+                          onContextMenu={(e) => e.preventDefault()}
+                          className="space-y-3.5 text-xs animate-in fade-in duration-200 flex-1 flex flex-col select-none"
+                        >
                           <div className="flex flex-wrap items-center justify-between pb-2 border-b border-slate-200/80 gap-2">
                             <span className="text-xs font-black text-slate-800 flex items-center gap-1.5 min-w-0 truncate">
                               <FileText className="w-4 h-4 text-[#FF5500] shrink-0" />
                               <span className="truncate">{activePlayingClass.title} Notes</span>
                             </span>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {activePlayingClass.notesPdfUrl && (
-                                <a
-                                  href={activePlayingClass.notesPdfUrl}
-                                  download={activePlayingClass.notesPdfName || `${activePlayingClass.title}-notes.pdf`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="px-2.5 py-1.5 bg-[#FF5500] hover:bg-[#E64D00] rounded-lg text-[11px] font-bold text-white flex items-center gap-1 transition-colors cursor-pointer shadow-2xs"
-                                >
-                                  <Download className="w-3.5 h-3.5" />
-                                  <span>Download PDF</span>
-                                </a>
-                              )}
-                              {activePlayingClass.notes && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleCopyNotes(activePlayingClass.notes || "")}
-                                  className="px-2.5 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
-                                >
-                                  {copiedNotes ? (
-                                    <>
-                                      <Check className="w-4 h-4 text-emerald-600" />
-                                      <span className="text-emerald-600">Copied!</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Copy className="w-4 h-4 text-slate-500" />
-                                      <span>Copy</span>
-                                    </>
-                                  )}
-                                </button>
-                              )}
-                            </div>
+                            <span className="px-2 py-0.5 bg-red-50 text-red-700 border border-red-200 rounded-md text-[10px] font-extrabold uppercase tracking-wider shrink-0">
+                              Protected · No Export
+                            </span>
                           </div>
 
                           {activePlayingClass.notesPdfUrl ? (
                             <div className="flex-1 flex flex-col gap-2.5">
-                              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white border border-slate-200 rounded-xl">
+                              <div className="flex items-center justify-between gap-2 px-3 py-2 bg-white border border-slate-200 rounded-xl">
                                 <span className="text-[11px] font-bold text-slate-700 truncate">
                                   {activePlayingClass.notesPdfName || "Class Notes.pdf"}
                                 </span>
-                                <a
-                                  href={activePlayingClass.notesPdfUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-[11px] font-bold text-[#FF5500] hover:underline inline-flex items-center gap-1 shrink-0"
-                                >
-                                  <span>Open Fullscreen</span>
-                                  <ExternalLink className="w-3 h-3" />
-                                </a>
+                                <span className="text-[10px] font-bold text-slate-400 shrink-0">
+                                  View Only
+                                </span>
                               </div>
-                              <iframe
-                                src={activePlayingClass.notesPdfUrl}
-                                title={activePlayingClass.notesPdfName || "Class Notes PDF"}
-                                className="w-full h-[260px] sm:h-[380px] rounded-xl border border-slate-200 bg-white"
-                              />
+                              <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-white">
+                                <iframe
+                                  src={`${activePlayingClass.notesPdfUrl}${activePlayingClass.notesPdfUrl.includes("#") ? "&" : "#"}toolbar=0&navpanes=0&scrollbar=1`}
+                                  title={activePlayingClass.notesPdfName || "Class Notes PDF"}
+                                  className="w-full h-[260px] sm:h-[380px] bg-white"
+                                />
+                                {currentUserEmail && (
+                                  <div
+                                    aria-hidden="true"
+                                    className="pointer-events-none select-none absolute bottom-2 right-2 px-2 py-0.5 rounded bg-slate-900/65 text-[9px] font-mono text-white/80"
+                                  >
+                                    {currentUserEmail} • PROTECTED PDF
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           ) : null}
 

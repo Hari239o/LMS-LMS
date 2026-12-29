@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCollection, getDb } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
 import { getStudentEnrollmentContext, sanitizeCourseForViewer, attachCourseStreamTickets } from '@/lib/server/course-access';
+import { getGoogleDriveAccessTokenEdge, sealDriveToken } from '@/lib/server/stream-token';
 import { Course } from '@/lib/server/types';
 import { ObjectId } from 'mongodb';
 
@@ -44,9 +45,28 @@ export async function GET(
     const ctx = await getStudentEnrollmentContext(db, viewer);
     const sanitized = sanitizeCourseForViewer(course, ctx);
     const withTickets = await attachCourseStreamTickets(sanitized, ctx);
-    return NextResponse.json(withTickets, {
+
+    const res = NextResponse.json(withTickets, {
       headers: { 'Cache-Control': 'no-store, max-age=0' },
     });
+
+    // Pre-seal Google Drive OAuth token for /api/video-stream so Edge video requests skip OAuth round-trips
+    if (withTickets.hasAccess) {
+      const driveTok = await getGoogleDriveAccessTokenEdge().catch(() => null);
+      if (driveTok?.token) {
+        const sealed = await sealDriveToken(driveTok.token, driveTok.expiresAt);
+        if (sealed) {
+          res.cookies.set('vs_gt', sealed, {
+            httpOnly: true,
+            sameSite: 'lax',
+            path: '/api/video-stream',
+            maxAge: 2400,
+          });
+        }
+      }
+    }
+
+    return res;
   } catch (error: unknown) {
     console.error('Error fetching course:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
