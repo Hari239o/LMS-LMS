@@ -24,6 +24,7 @@ export interface User {
     mobile?: BoundDeviceInfo | null;
   };
   phone?: string;
+  mobile?: string;
   cohort?: string;
   batch?: string;
   batches?: string[];

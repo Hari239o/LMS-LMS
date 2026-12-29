@@ -25,7 +25,7 @@ export async function GET(req: Request) {
 
     const name = (userDoc?.name || user.name || '').trim();
     const email = (userDoc?.email || user.email || '').trim();
-    const phone = (userDoc?.phone || '').trim();
+    const phone = (userDoc?.mobile || userDoc?.phone || '').trim();
     const location = (userDoc?.location || '').trim();
     const learningGoal = (userDoc?.learningGoal || '').trim();
     const about = (userDoc?.about || userDoc?.bio || '').trim();
@@ -143,6 +143,7 @@ export async function PUT(req: Request) {
 
     if (trimmedName) updateFields.name = trimmedName;
     updateFields.phone = trimmedPhone;
+    updateFields.mobile = trimmedPhone;
     updateFields.location = trimmedLocation;
     updateFields.learningGoal = trimmedGoal;
     updateFields.about = trimmedAbout;

@@ -19,6 +19,15 @@ export async function POST(req: Request) {
 
     const body = await req.json();
     const { name, email, password, role } = body;
+    const rawPhone =
+      typeof body.mobile === 'string' && body.mobile.trim()
+        ? body.mobile.trim()
+        : typeof body.phone === 'string' && body.phone.trim()
+          ? body.phone.trim()
+          : typeof body.mobileNumber === 'string' && body.mobileNumber.trim()
+            ? body.mobileNumber.trim()
+            : '';
+    const cleanPhone = rawPhone.slice(0, 32);
 
     if (!name || !email || !password) {
       return NextResponse.json(
@@ -100,6 +109,8 @@ export async function POST(req: Request) {
       email: cleanEmail,
       passwordHash: hashedPassword,
       role: 'STUDENT',
+      phone: cleanPhone,
+      mobile: cleanPhone,
       status: 'Active',
       isRevoked: false,
       sessionVersion: 0,
@@ -133,6 +144,8 @@ export async function POST(req: Request) {
       id,
       name: newUser.name,
       email: cleanEmail,
+      phone: cleanPhone,
+      mobile: cleanPhone,
       role: 'STUDENT',
       studentIdNumber,
       studentId: studentIdNumber,

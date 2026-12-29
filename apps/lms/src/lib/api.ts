@@ -823,6 +823,18 @@ export const deleteAdminStudent = async (userId: string) => {
   return res.json();
 };
 
+export const updateAdminStudentMobile = async (userId: string, mobile: string) => {
+  const res = await fetchWithAuth(`/admin/users/${userId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ mobile }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to update mobile number');
+  }
+  return res.json();
+};
+
 export const assignCourseToStudent = async (
   userIdOrData: string | { 
     studentId?: string; 

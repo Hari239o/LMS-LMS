@@ -106,3 +106,62 @@ export async function DELETE(
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
+
+export async function PATCH(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    const cleanId = (id || '').trim();
+    const authResult = await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json(
+        { error: authResult.error || 'Forbidden' },
+        { status: authResult.status || 403 }
+      );
+    }
+
+    if (!cleanId) {
+      return NextResponse.json({ error: 'User ID is required' }, { status: 400 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const rawMobile =
+      typeof body.mobile === 'string'
+        ? body.mobile.trim()
+        : typeof body.phone === 'string'
+          ? body.phone.trim()
+          : '';
+    const cleanMobile = rawMobile.slice(0, 32);
+
+    const db = await getDb();
+    const usersCol = db.collection<User>('users');
+    const filter = ObjectId.isValid(cleanId)
+      ? { $or: [{ _id: new ObjectId(cleanId) }, { id: cleanId }] }
+      : { id: cleanId };
+
+    const existing = await usersCol.findOne(filter as Record<string, unknown>);
+    if (!existing) {
+      return NextResponse.json({ error: 'Student not found' }, { status: 404 });
+    }
+
+    await usersCol.updateOne(filter as Record<string, unknown>, {
+      $set: {
+        mobile: cleanMobile,
+        phone: cleanMobile,
+        updatedAt: Date.now(),
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      id: cleanId,
+      mobile: cleanMobile,
+      phone: cleanMobile,
+    });
+  } catch (error: unknown) {
+    console.error('Error updating student mobile:', error);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+  }
+}

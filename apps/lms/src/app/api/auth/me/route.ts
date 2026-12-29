@@ -42,7 +42,10 @@ export async function PUT(req: Request) {
 
     const updateFields: Record<string, unknown> = { updatedAt: Date.now() };
     if (typeof name === 'string' && name.trim()) updateFields.name = name.trim();
-    if (typeof phone === 'string') updateFields.phone = phone.trim();
+    if (typeof phone === 'string') {
+      updateFields.phone = phone.trim();
+      updateFields.mobile = phone.trim();
+    }
     if (typeof avatarUrl === 'string') updateFields.avatarUrl = avatarUrl.trim();
 
     await usersCol.updateOne(filter, { $set: updateFields });

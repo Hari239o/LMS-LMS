@@ -46,15 +46,20 @@ export async function GET(req: Request) {
 
     if (searchParam && searchParam.trim()) {
       const regex = { $regex: searchParam.trim(), $options: 'i' };
-      query.$or = [{ name: regex }, { email: regex }, { batch: regex }, { cohort: regex }];
+      query.$or = [{ name: regex }, { email: regex }, { mobile: regex }, { phone: regex }, { batch: regex }, { cohort: regex }];
     }
 
     const users = await usersCol.find(query).sort({ createdAt: -1 }).toArray();
 
     const normalized = users.map((u) => {
+      const resolvedMobile = String(
+        u.mobile || u.phone || (u as { mobileNumber?: string }).mobileNumber || ''
+      ).trim();
       const copy = {
         ...u,
         id: u.id || u._id?.toString(),
+        mobile: resolvedMobile,
+        phone: resolvedMobile,
         enrolledCourses: Array.isArray(u.enrolledCourses) ? u.enrolledCourses : [],
         enrolledCoursesCount: u.enrolledCourses?.length || 0,
         batch: (u as { batch?: string }).batch || '',

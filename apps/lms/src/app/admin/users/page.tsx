@@ -14,6 +14,7 @@ import {
   updateAdminUserStatus, 
   resetStudentDeviceLock,
   deleteAdminStudent,
+  updateAdminStudentMobile,
   assignCourseToStudent,
   revokeCourseFromStudent
 } from "@/lib/api";
@@ -40,7 +41,9 @@ import {
   Loader2,
   ShieldCheck,
   Monitor,
-  Unlink
+  Unlink,
+  Phone,
+  Pencil
 } from "lucide-react";
 
 interface BoundDeviceSlot {
@@ -77,6 +80,8 @@ interface StudentUser {
   profileImage?: string;
   avatar?: string;
   phone?: string;
+  mobile?: string;
+  mobileNumber?: string;
   studentIdNumber?: string;
   studentId?: string;
   studyStreak?: number;
@@ -226,6 +231,9 @@ function AdminUsersContent() {
   const [deletingStudentLoading, setDeletingStudentLoading] = useState(false);
   const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
   const [deviceUpdatingKey, setDeviceUpdatingKey] = useState<string | null>(null);
+  const [editingMobileStudentId, setEditingMobileStudentId] = useState<string | null>(null);
+  const [mobileDraft, setMobileDraft] = useState("");
+  const [savingMobileLoading, setSavingMobileLoading] = useState(false);
 
   // Toast Notification
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -290,6 +298,7 @@ function AdminUsersContent() {
       const matchesSearch = !q || 
         s.name.toLowerCase().includes(q) || 
         s.email.toLowerCase().includes(q) || 
+        String(s.mobile || s.phone || s.mobileNumber || "").toLowerCase().includes(q) ||
         (s.batch && s.batch.toLowerCase().includes(q)) ||
         (s.enrolledCourses && s.enrolledCourses.some((c) => c.toLowerCase().includes(q)));
 
@@ -330,6 +339,10 @@ function AdminUsersContent() {
     const parts = name.trim().split(/\s+/);
     if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
     return name.slice(0, 2).toUpperCase();
+  };
+
+  const getStudentMobile = (student: StudentUser): string => {
+    return String(student.mobile || student.phone || student.mobileNumber || "").trim();
   };
 
   const formatLearningHours = (hrs?: number) => {
@@ -1005,6 +1018,41 @@ function AdminUsersContent() {
     }
   };
 
+  const handleSaveStudentMobile = async (studentId: string, studentName: string) => {
+    const resolvedId = studentId || "";
+    if (!resolvedId) return;
+    const trimmed = mobileDraft.trim();
+    setSavingMobileLoading(true);
+    try {
+      const res = await updateAdminStudentMobile(resolvedId, trimmed);
+      const savedMobile = String(res?.mobile ?? trimmed).trim();
+      setStudents((prev) =>
+        prev.map((s) =>
+          (s.id || s._id) === resolvedId
+            ? { ...s, mobile: savedMobile, phone: savedMobile }
+            : s
+        )
+      );
+      setProfileStudent((prev) =>
+        prev && (prev.id === resolvedId || prev._id === resolvedId)
+          ? { ...prev, mobile: savedMobile, phone: savedMobile }
+          : prev
+      );
+      setTargetStudent((prev) =>
+        prev && (prev.id === resolvedId || prev._id === resolvedId)
+          ? { ...prev, mobile: savedMobile, phone: savedMobile }
+          : prev
+      );
+      setEditingMobileStudentId(null);
+      showToast(savedMobile ? `Mobile number updated for ${studentName}` : `Mobile number cleared for ${studentName}`);
+      await loadData(true);
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Failed to update mobile number");
+    } finally {
+      setSavingMobileLoading(false);
+    }
+  };
+
   const handleExecuteDeleteStudent = async () => {
     if (!studentToDelete) return;
     const delId = studentToDelete.id || studentToDelete._id || "";
@@ -1183,7 +1231,7 @@ function AdminUsersContent() {
                           <th className="py-3.5 px-3">Registered Date</th>
                           <th className="py-3.5 px-3">Assigned Sub-Course</th>
                           <th className="py-3.5 px-3">Main Course</th>
-                          <th className="py-3.5 px-3">Learning Meter</th>
+                          <th className="py-3.5 px-3">Mobile Number</th>
                           <th className="py-3.5 px-3">Status</th>
                           <th className="py-3.5 pl-3 pr-6 text-right">Actions</th>
                         </tr>
@@ -1292,17 +1340,31 @@ function AdminUsersContent() {
                                 </div>
                               </td>
 
-                              {/* Learning Meter */}
+                              {/* Mobile Number */}
                               <td className="py-4 px-3 align-middle">
-                                <div className="space-y-1.5">
-                                  <span className="text-xs font-bold text-[#0F172A]">{formatLearningHours(s.learningHours)} hrs</span>
-                                  <div className="w-24 bg-orange-100/60 h-1.5 rounded-full overflow-hidden">
-                                    <div 
-                                      className="bg-[#FF5500] h-full rounded-full transition-all"
-                                      style={{ width: `${Math.min(100, Math.max(6, ((s.learningHours || 0) / 100) * 100))}%` }} 
-                                    />
-                                  </div>
-                                </div>
+                                {(() => {
+                                  const stuMobile = getStudentMobile(s);
+                                  return stuMobile ? (
+                                    <span className="px-2.5 py-1.5 bg-white border border-slate-200/80 text-[#0F172A] font-semibold text-[11px] rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap shadow-2xs">
+                                      <Phone className="w-3 h-3 text-[#FF5500] shrink-0" />
+                                      <span>{stuMobile}</span>
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setProfileStudent(s);
+                                        setEditingMobileStudentId(s.id || s._id || "");
+                                        setMobileDraft("");
+                                      }}
+                                      className="px-2.5 py-1 bg-white hover:border-[#FF5500]/40 hover:text-[#FF5500] border border-slate-200/80 text-slate-400 italic font-medium text-[11px] rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+                                      title="Click to add student mobile number"
+                                    >
+                                      <Phone className="w-3 h-3 shrink-0" />
+                                      <span>Not provided</span>
+                                    </button>
+                                  );
+                                })()}
                               </td>
 
                               {/* Status */}
@@ -2329,7 +2391,10 @@ function AdminUsersContent() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setProfileStudent(null)}
+                  onClick={() => {
+                    setProfileStudent(null);
+                    setEditingMobileStudentId(null);
+                  }}
                   className="p-2 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-slate-900 hover:border-slate-300 transition-colors cursor-pointer shrink-0"
                   aria-label="Close student profile"
                 >
@@ -2339,6 +2404,64 @@ function AdminUsersContent() {
 
               {/* Body: Clean Flat White Rows Separated by Hairline Dividers */}
               <div className="bg-white divide-y divide-slate-100 max-h-[75vh] overflow-y-auto custom-scrollbar">
+                {/* 0. MOBILE NUMBER */}
+                <div className="px-6 py-4 bg-white flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Mobile Number
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Student contact number stored in database
+                    </p>
+                  </div>
+                  {editingMobileStudentId === sid ? (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <input
+                        type="tel"
+                        placeholder="+91 98765 43210"
+                        value={mobileDraft}
+                        onChange={(e) => setMobileDraft(e.target.value)}
+                        className="h-8.5 px-3 bg-white border border-slate-200 focus:border-[#FF5500] rounded-lg text-xs font-semibold text-[#0F172A] outline-none w-44"
+                      />
+                      <button
+                        type="button"
+                        disabled={savingMobileLoading}
+                        onClick={() => handleSaveStudentMobile(sid, profileStudent.name)}
+                        className="px-3 py-1.5 rounded-lg bg-[#FF5500] hover:bg-[#E04604] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                      >
+                        {savingMobileLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
+                        <span>Save</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingMobileLoading}
+                        onClick={() => setEditingMobileStudentId(null)}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 text-[11px] font-bold cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2.5">
+                      <span className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-[#0F172A] inline-flex items-center gap-1.5">
+                        <Phone className="w-3.5 h-3.5 text-[#FF5500]" />
+                        <span>{getStudentMobile(profileStudent) || "Not provided"}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingMobileStudentId(sid);
+                          setMobileDraft(getStudentMobile(profileStudent));
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:border-[#FF5500] hover:text-[#FF5500] text-slate-600 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <Pencil className="w-3 h-3" />
+                        <span>{getStudentMobile(profileStudent) ? "Edit" : "Add"}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 {/* 1. ACCESS STATUS */}
                 <div className="px-6 py-4 bg-white flex flex-wrap items-center justify-between gap-3">
                   <div>
