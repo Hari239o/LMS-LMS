@@ -447,16 +447,20 @@ export default function CustomLmsVideoPlayer({
       } catch {}
     }
 
-    // 250ms focus heartbeat catches capture overlays that swallow blur events
+    // Catch capture overlays only after document has held focus (avoids false blackout on initial load)
+    let hadFocus = typeof document !== 'undefined' ? document.hasFocus() : true;
     const focusPoll = setInterval(() => {
+      if (document.hasFocus()) {
+        hadFocus = true;
+      }
       const inOwnIframe = document.activeElement?.tagName === 'IFRAME' && !document.hidden;
-      if (document.hidden || (!document.hasFocus() && !inOwnIframe)) {
+      if (document.hidden || (hadFocus && !document.hasFocus() && !inOwnIframe)) {
         const video = videoRef.current;
         if (video && !video.paused) video.pause();
         setIsPlaying(false);
         setPrivacyCurtain(true);
       }
-    }, 250);
+    }, 300);
 
     const handleTouchGuard = (e: TouchEvent) => {
       if (e.touches && e.touches.length >= 3) {

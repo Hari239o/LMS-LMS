@@ -164,14 +164,18 @@ export default function ContentProtectionGuard({
       }
     };
 
-    // 250ms focus heartbeat catches OS capture overlays / Snipping Tool / Game Bar that swallow blur events
+    // Track whether the page actually held focus, and check visibilitychange/hidden cleanly
+    let hadFocus = typeof document !== 'undefined' ? document.hasFocus() : true;
     const focusPoll = setInterval(() => {
+      if (document.hasFocus()) {
+        hadFocus = true;
+      }
       const inOwnIframe = document.activeElement?.tagName === 'IFRAME' && !document.hidden;
-      if (document.hidden || (!document.hasFocus() && !inOwnIframe)) {
+      if (document.hidden || (hadFocus && !document.hasFocus() && !inOwnIframe)) {
         pauseAllMedia();
         setIsBlurred(true);
       }
-    }, 250);
+    }, 300);
 
     document.addEventListener('visibilitychange', handleVisibility);
     document.addEventListener('freeze', handlePageHide as EventListener);
