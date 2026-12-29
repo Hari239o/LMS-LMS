@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import Sidebar from "@/components/dashboard/Sidebar";
-import SecurePlayerBanner from "@/components/security/SecurePlayerBanner";
 import { 
   Bell, 
   Search, 
@@ -324,7 +323,6 @@ export default function StudentDashboard() {
           
           {/* Main Left Content: Stats & Enrolled Courses */}
           <div className="flex-1 flex flex-col gap-5 lg:gap-8 w-full min-w-0">
-            <SecurePlayerBanner />
             {/* 3 Interactive Dynamic Stats Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
               {stats.map((stat, i) => {

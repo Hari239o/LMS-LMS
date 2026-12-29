@@ -7,7 +7,6 @@ import {
   verifyJwtHs256Edge,
   verifyStreamTicket,
 } from '@/lib/server/stream-token';
-import { isSecurePlayerRequest } from '@/lib/server/secure-app';
 
 export const runtime = 'edge';
 
@@ -70,15 +69,6 @@ export async function GET(req: NextRequest) {
     const jwtUser = await verifyJwtHs256Edge(sessionJwt);
     if (!jwtUser) {
       return new NextResponse('Unauthorized: Sign in required to stream course videos', { status: 401 });
-    }
-
-    const normalizedRole = String(jwtUser.role || '').toUpperCase().replace(/^ROLE_/, '');
-    const isStaff = ['ADMIN', 'SUPER_ADMIN', 'MENTOR'].includes(normalizedRole);
-    if (!isStaff && !isSecurePlayerRequest(req)) {
-      return new NextResponse(
-        'Forbidden: Class streaming is restricted to Geonixa Secure Player app',
-        { status: 403 }
-      );
     }
 
     // 2. Verify signed stream ticket from query param (`?st=`) or cached cookie (`vs_<id>`)

@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import Sidebar from "@/components/dashboard/Sidebar";
-import SecurePlayerBanner from "@/components/security/SecurePlayerBanner";
 import { 
   Bell, 
   Search, 
@@ -452,7 +451,6 @@ export default function MyCoursesPage() {
         </header>
 
         <div className="px-4 lg:px-10 pt-4 lg:pt-0 pb-6 flex flex-col gap-5 sm:gap-6">
-          <SecurePlayerBanner />
           {/* Search & Filter Tabs */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-[#E2E8F0] pb-4">
             <div className="flex items-center gap-6 overflow-x-auto w-full sm:w-auto scrollbar-none">

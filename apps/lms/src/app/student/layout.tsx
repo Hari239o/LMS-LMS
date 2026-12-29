@@ -12,7 +12,7 @@ export default function StudentLayout({
   const router = useRouter();
   const pathname = usePathname();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
-  const [studentIdentity, setStudentIdentity] = useState<{ email?: string; id?: string; role?: string }>({});
+  const [studentIdentity, setStudentIdentity] = useState<{ email?: string; id?: string }>({});
 
   useEffect(() => {
     let token: string | null = null;
@@ -42,11 +42,7 @@ export default function StudentLayout({
         router.replace(`/login?redirect=${encodeURIComponent(pathname || "/student")}`);
         return;
       }
-      setStudentIdentity({
-        email: user.email,
-        id: String(user.id || user._id || ""),
-        role: String(user.role || "STUDENT"),
-      });
+      setStudentIdentity({ email: user.email, id: String(user.id || user._id || "") });
     } catch {
       setIsAuthenticated(false);
       router.replace(`/login?redirect=${encodeURIComponent(pathname || "/student")}`);
@@ -137,18 +133,9 @@ export default function StudentLayout({
       pathname?.startsWith("/student/projects")
   );
 
-  const normalizedRole = (studentIdentity.role || "").toUpperCase().replace(/^ROLE_/, "");
-  const isStaff = ["ADMIN", "SUPER_ADMIN", "MENTOR"].includes(normalizedRole);
-  const isAppLockedRoute = Boolean(
-    /^\/student\/courses\/(?!explore(?:\/|$))[^/]+/.test(pathname || "") ||
-      pathname?.startsWith("/student/live-classes") ||
-      pathname?.startsWith("/student/resources")
-  );
-
   return (
     <ContentProtectionGuard
       enabled={isProtectedRoute}
-      requireSecureApp={isAppLockedRoute && !isStaff}
       userEmail={studentIdentity.email}
       userId={studentIdentity.id}
     >

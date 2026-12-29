@@ -1,8 +1,0 @@
-<resources>
-    <style name="Theme.GeonixaSecurePlayer" parent="Theme.MaterialComponents.Light.NoActionBar">
-        <item name="colorPrimary">#FF5500</item>
-        <item name="colorPrimaryVariant">#E04604</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="android:windowBackground">#F8FAFC</item>
-    </style>
-</resources>
