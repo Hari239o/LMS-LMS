@@ -22,6 +22,8 @@ import {
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Course, CourseClass, MentorFolder } from "@/lib/server/types";
+import SecureAppGateCard from "@/components/SecureAppGateCard";
+import { isRunningInSecureApp } from "@/lib/secure-client";
 
 export default function CourseDetailPage() {
   const params = useParams();
@@ -204,6 +206,13 @@ export default function CourseDetailPage() {
   const [currentUserEmail, setCurrentUserEmail] = useState<string>("");
   const [currentUserId, setCurrentUserId] = useState<string>("");
   const [enrolledCourseIds, setEnrolledCourseIds] = useState<string[]>([]);
+  const [secureAppChecked, setSecureAppChecked] = useState(false);
+  const [isSecureApp, setIsSecureApp] = useState(false);
+
+  useEffect(() => {
+    setIsSecureApp(isRunningInSecureApp());
+    setSecureAppChecked(true);
+  }, []);
 
   const [openFolders, setOpenFolders] = useState<Record<string, boolean>>({});
 
@@ -275,6 +284,7 @@ export default function CourseDetailPage() {
 
   const isPrivilegedViewer =
     userRole.toUpperCase().includes("ADMIN") || userRole.toUpperCase().includes("MENTOR");
+  const canStreamInCurrentContainer = secureAppChecked && (isSecureApp || isPrivilegedViewer);
 
   // Function to check if a student has access to a specific subfolder course
   // Strictly trusts server-verified `folder.isUnlocked` / `courseData.hasAccess`
@@ -673,8 +683,8 @@ export default function CourseDetailPage() {
     </div>
   </main>
 
-      {/* Hidden metadata pre-warmer for instant first-frame playback */}
-      {warmTargetClass && warmTargetClass.id !== activePlayingClass?.id && (
+      {/* Hidden metadata pre-warmer for instant first-frame playback (Secure App / Privileged only) */}
+      {canStreamInCurrentContainer && warmTargetClass && warmTargetClass.id !== activePlayingClass?.id && (
         <video
           key={`warm-${warmTargetClass.id}`}
           src={getStudentVideoSrc(warmTargetClass)}
@@ -780,14 +790,15 @@ export default function CourseDetailPage() {
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                   {/* LEFT COLUMN: Main Stage (Video + Navigation + Overview & Notes) */}
                   <div className="lg:col-span-8 space-y-4">
-                    {/* Professional Cinema Theater Custom Video Player */}
-                    <div className="relative w-full rounded-2xl overflow-hidden shadow-2xl bg-black geonixa-protected-media">
-                      <CustomLmsVideoPlayer
-                        key={activePlayingClass.id || "student-custom-player"}
-                        src={getStudentVideoSrc(activePlayingClass)}
-                        title={activePlayingClass.title}
-                        autoPlay={true}
-                        protectContent={true}
+                    {/* Professional Cinema Theater Custom Video Player (App-Only Protected Gate) */}
+                    {canStreamInCurrentContainer ? (
+                      <div className="relative w-full rounded-2xl overflow-hidden shadow-2xl bg-black geonixa-protected-media">
+                        <CustomLmsVideoPlayer
+                          key={activePlayingClass.id || "student-custom-player"}
+                          src={getStudentVideoSrc(activePlayingClass)}
+                          title={activePlayingClass.title}
+                          autoPlay={true}
+                          protectContent={true}
                         watermarkText={
                           currentUserEmail
                             ? `${currentUserEmail}${currentUserId ? ` • #${currentUserId.slice(-6)}` : ""} • PROTECTED`
@@ -806,8 +817,19 @@ export default function CourseDetailPage() {
                           const el = document.getElementById("student-playlist-sidebar");
                           el?.scrollIntoView({ behavior: "smooth" });
                         }}
+                        />
+                      </div>
+                    ) : secureAppChecked ? (
+                      <SecureAppGateCard
+                        variant="stage"
+                        deepLinkPath={`/student/courses/${courseId}${activePlayingFolder?.id ? `?folderId=${encodeURIComponent(activePlayingFolder.id)}` : ""}`}
+                        title={`Open "${activePlayingClass.title}" in Geonixa Secure App`}
                       />
-                    </div>
+                    ) : (
+                      <div className="w-full rounded-2xl bg-slate-950 min-h-[280px] sm:min-h-[380px] flex items-center justify-center text-slate-400 text-xs font-semibold">
+                        Verifying secure playback environment...
+                      </div>
+                    )}
                   </div>
 
                   {/* RIGHT COLUMN: Dedicated YouTube Playlist & Notes Sidebar (Image 2) */}
@@ -871,17 +893,31 @@ export default function CourseDetailPage() {
                                 </span>
                               </div>
                               <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-white">
-                                <iframe
-                                  src={`${activePlayingClass.notesPdfUrl}${activePlayingClass.notesPdfUrl.includes("#") ? "&" : "#"}toolbar=0&navpanes=0&scrollbar=1`}
-                                  title={activePlayingClass.notesPdfName || "Class Notes PDF"}
-                                  className="w-full h-[260px] sm:h-[380px] bg-white"
-                                />
-                                {currentUserEmail && (
-                                  <div
-                                    aria-hidden="true"
-                                    className="pointer-events-none select-none absolute bottom-2 right-2 px-2 py-0.5 rounded bg-slate-900/65 text-[9px] font-mono text-white/80"
-                                  >
-                                    {currentUserEmail} • PROTECTED PDF
+                                {canStreamInCurrentContainer ? (
+                                  <>
+                                    <iframe
+                                      src={`${activePlayingClass.notesPdfUrl}${activePlayingClass.notesPdfUrl.includes("#") ? "&" : "#"}toolbar=0&navpanes=0&scrollbar=1`}
+                                      title={activePlayingClass.notesPdfName || "Class Notes PDF"}
+                                      className="w-full h-[260px] sm:h-[380px] bg-white"
+                                    />
+                                    {currentUserEmail && (
+                                      <div
+                                        aria-hidden="true"
+                                        className="pointer-events-none select-none absolute bottom-2 right-2 px-2 py-0.5 rounded bg-slate-900/65 text-[9px] font-mono text-white/80"
+                                      >
+                                        {currentUserEmail} • PROTECTED PDF
+                                      </div>
+                                    )}
+                                  </>
+                                ) : (
+                                  <div className="p-5 bg-slate-950 text-white text-center space-y-2">
+                                    <Lock className="w-5 h-5 text-[#FF5500] mx-auto" />
+                                    <p className="text-xs font-bold">
+                                      PDF Notes Locked to Geonixa Secure App
+                                    </p>
+                                    <p className="text-[11px] text-slate-400">
+                                      Open this course in the Android (.apk) or Windows (.exe) app to read protected PDF notes without screenshots.
+                                    </p>
                                   </div>
                                 )}
                               </div>

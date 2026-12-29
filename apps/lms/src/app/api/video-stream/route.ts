@@ -7,6 +7,7 @@ import {
   verifyJwtHs256Edge,
   verifyStreamTicket,
 } from '@/lib/server/stream-token';
+import { canBypassSecureAppGate, isSecureAppRequest } from '@/lib/secure-client';
 
 export const runtime = 'edge';
 
@@ -71,6 +72,14 @@ export async function GET(req: NextRequest) {
       return new NextResponse('Unauthorized: Sign in required to stream course videos', { status: 401 });
     }
 
+    // 1b. Strictly block student video playback outside the Geonixa Secure Android/Desktop apps
+    if (!canBypassSecureAppGate(jwtUser.role) && !isSecureAppRequest(req.headers)) {
+      return new NextResponse(
+        'Forbidden: Course video playback requires the Geonixa Secure App (Android / Windows) with OS screenshot protection.',
+        { status: 403 }
+      );
+    }
+
     // 2. Verify signed stream ticket from query param (`?st=`) or cached cookie (`vs_<id>`)
     const cookieKey = `vs_${targetFileId.slice(0, 16)}`;
     const ticketFromQuery = searchParams.get('st');
@@ -101,8 +110,12 @@ export async function GET(req: NextRequest) {
       const forwardHeaders = new Headers();
       const cookieHdr = req.headers.get('cookie');
       const authHdr = req.headers.get('authorization');
+      const uaHdr = req.headers.get('user-agent');
+      const appHdr = req.headers.get('x-geonixa-app');
       if (cookieHdr) forwardHeaders.set('cookie', cookieHdr);
       if (authHdr) forwardHeaders.set('authorization', authHdr);
+      if (uaHdr) forwardHeaders.set('user-agent', uaHdr);
+      if (appHdr) forwardHeaders.set('x-geonixa-app', appHdr);
 
       const authRes = await fetch(authUrl.toString(), {
         headers: forwardHeaders,

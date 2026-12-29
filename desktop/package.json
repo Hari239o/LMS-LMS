@@ -1,0 +1,61 @@
+{
+  "name": "geonixa-academy-desktop",
+  "version": "1.0.0",
+  "description": "Geonixa Academy Secure Desktop Player with OS Content Protection (anti-screenshot & anti-recording)",
+  "main": "main.js",
+  "author": "Geonixa Academy",
+  "license": "PROPRIETARY",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:all": "electron-builder --win --mac"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "in.geonixa.academy.desktop",
+    "productName": "Geonixa Academy",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "protocols": [
+      {
+        "name": "Geonixa Academy Protocol",
+        "schemes": [
+          "geonixa"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Geonixa-Academy-Setup.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.education",
+      "artifactName": "Geonixa-Academy.dmg"
+    }
+  }
+}

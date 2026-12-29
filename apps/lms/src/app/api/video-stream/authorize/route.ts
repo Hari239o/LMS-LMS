@@ -3,6 +3,7 @@ import { authenticateRequest } from '@/lib/server/auth';
 import { getDb } from '@/lib/server/db';
 import { canUserStreamMedia, getStudentEnrollmentContext } from '@/lib/server/course-access';
 import { signStreamTicket } from '@/lib/server/stream-token';
+import { canBypassSecureAppGate, isSecureAppRequest } from '@/lib/secure-client';
 
 export async function GET(req: NextRequest) {
   try {
@@ -13,6 +14,17 @@ export async function GET(req: NextRequest) {
     }));
     if (!authResult.authenticated || !authResult.user) {
       return NextResponse.json({ allowed: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
+    if (!canBypassSecureAppGate(authResult.user.role) && !isSecureAppRequest(req.headers)) {
+      return NextResponse.json(
+        {
+          allowed: false,
+          code: 'SECURE_APP_REQUIRED',
+          error: 'Class video streaming requires the Geonixa Secure App (Android / Windows).',
+        },
+        { status: 403 }
+      );
     }
 
     const { searchParams } = new URL(req.url);
