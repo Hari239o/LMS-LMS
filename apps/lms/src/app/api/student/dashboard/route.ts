@@ -8,13 +8,23 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
   try {
-    const authResult = await authenticateRequest(req, ['ROLE_STUDENT', 'STUDENT', 'ROLE_ADMIN', 'ADMIN', 'ROLE_MENTOR', 'MENTOR']).catch(() => ({
-      authenticated: false,
-      user: null
-    }));
+    const authResult = await authenticateRequest(req, [
+      'ROLE_STUDENT',
+      'STUDENT',
+      'ROLE_ADMIN',
+      'ADMIN',
+      'ROLE_MENTOR',
+      'MENTOR',
+    ]);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json(
+        { error: authResult.error || 'Unauthorized' },
+        { status: authResult.status || 401 }
+      );
+    }
 
     const db = await getDb();
-    const user = authResult.authenticated && authResult.user ? authResult.user : null;
+    const user = authResult.user;
 
     const userEnrolledIds: string[] = [];
     let studentName = 'Student';

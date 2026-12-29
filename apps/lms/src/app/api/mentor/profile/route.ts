@@ -5,20 +5,28 @@ import { calculateMentorProfileCompletion } from '@/lib/server/mentor-utils';
 import { generateUniqueMentorId } from '@/lib/server/id-generator';
 import { ObjectId } from 'mongodb';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: Request) {
   try {
+    const authResult = await authenticateRequest(req, ['ROLE_MENTOR', 'MENTOR', 'ROLE_ADMIN', 'ADMIN']);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json(
+        { error: authResult.error || 'Forbidden' },
+        { status: authResult.status || 403 }
+      );
+    }
+
+    const isAdmin = String(authResult.user.role || '').toUpperCase().includes('ADMIN');
     const { searchParams } = new URL(req.url);
     const queryEmail = searchParams.get('email')?.trim().toLowerCase();
     const queryUserId = searchParams.get('userId')?.trim();
 
-    let userEmail = queryEmail;
-    let userId = queryUserId;
-
-    // Check optional authentication
-    const authResult = await authenticateRequest(req, ['ROLE_MENTOR', 'MENTOR', 'ROLE_ADMIN', 'ADMIN']);
-    if (authResult.authenticated && authResult.user) {
-      if (!userEmail) userEmail = authResult.user.email?.toLowerCase();
-      if (!userId) userId = authResult.user.id || authResult.user._id?.toString();
+    let userEmail = authResult.user.email?.toLowerCase();
+    let userId = authResult.user.id || authResult.user._id?.toString();
+    if (isAdmin) {
+      if (queryEmail) userEmail = queryEmail;
+      if (queryUserId) userId = queryUserId;
     }
 
     if (!userEmail && !userId) {
@@ -106,6 +114,15 @@ export async function GET(req: Request) {
 
 export async function PUT(req: Request) {
   try {
+    const authResult = await authenticateRequest(req, ['ROLE_MENTOR', 'MENTOR', 'ROLE_ADMIN', 'ADMIN']);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json(
+        { error: authResult.error || 'Forbidden' },
+        { status: authResult.status || 403 }
+      );
+    }
+
+    const isAdmin = String(authResult.user.role || '').toUpperCase().includes('ADMIN');
     const body = await req.json();
     const {
       email,
@@ -128,13 +145,11 @@ export async function PUT(req: Request) {
       accountHolderName,
     } = body;
 
-    const authResult = await authenticateRequest(req, ['ROLE_MENTOR', 'MENTOR', 'ROLE_ADMIN', 'ADMIN']);
-    let targetEmail = email?.trim().toLowerCase();
-    let targetUserId = bodyUserId;
-
-    if (authResult.authenticated && authResult.user) {
-      if (!targetEmail) targetEmail = authResult.user.email?.toLowerCase();
-      if (!targetUserId) targetUserId = authResult.user.id || authResult.user._id?.toString();
+    let targetEmail = authResult.user.email?.toLowerCase();
+    let targetUserId = authResult.user.id || authResult.user._id?.toString();
+    if (isAdmin) {
+      if (email?.trim()) targetEmail = email.trim().toLowerCase();
+      if (bodyUserId) targetUserId = bodyUserId;
     }
 
     if (!targetEmail && !targetUserId) {

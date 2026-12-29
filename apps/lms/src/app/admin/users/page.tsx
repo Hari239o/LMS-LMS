@@ -36,7 +36,6 @@ import {
   Check,
   Laptop,
   Smartphone,
-  RotateCcw,
   ShieldOff,
   Loader2,
   ShieldCheck,

@@ -7,7 +7,13 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
   try {
-    await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']).catch(() => ({ authenticated: false, user: null }));
+    const authResult = await authenticateRequest(req, ['ROLE_ADMIN', 'ADMIN']);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json(
+        { error: authResult.error || 'Forbidden' },
+        { status: authResult.status || 403 }
+      );
+    }
 
     const url = new URL(req.url);
     const roleParam = url.searchParams.get('role');

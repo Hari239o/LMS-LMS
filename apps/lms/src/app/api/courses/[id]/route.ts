@@ -130,11 +130,22 @@ export async function DELETE(
     }
 
     const coursesCol = await getCollection<Course>('courses');
-    let filter: any = {};
-    try {
+    let filter: Record<string, unknown> = {};
+    if (ObjectId.isValid(id)) {
       filter = { _id: new ObjectId(id) };
-    } catch {
+    } else {
       filter = { id };
+    }
+
+    const course = await coursesCol.findOne(filter);
+    if (!course) {
+      return NextResponse.json({ error: 'Course not found' }, { status: 404 });
+    }
+
+    const isAdmin = String(authResult.user.role || '').toUpperCase().includes('ADMIN');
+    const callerId = authResult.user.id || authResult.user._id?.toString() || '';
+    if (!isAdmin && (!course.mentorId || course.mentorId !== callerId)) {
+      return NextResponse.json({ error: 'Forbidden: Only admins or the course creator can delete this course' }, { status: 403 });
     }
 
     await coursesCol.deleteOne(filter);

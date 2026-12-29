@@ -72,9 +72,21 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'No file received or file is empty' }, { status: 400 });
     }
 
-    const cleanName = originalName.replace(/[^a-zA-Z0-9.-]/g, '_');
+    if (fileBuffer.length > 15 * 1024 * 1024) {
+      return NextResponse.json({ error: 'File exceeds maximum allowed size of 15MB' }, { status: 413 });
+    }
+
+    const cleanName = path.basename(originalName).replace(/[^a-zA-Z0-9._-]/g, '_');
     const safeName = `${Date.now()}-${cleanName}`;
     const ext = path.extname(cleanName).toLowerCase();
+    const ALLOWED_EXTENSIONS = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.txt', '.doc', '.docx', '.zip']);
+    if (!ALLOWED_EXTENSIONS.has(ext)) {
+      return NextResponse.json(
+        { error: 'Unsupported file type. Allowed formats: PDF, PNG, JPG, WEBP, GIF, TXT, DOC, DOCX, ZIP.' },
+        { status: 400 }
+      );
+    }
+
     const mimeType =
       ext === '.pdf'
         ? 'application/pdf'
@@ -84,7 +96,11 @@ export async function POST(req: Request) {
             ? 'image/jpeg'
             : ext === '.webp'
               ? 'image/webp'
-              : 'application/octet-stream';
+              : ext === '.gif'
+                ? 'image/gif'
+                : ext === '.txt'
+                  ? 'text/plain'
+                  : 'application/octet-stream';
 
     // Persist in MongoDB so uploads survive Vercel Serverless stateless lambdas
     if (fileBuffer.length <= 12 * 1024 * 1024) {

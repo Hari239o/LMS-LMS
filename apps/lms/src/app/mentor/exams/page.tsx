@@ -155,7 +155,11 @@ export default function MentorExamsPage() {
   const fetchBatches = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/mentor/exams/batch-exams");
+      const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+      const res = await fetch("/api/mentor/exams/batch-exams", {
+        cache: "no-store",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {

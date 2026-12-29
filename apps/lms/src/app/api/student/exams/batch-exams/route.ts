@@ -1,23 +1,34 @@
 import { NextResponse } from 'next/server';
 import { getCollection } from '@/lib/server/db';
-import { extractTokenFromRequest, verifyToken } from '@/lib/server/auth';
+import { authenticateRequest } from '@/lib/server/auth';
 import { BatchExamRecord } from '@/app/api/admin/exams/batch-exams/route';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
   try {
-    const token = extractTokenFromRequest(req);
-    let userEmail = '';
-    if (token) {
-      const payload = verifyToken(token);
-      if (payload?.email) {
-        userEmail = payload.email.toLowerCase();
-      }
+    const authResult = await authenticateRequest(req, [
+      'STUDENT',
+      'ROLE_STUDENT',
+      'ADMIN',
+      'ROLE_ADMIN',
+      'MENTOR',
+      'ROLE_MENTOR',
+    ]);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json(
+        { error: authResult.error || 'Unauthorized' },
+        { status: authResult.status || 401 }
+      );
     }
 
-    // Also check query param ?email= for client flexibility if localStorage user is queried
+    const roleUpper = String(authResult.user.role || '').toUpperCase();
+    const isPrivileged = roleUpper.includes('ADMIN') || roleUpper.includes('MENTOR');
+    const userEmail = (authResult.user.email || '').toLowerCase().trim();
+
     const url = new URL(req.url);
     const queryEmail = (url.searchParams.get('email') || '').trim().toLowerCase();
-    const effectiveEmail = queryEmail || userEmail;
+    const effectiveEmail = isPrivileged && queryEmail ? queryEmail : userEmail;
 
     const batchExamsCol = await getCollection<BatchExamRecord>('batch_exams');
 
@@ -65,6 +76,21 @@ export async function GET(req: Request) {
 // POST: Step 3 - Student marks external exam as completed
 export async function POST(req: Request) {
   try {
+    const authResult = await authenticateRequest(req, [
+      'STUDENT',
+      'ROLE_STUDENT',
+      'ADMIN',
+      'ROLE_ADMIN',
+      'MENTOR',
+      'ROLE_MENTOR',
+    ]);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json(
+        { error: authResult.error || 'Unauthorized' },
+        { status: authResult.status || 401 }
+      );
+    }
+
     const body = await req.json();
     const { batchId, studentEmail, notes } = body;
 
@@ -72,14 +98,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'batchId is required' }, { status: 400 });
     }
 
-    const token = extractTokenFromRequest(req);
-    let resolvedEmail = (studentEmail || '').trim().toLowerCase();
-    if (token) {
-      const payload = verifyToken(token);
-      if (payload?.email) {
-        resolvedEmail = payload.email.toLowerCase();
-      }
-    }
+    const roleUpper = String(authResult.user.role || '').toUpperCase();
+    const isPrivileged = roleUpper.includes('ADMIN') || roleUpper.includes('MENTOR');
+    const authEmail = (authResult.user.email || '').toLowerCase().trim();
+    const requestedEmail = typeof studentEmail === 'string' ? studentEmail.trim().toLowerCase() : '';
+    const resolvedEmail = isPrivileged && requestedEmail ? requestedEmail : authEmail;
 
     if (!resolvedEmail) {
       return NextResponse.json({ error: 'Student email is required to record completion' }, { status: 400 });

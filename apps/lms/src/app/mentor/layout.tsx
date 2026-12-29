@@ -26,7 +26,7 @@ export default function MentorLayout({
         }
       }
 
-      let userRaw = localStorage.getItem("user");
+      const userRaw = localStorage.getItem("user");
       let user: Record<string, any> | null = null;
       if (userRaw) {
         try {

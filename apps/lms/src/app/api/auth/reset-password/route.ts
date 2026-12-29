@@ -105,7 +105,13 @@ export async function POST(req: Request) {
     const newHash = await hashPassword(newPassword);
     await usersCol.updateOne(
       { _id: user._id },
-      { $set: { passwordHash: newHash, updatedAt: Date.now() } }
+      {
+        $set: {
+          passwordHash: newHash,
+          sessionVersion: (user.sessionVersion || 0) + 1,
+          updatedAt: Date.now(),
+        },
+      }
     );
 
     await resetCol.updateMany({ email: rawEmail, used: false }, { $set: { used: true } });

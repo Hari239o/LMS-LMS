@@ -27,11 +27,16 @@ export async function GET(
       return NextResponse.json({ error: 'File path required' }, { status: 400 });
     }
 
-    // Sanitize path to prevent directory traversal
-    const safeSegments = segments.map((s) => s.replace(/(\.\.[\/\\])+/g, ''));
-    const safePath = path.join(...safeSegments);
+    // Sanitize path cleanly with canonical boundary enforcement to prevent directory traversal
+    const uploadsRoot = path.resolve(process.cwd(), 'public', 'uploads');
+    const safeSegments = segments.map((s) => s.replace(/[^a-zA-Z0-9._-]/g, '_'));
+    const fullFilePath = path.resolve(uploadsRoot, ...safeSegments);
+    if (!fullFilePath.startsWith(uploadsRoot + path.sep) && fullFilePath !== uploadsRoot) {
+      return NextResponse.json({ error: 'Invalid file path' }, { status: 400 });
+    }
+    const safePath = safeSegments.join('/');
 
-    const fullFilePath = path.join(process.cwd(), 'public', 'uploads', safePath);
+    const SAFE_INLINE_EXTENSIONS = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.txt']);
 
     if (!fs.existsSync(fullFilePath)) {
       // Fallback to MongoDB stored uploads (for Vercel Serverless deployments)
@@ -49,14 +54,17 @@ export async function GET(
       }
       const buffer = Buffer.from(stored.dataBase64, 'base64');
       const ext = path.extname(safeName).toLowerCase();
-      const contentType = stored.mimeType || MIME_TYPES[ext] || 'application/octet-stream';
-      const displayFileName = stored.fileName || safeName;
+      const contentType = MIME_TYPES[ext] || stored.mimeType || 'application/octet-stream';
+      const displayFileName = (stored.fileName || safeName).replace(/["\r\n\\]/g, '_');
+      const disposition = SAFE_INLINE_EXTENSIONS.has(ext) ? 'inline' : 'attachment';
       return new Response(buffer, {
         status: 200,
         headers: {
           'Content-Type': contentType,
           'Content-Length': buffer.length.toString(),
-          'Content-Disposition': `inline; filename="${displayFileName}"`,
+          'Content-Disposition': `${disposition}; filename="${displayFileName}"`,
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "default-src 'none'; sandbox",
           'Cache-Control': 'public, max-age=31536000, immutable',
         },
       });
@@ -69,7 +77,8 @@ export async function GET(
 
     const ext = path.extname(fullFilePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-    const fileName = path.basename(fullFilePath);
+    const fileName = path.basename(fullFilePath).replace(/["\r\n\\]/g, '_');
+    const disposition = SAFE_INLINE_EXTENSIONS.has(ext) ? 'inline' : 'attachment';
 
     const fileStream = fs.createReadStream(fullFilePath);
 
@@ -89,7 +98,9 @@ export async function GET(
       headers: {
         'Content-Type': contentType,
         'Content-Length': stat.size.toString(),
-        'Content-Disposition': `inline; filename="${fileName}"`,
+        'Content-Disposition': `${disposition}; filename="${fileName}"`,
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
         'Cache-Control': 'public, max-age=31536000, immutable',
       },
     });

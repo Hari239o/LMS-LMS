@@ -1,32 +1,42 @@
 import { NextResponse } from 'next/server';
-import { getCollection } from '@/lib/server/db';
-import { extractTokenFromRequest, verifyToken } from '@/lib/server/auth';
+import { getCollection, getDb } from '@/lib/server/db';
+import { authenticateRequest } from '@/lib/server/auth';
 import { BatchExamRecord } from '@/app/api/admin/exams/batch-exams/route';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
   try {
-    const token = extractTokenFromRequest(req);
-    let mentorEmail = '';
-    let mentorName = '';
-    if (token) {
-      const payload = verifyToken(token);
-      if (payload?.email) {
-        mentorEmail = payload.email.toLowerCase();
-        mentorName = payload.name || '';
-      }
+    const authResult = await authenticateRequest(req, ['ROLE_MENTOR', 'MENTOR', 'ROLE_ADMIN', 'ADMIN']);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json(
+        { error: authResult.error || 'Forbidden' },
+        { status: authResult.status || 403 }
+      );
     }
+
+    const roleUpper = String(authResult.user.role || '').toUpperCase();
+    const isAdmin = roleUpper.includes('ADMIN');
+    const mentorEmail = (authResult.user.email || '').toLowerCase().trim();
+    const mentorName = (authResult.user.name || '').trim();
 
     const batchExamsCol = await getCollection<BatchExamRecord>('batch_exams');
     const allBatches = await batchExamsCol.find({}).sort({ updatedAt: -1 }).toArray();
 
-    const db = await (await import('@/lib/server/db')).getDb();
+    if (isAdmin) {
+      return NextResponse.json(allBatches);
+    }
+
+    const db = await getDb();
     const [mentorProfile, userDoc] = await Promise.all([
-      db.collection('mentor_profiles').findOne(
-        mentorEmail ? { $or: [{ mentorEmail }, { contactEmail: mentorEmail }, { email: mentorEmail }] } : {}
-      ).catch(() => null),
-      db.collection('users').findOne(
-        mentorEmail ? { email: mentorEmail } : {}
-      ).catch(() => null),
+      mentorEmail
+        ? db.collection('mentor_profiles')
+            .findOne({ $or: [{ mentorEmail }, { contactEmail: mentorEmail }, { email: mentorEmail }] })
+            .catch(() => null)
+        : Promise.resolve(null),
+      mentorEmail
+        ? db.collection('users').findOne({ email: mentorEmail }).catch(() => null)
+        : Promise.resolve(null),
     ]);
 
     const rawAssigned = [
@@ -39,8 +49,7 @@ export async function GET(req: Request) {
 
     // Scoped mentor isolation: strictly return batches assigned to this mentor
     const mentorBatches = allBatches.filter((b) => {
-      if (!mentorEmail && !mentorName) return true;
-      if (b.mentorEmail && b.mentorEmail.toLowerCase() === mentorEmail) return true;
+      if (b.mentorEmail && mentorEmail && b.mentorEmail.toLowerCase() === mentorEmail) return true;
       if (mentorName && b.mentorName && b.mentorName.toLowerCase().includes(mentorName.toLowerCase())) return true;
       if (assignedTokens.has((b.courseId || '').toLowerCase())) return true;
       if (assignedTokens.has((b.courseTitle || '').toLowerCase())) return true;

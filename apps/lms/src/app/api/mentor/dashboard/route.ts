@@ -3,23 +3,36 @@ import { getDb } from '@/lib/server/db';
 import { authenticateRequest } from '@/lib/server/auth';
 import { Course, MentorFolder } from '@/lib/server/types';
 
+import { ObjectId } from 'mongodb';
+
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: Request) {
   try {
-    const authResult = await authenticateRequest(req, ['ROLE_MENTOR', 'MENTOR', 'ROLE_ADMIN', 'ADMIN']).catch(
-      () => ({ authenticated: false, user: null })
-    );
+    const authResult = await authenticateRequest(req, ['ROLE_MENTOR', 'MENTOR', 'ROLE_ADMIN', 'ADMIN']);
+    if (!authResult.authenticated || !authResult.user) {
+      return NextResponse.json(
+        { error: authResult.error || 'Forbidden' },
+        { status: authResult.status || 403 }
+      );
+    }
 
     const user = authResult.user;
-    const userId = user?.id || user?._id?.toString() || '';
-    const userEmail = (user?.email || '').toLowerCase().trim();
-    const userName = (user?.name || '').toLowerCase().trim();
+    const userId = user.id || user._id?.toString() || '';
+    const userEmail = (user.email || '').toLowerCase().trim();
+    const userName = (user.name || '').toLowerCase().trim();
 
     const db = await getDb();
 
     // 1. Fetch user doc to get any assignedCourses directly on user
-    const userDoc = await db.collection('users').findOne(
-      userEmail ? { $or: [{ email: userEmail }, { _id: userId ? { $in: [userId] } : undefined }] } : {}
-    ).catch(() => null);
+    const userOrFilter: Record<string, unknown>[] = [];
+    if (userEmail) userOrFilter.push({ email: userEmail });
+    if (userId && ObjectId.isValid(userId)) userOrFilter.push({ _id: new ObjectId(userId) });
+    if (userId) userOrFilter.push({ id: userId });
+
+    const userDoc = userOrFilter.length > 0
+      ? await db.collection('users').findOne({ $or: userOrFilter }).catch(() => null)
+      : null;
 
     // Fetch courses, transactions, profile, live classes, issues, assignments, reports concurrently
     const [

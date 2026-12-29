@@ -156,10 +156,11 @@ export default function StudentExams() {
   const fetchExams = async () => {
     setLoading(true);
     try {
-      const url = studentEmail
-        ? `/api/student/exams/batch-exams?email=${encodeURIComponent(studentEmail)}`
-        : `/api/student/exams/batch-exams`;
-      const res = await fetch(url);
+      const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+      const res = await fetch("/api/student/exams/batch-exams", {
+        cache: "no-store",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
@@ -181,12 +182,15 @@ export default function StudentExams() {
     if (submittingBatchId) return;
     setSubmittingBatchId(batchId);
     try {
+      const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
       const res = await fetch("/api/student/exams/batch-exams", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           batchId,
-          studentEmail,
           notes: "Assessment completed by student via student portal",
         }),
       });
