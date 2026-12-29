@@ -14,25 +14,56 @@ export interface TokenPayload {
   role: string;
   roles: string[];
   name?: string;
+  sv?: number;
+  did?: string;
+  dtype?: 'DESKTOP' | 'MOBILE';
   iat?: number;
   exp?: number;
+}
+
+const REVOKED_STATUSES = new Set([
+  'REVOKED',
+  'SUSPENDED',
+  'DISABLED',
+  'INACTIVE',
+  'BLOCKED',
+  'BANNED',
+]);
+
+export function isUserAccountRevoked(user: Partial<User> | null | undefined): boolean {
+  if (!user) return false;
+  if ((user as { isRevoked?: boolean }).isRevoked === true) return true;
+  const st = String(user.status || '').trim().toUpperCase();
+  return REVOKED_STATUSES.has(st);
 }
 
 /**
  * Generate a JWT token identical in claims and HS256 signing to Spring Security's JwtUtil.
  */
-export function generateToken(user: { id?: string; email: string; role: string; name?: string }): string {
+export function generateToken(user: {
+  id?: string;
+  email: string;
+  role: string;
+  name?: string;
+  sv?: number;
+  did?: string;
+  dtype?: 'DESKTOP' | 'MOBILE';
+}): string {
   const cleanRole = (user.role || 'STUDENT').toUpperCase().replace(/^ROLE_/, '');
   const roleWithPrefix = `ROLE_${cleanRole}`;
 
-  const payload = {
+  const payload: Record<string, unknown> = {
     sub: user.email.toLowerCase(),
     email: user.email.toLowerCase(),
     id: user.id || '',
     role: roleWithPrefix,
     roles: [roleWithPrefix],
     name: user.name || '',
+    sv: typeof user.sv === 'number' ? user.sv : 0,
   };
+
+  if (user.did) payload.did = user.did;
+  if (user.dtype) payload.dtype = user.dtype;
 
   return jwt.sign(payload, JWT_SECRET, {
     algorithm: 'HS256',
@@ -58,6 +89,9 @@ export function verifyToken(token: string): TokenPayload | null {
       role: roleWithPrefix,
       roles: Array.isArray(decoded.roles) ? (decoded.roles as string[]) : [roleWithPrefix],
       name: (decoded.name as string) || '',
+      sv: typeof decoded.sv === 'number' ? decoded.sv : 0,
+      did: typeof decoded.did === 'string' ? decoded.did : undefined,
+      dtype: decoded.dtype === 'MOBILE' ? 'MOBILE' : decoded.dtype === 'DESKTOP' ? 'DESKTOP' : undefined,
       iat: decoded.iat as number,
       exp: decoded.exp as number,
     };
@@ -144,13 +178,38 @@ export async function authenticateRequest(
     currentUser.id = currentUser._id.toString();
   }
 
-  // Check if account has been revoked
-  if (currentUser && (currentUser.status?.toUpperCase() === 'REVOKED' || (currentUser as any).isRevoked === true)) {
+  // Check if account has been revoked / suspended / disabled
+  if (currentUser && isUserAccountRevoked(currentUser)) {
     return {
       authenticated: false,
       error: 'Forbidden: Account access has been revoked by an administrator.',
       status: 403,
     };
+  }
+
+  // Check if session was invalidated by an admin status change or device reset
+  const dbSessionVersion = typeof currentUser?.sessionVersion === 'number' ? currentUser.sessionVersion : 0;
+  const tokenSessionVersion = typeof payload.sv === 'number' ? payload.sv : 0;
+  if (dbSessionVersion > tokenSessionVersion) {
+    return {
+      authenticated: false,
+      error: 'Unauthorized: Session expired or reset by administrator. Please sign in again.',
+      status: 401,
+    };
+  }
+
+  // Enforce student device binding on active sessions when device info is present in token
+  const cleanUserRole = (currentUser.role || 'STUDENT').toUpperCase().replace(/^ROLE_/, '');
+  if (cleanUserRole === 'STUDENT' && payload.did && payload.dtype) {
+    const slotKey = payload.dtype === 'MOBILE' ? 'mobile' : 'desktop';
+    const bound = currentUser.boundDevices?.[slotKey];
+    if (!bound || bound.deviceId !== payload.did) {
+      return {
+        authenticated: false,
+        error: 'Unauthorized: This device is no longer authorized. Please contact administrator or sign in again.',
+        status: 401,
+      };
+    }
   }
 
   // Role authorization check

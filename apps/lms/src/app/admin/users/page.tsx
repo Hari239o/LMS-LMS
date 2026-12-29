@@ -12,6 +12,7 @@ import {
   getAdminCoursesCatalog,
   getCourses,
   updateAdminUserStatus, 
+  resetStudentDeviceLock,
   assignCourseToStudent,
   revokeCourseFromStudent
 } from "@/lib/api";
@@ -31,8 +32,20 @@ import {
   GraduationCap,
   Calendar,
   Trash2,
-  Check
+  Check,
+  Laptop,
+  Smartphone,
+  RotateCcw,
+  ShieldOff
 } from "lucide-react";
+
+interface BoundDeviceSlot {
+  deviceId: string;
+  deviceType: "DESKTOP" | "MOBILE";
+  deviceName: string;
+  boundAt?: number;
+  lastSeenAt?: number;
+}
 
 interface StudentUser {
   id: string;
@@ -41,6 +54,11 @@ interface StudentUser {
   email: string;
   role: string;
   status: string;
+  isRevoked?: boolean;
+  boundDevices?: {
+    desktop?: BoundDeviceSlot | null;
+    mobile?: BoundDeviceSlot | null;
+  };
   cohort: string;
   batch?: string;
   batches?: string[];
@@ -253,7 +271,14 @@ function AdminUsersContent() {
         (s.batch && s.batch.toLowerCase().includes(q)) ||
         (s.enrolledCourses && s.enrolledCourses.some((c) => c.toLowerCase().includes(q)));
 
-      const matchesStatus = statusFilter === "ALL" || s.status === statusFilter;
+      const stuRevoked =
+        s.isRevoked === true ||
+        ["REVOKED", "SUSPENDED", "DISABLED", "INACTIVE", "BLOCKED"].includes(
+          String(s.status || "").trim().toUpperCase()
+        );
+      const matchesStatus =
+        statusFilter === "ALL" ||
+        (statusFilter === "Active" ? !stuRevoked : stuRevoked);
       const matchesBatch = batchFilter === "ALL" || 
         (batchFilter === "UNASSIGNED" ? !s.batch : s.batch === batchFilter);
 
@@ -886,14 +911,50 @@ function AdminUsersContent() {
     }
   };
 
-  const handleToggleStudentStatus = async (studentId: string, currentStatus: string) => {
-    const nextStatus = currentStatus === "Active" ? "Suspended" : "Active";
+  const isStudentRevoked = (s: { status?: string; isRevoked?: boolean }) =>
+    s.isRevoked === true ||
+    ["REVOKED", "SUSPENDED", "DISABLED", "INACTIVE", "BLOCKED"].includes(
+      String(s.status || "").trim().toUpperCase()
+    );
+
+  const handleToggleStudentStatus = async (studentId: string, student: StudentUser) => {
+    const currentlyRevoked = isStudentRevoked(student);
+    const nextStatus = currentlyRevoked ? "Active" : "Revoked";
     try {
       await updateAdminUserStatus(studentId, nextStatus);
-      showToast(`Student status updated to ${nextStatus}`);
+      setTargetStudent((prev) =>
+        prev && (prev.id === studentId || prev._id === studentId)
+          ? { ...prev, status: nextStatus, isRevoked: nextStatus === "Revoked" }
+          : prev
+      );
+      showToast(
+        nextStatus === "Revoked"
+          ? `Access revoked for ${student.name} — login disabled immediately`
+          : `Access restored for ${student.name}`
+      );
       await loadData();
     } catch {
       alert("Failed to update student status");
+    }
+  };
+
+  const handleResetDevice = async (
+    studentId: string,
+    slot: "desktop" | "mobile" | "all",
+    studentName: string
+  ) => {
+    try {
+      const res = await resetStudentDeviceLock(studentId, slot);
+      const slotLabel = slot === "desktop" ? "Laptop" : slot === "mobile" ? "Mobile" : "All devices";
+      showToast(`${slotLabel} lock reset for ${studentName}`);
+      setTargetStudent((prev) =>
+        prev && (prev.id === studentId || prev._id === studentId)
+          ? { ...prev, boundDevices: res.boundDevices }
+          : prev
+      );
+      await loadData();
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Failed to reset device lock");
     }
   };
 
@@ -1004,7 +1065,7 @@ function AdminUsersContent() {
                     >
                       <option value="ALL">All Statuses</option>
                       <option value="Active">Active</option>
-                      <option value="Suspended">Suspended</option>
+                      <option value="Revoked">Revoked / Blocked</option>
                     </select>
                   </>
                 )}
@@ -1043,15 +1104,16 @@ function AdminUsersContent() {
                   </div>
                 ) : (
                   <div className="overflow-x-auto w-full">
-                    <table className="w-full text-left text-xs min-w-[860px] border-collapse">
+                    <table className="w-full text-left text-xs min-w-[980px] border-collapse">
                       <thead>
                         <tr className="bg-white/95 border-b border-slate-200/70 text-[#64748B] font-bold text-[11px] uppercase tracking-wider">
                           <th className="py-3.5 pl-6 pr-3">Student</th>
                           <th className="py-3.5 px-3">Registered Date</th>
                           <th className="py-3.5 px-3">Assigned Sub-Course</th>
                           <th className="py-3.5 px-3">Main Course</th>
+                          <th className="py-3.5 px-3">Devices (1L + 1M)</th>
                           <th className="py-3.5 px-3">Learning Meter</th>
-                          <th className="py-3.5 px-3">Status</th>
+                          <th className="py-3.5 px-3">Access Status</th>
                           <th className="py-3.5 pl-3 pr-6 text-right">Actions</th>
                         </tr>
                       </thead>
@@ -1151,6 +1213,50 @@ function AdminUsersContent() {
                                 </div>
                               </td>
 
+                              {/* Bound Devices (Max 1 Laptop + 1 Mobile) */}
+                              <td className="py-4 px-3 align-middle">
+                                <div className="flex flex-col gap-1.5 min-w-[165px]">
+                                  <div className="flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg bg-slate-50 border border-slate-200/80 text-[10px]">
+                                    <span className="inline-flex items-center gap-1 font-semibold text-slate-700 truncate">
+                                      <Laptop className="w-3 h-3 text-slate-500 shrink-0" />
+                                      <span className="truncate max-w-[95px]" title={s.boundDevices?.desktop?.deviceName || "No laptop bound yet"}>
+                                        {s.boundDevices?.desktop ? s.boundDevices.desktop.deviceName : "Open"}
+                                      </span>
+                                    </span>
+                                    {s.boundDevices?.desktop && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleResetDevice(s.id, "desktop", s.name)}
+                                        className="px-1.5 py-0.5 rounded bg-white hover:bg-red-50 text-red-600 border border-red-200 font-bold inline-flex items-center gap-0.5 cursor-pointer shrink-0"
+                                        title="Unlock laptop slot so student can sign in on another laptop"
+                                      >
+                                        <RotateCcw className="w-2.5 h-2.5" />
+                                        <span>Reset</span>
+                                      </button>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg bg-slate-50 border border-slate-200/80 text-[10px]">
+                                    <span className="inline-flex items-center gap-1 font-semibold text-slate-700 truncate">
+                                      <Smartphone className="w-3 h-3 text-slate-500 shrink-0" />
+                                      <span className="truncate max-w-[95px]" title={s.boundDevices?.mobile?.deviceName || "No mobile bound yet"}>
+                                        {s.boundDevices?.mobile ? s.boundDevices.mobile.deviceName : "Open"}
+                                      </span>
+                                    </span>
+                                    {s.boundDevices?.mobile && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleResetDevice(s.id, "mobile", s.name)}
+                                        className="px-1.5 py-0.5 rounded bg-white hover:bg-red-50 text-red-600 border border-red-200 font-bold inline-flex items-center gap-0.5 cursor-pointer shrink-0"
+                                        title="Unlock mobile slot so student can sign in on another phone"
+                                      >
+                                        <RotateCcw className="w-2.5 h-2.5" />
+                                        <span>Reset</span>
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              </td>
+
                               {/* Learning Meter */}
                               <td className="py-4 px-3 align-middle">
                                 <div className="space-y-1.5">
@@ -1166,18 +1272,24 @@ function AdminUsersContent() {
 
                               {/* Status */}
                               <td className="py-4 px-3 align-middle">
-                                <button
-                                  onClick={() => handleToggleStudentStatus(s.id, s.status || "Active")}
-                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all inline-flex items-center gap-1.5 cursor-pointer ${
-                                    s.status === "Active" 
-                                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200/70 hover:bg-emerald-100" 
-                                      : "bg-red-50 text-red-700 border border-red-200/70 hover:bg-red-100"
-                                  }`}
-                                  title="Click to toggle status"
-                                >
-                                  <span className={`w-1.5 h-1.5 rounded-full ${s.status === "Active" ? "bg-emerald-500" : "bg-red-500"}`} />
-                                  {s.status || "Active"}
-                                </button>
+                                {(() => {
+                                  const revoked = isStudentRevoked(s);
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleStudentStatus(s.id, s)}
+                                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                                        !revoked
+                                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200/70 hover:bg-emerald-100"
+                                          : "bg-red-50 text-red-700 border border-red-200/70 hover:bg-red-100"
+                                      }`}
+                                      title={revoked ? "Click to restore login access" : "Click to revoke login access"}
+                                    >
+                                      <span className={`w-1.5 h-1.5 rounded-full ${!revoked ? "bg-emerald-500" : "bg-red-500"}`} />
+                                      {revoked ? "Revoked" : "Active"}
+                                    </button>
+                                  );
+                                })()}
                               </td>
 
                               {/* Action Buttons */}
@@ -1430,7 +1542,30 @@ function AdminUsersContent() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleToggleStudentStatus(targetStudent.id, targetStudent)}
+                  className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    isStudentRevoked(targetStudent)
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                      : "bg-red-50 text-red-700 border-red-200 hover:bg-red-100"
+                  }`}
+                >
+                  <ShieldOff className="w-3.5 h-3.5" />
+                  <span>{isStudentRevoked(targetStudent) ? "Restore Login" : "Revoke Login"}</span>
+                </button>
+                {(targetStudent.boundDevices?.desktop || targetStudent.boundDevices?.mobile) && (
+                  <button
+                    type="button"
+                    onClick={() => handleResetDevice(targetStudent.id, "all", targetStudent.name)}
+                    className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    title="Reset both laptop and mobile device locks"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset Devices</span>
+                  </button>
+                )}
                 {/* Quick Student Switcher */}
                 {students.length > 1 && (
                   <select

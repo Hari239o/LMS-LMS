@@ -1,3 +1,12 @@
+export interface BoundDeviceInfo {
+  deviceId: string;
+  deviceType: 'DESKTOP' | 'MOBILE';
+  deviceName: string;
+  userAgent?: string;
+  boundAt: number;
+  lastSeenAt: number;
+}
+
 export interface User {
   id?: string;
   _id?: any;
@@ -6,7 +15,14 @@ export interface User {
   passwordHash?: string;
   role: 'STUDENT' | 'MENTOR' | 'ADMIN' | string;
   workspaceId?: string;
-  status?: 'Active' | 'Suspended' | 'Pending' | string;
+  status?: 'Active' | 'Revoked' | 'Suspended' | 'Pending' | string;
+  isRevoked?: boolean;
+  revokedAt?: number;
+  sessionVersion?: number;
+  boundDevices?: {
+    desktop?: BoundDeviceInfo | null;
+    mobile?: BoundDeviceInfo | null;
+  };
   phone?: string;
   cohort?: string;
   batch?: string;

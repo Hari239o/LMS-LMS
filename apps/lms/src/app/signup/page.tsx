@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Input } from "@/components/ui";
+import { detectClientDeviceInfo } from "@/lib/device";
 import { Eye, EyeOff, Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
 
 export default function SignupPage() {
@@ -69,7 +70,8 @@ export default function SignupPage() {
     setIsSubmitting(true);
 
     try {
-      // 100% Dynamic MongoDB registration
+      // 100% Dynamic MongoDB registration with 1-laptop / 1-mobile device lock binding
+      const deviceInfo = detectClientDeviceInfo();
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -79,6 +81,9 @@ export default function SignupPage() {
           password: passTrim,
           mobile: mobile.trim(),
           role: "STUDENT",
+          deviceId: deviceInfo.deviceId,
+          deviceType: deviceInfo.deviceType,
+          deviceName: deviceInfo.deviceName,
         }),
       });
 

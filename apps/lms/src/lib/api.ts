@@ -797,6 +797,21 @@ export const updateAdminUserStatus = async (userId: string, status: string) => {
   return res.json();
 };
 
+export const resetStudentDeviceLock = async (
+  userId: string,
+  slot: 'desktop' | 'mobile' | 'all'
+) => {
+  const res = await fetchWithAuth(`/admin/users/${userId}/devices`, {
+    method: 'POST',
+    body: JSON.stringify({ slot }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to reset device lock');
+  }
+  return res.json();
+};
+
 export const assignCourseToStudent = async (
   userIdOrData: string | { 
     studentId?: string; 

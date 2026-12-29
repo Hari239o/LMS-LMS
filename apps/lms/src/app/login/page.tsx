@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Input } from "@/components/ui";
+import { detectClientDeviceInfo } from "@/lib/device";
 import { Loader2, Eye, EyeOff, AlertCircle, Mail, Lock, ArrowRight } from "lucide-react";
 
 export default function LoginPage() {
@@ -15,11 +16,19 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Warm dashboard routes in the background so post-login navigation is instantaneous
+  // Warm dashboard routes in the background and show any kicked-out revocation/device reason
   useEffect(() => {
     router.prefetch("/student");
     router.prefetch("/mentor");
     router.prefetch("/admin");
+    if (typeof window !== "undefined") {
+      const reason = new URLSearchParams(window.location.search).get("error");
+      if (reason === "revoked") {
+        setErrorMsg("Your access has been revoked by an administrator. Please contact support.");
+      } else if (reason === "device_reset") {
+        setErrorMsg("Your device session was reset by an administrator. Please sign in again.");
+      }
+    }
   }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -42,10 +51,17 @@ export default function LoginPage() {
     setIsSubmitting(true);
 
     try {
+      const deviceInfo = detectClientDeviceInfo();
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: emailLower, password: passTrim }),
+        body: JSON.stringify({
+          email: emailLower,
+          password: passTrim,
+          deviceId: deviceInfo.deviceId,
+          deviceType: deviceInfo.deviceType,
+          deviceName: deviceInfo.deviceName,
+        }),
       });
 
       const data = await res.json();

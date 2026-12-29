@@ -56,6 +56,27 @@ export default function StudentLayout({
 
     setIsAuthenticated(true);
 
+    // Live session & revocation check (ensures revoked or device-reset students cannot stay logged in)
+    let cancelled = false;
+    fetch("/api/auth/me", {
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => {
+        if (cancelled) return;
+        if (res.status === 401 || res.status === 403) {
+          try {
+            localStorage.removeItem("token");
+            localStorage.removeItem("user");
+            document.cookie = "token=; path=/; max-age=0";
+          } catch {}
+          setIsAuthenticated(false);
+          const errParam = res.status === 403 ? "revoked" : "device_reset";
+          router.replace(`/login?error=${errParam}`);
+        }
+      })
+      .catch(() => {});
+
     if (
       pathname?.startsWith("/student/exams") ||
       pathname?.startsWith("/student/attendance") ||
@@ -64,6 +85,10 @@ export default function StudentLayout({
     ) {
       router.replace("/student");
     }
+
+    return () => {
+      cancelled = true;
+    };
   }, [router, pathname]);
 
   if (isAuthenticated === null || !isAuthenticated) {

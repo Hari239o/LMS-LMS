@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { getCollection, getDb } from '@/lib/server/db';
-import { hashPassword, verifyPassword } from '@/lib/server/password';
-import { generateToken, authenticateRequest } from '@/lib/server/auth';
+import { hashPassword } from '@/lib/server/password';
+import { generateToken } from '@/lib/server/auth';
 import { generateUniqueStudentId } from '@/lib/server/id-generator';
-import { User, SystemSettings } from '@/lib/server/types';
+import { BoundDeviceInfo, User, SystemSettings } from '@/lib/server/types';
 
 export async function POST(req: Request) {
   try {
@@ -66,12 +67,45 @@ export async function POST(req: Request) {
     const db = await getDb();
     const studentIdNumber = await generateUniqueStudentId(db);
 
+    const ua = req.headers.get('user-agent') || '';
+    const isMobileUa = /android|iphone|ipad|ipod|mobile|tablet|blackberry|iemobile|opera mini/i.test(ua);
+    const deviceType: 'DESKTOP' | 'MOBILE' = ua
+      ? (isMobileUa ? 'MOBILE' : 'DESKTOP')
+      : body.deviceType === 'MOBILE'
+        ? 'MOBILE'
+        : 'DESKTOP';
+    const slotKey: 'desktop' | 'mobile' = deviceType === 'MOBILE' ? 'mobile' : 'desktop';
+    const deviceId =
+      typeof body.deviceId === 'string' && body.deviceId.trim()
+        ? body.deviceId.trim()
+        : crypto.randomUUID();
+    const deviceName =
+      typeof body.deviceName === 'string' && body.deviceName.trim()
+        ? body.deviceName.trim().slice(0, 64)
+        : deviceType === 'MOBILE'
+          ? 'Mobile Browser'
+          : 'Desktop Browser';
+
+    const boundInfo: BoundDeviceInfo = {
+      deviceId,
+      deviceType,
+      deviceName,
+      userAgent: ua.slice(0, 200),
+      boundAt: now,
+      lastSeenAt: now,
+    };
+
     const newUser: User = {
       name: name.trim(),
       email: cleanEmail,
       passwordHash: hashedPassword,
       role: 'STUDENT',
       status: 'Active',
+      isRevoked: false,
+      sessionVersion: 0,
+      boundDevices: {
+        [slotKey]: boundInfo,
+      },
       cohort: '2026-A',
       studentIdNumber,
       studentId: studentIdNumber,
@@ -89,6 +123,9 @@ export async function POST(req: Request) {
       email: cleanEmail,
       role: 'STUDENT',
       name: newUser.name,
+      sv: 0,
+      did: deviceId,
+      dtype: deviceType,
     });
 
     const response = NextResponse.json({
@@ -102,11 +139,19 @@ export async function POST(req: Request) {
     });
 
     response.cookies.set('token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      httpOnly: false,
+      secure: false,
       sameSite: 'lax',
       path: '/',
-      maxAge: 24 * 60 * 60,
+      maxAge: 7 * 24 * 60 * 60,
+    });
+
+    response.cookies.set('gx_did', deviceId, {
+      httpOnly: false,
+      secure: false,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 10 * 365 * 24 * 60 * 60,
     });
 
     return response;

@@ -1,13 +1,50 @@
 import { NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { getCollection } from '@/lib/server/db';
 import { verifyPassword, hashPassword } from '@/lib/server/password';
-import { generateToken } from '@/lib/server/auth';
-import { User } from '@/lib/server/types';
+import { generateToken, isUserAccountRevoked } from '@/lib/server/auth';
+import { BoundDeviceInfo, User } from '@/lib/server/types';
+
+function resolveDeviceFromRequest(req: Request, body: Record<string, unknown>): {
+  deviceId: string;
+  deviceType: 'DESKTOP' | 'MOBILE';
+  deviceName: string;
+  userAgent: string;
+} {
+  const ua = req.headers.get('user-agent') || '';
+  const cookieHeader = req.headers.get('cookie') || '';
+  const cookieMatch = cookieHeader.match(/(?:^|;\s*)gx_did=([^;]+)/);
+  const cookieDid = cookieMatch ? decodeURIComponent(cookieMatch[1]).trim() : '';
+  const bodyDid = typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
+  const deviceId = bodyDid || cookieDid || crypto.randomUUID();
+
+  // Classify strictly from User-Agent first so a 2nd laptop cannot spoof 'MOBILE'
+  const isMobileUa = /android|iphone|ipad|ipod|mobile|tablet|blackberry|iemobile|opera mini/i.test(ua);
+  const deviceType: 'DESKTOP' | 'MOBILE' = ua
+    ? (isMobileUa ? 'MOBILE' : 'DESKTOP')
+    : body.deviceType === 'MOBILE'
+      ? 'MOBILE'
+      : 'DESKTOP';
+
+  let fallbackName = deviceType === 'MOBILE' ? 'Mobile Browser' : 'Desktop Browser';
+  if (/windows/i.test(ua)) fallbackName = 'Windows Browser';
+  else if (/macintosh|mac os x/i.test(ua) && !/iphone|ipad/i.test(ua)) fallbackName = 'macOS Browser';
+  else if (/android/i.test(ua)) fallbackName = 'Android Browser';
+  else if (/iphone|ipad/i.test(ua)) fallbackName = 'iOS Browser';
+
+  const deviceName =
+    typeof body.deviceName === 'string' && body.deviceName.trim()
+      ? body.deviceName.trim().slice(0, 64)
+      : fallbackName;
+
+  return { deviceId, deviceType, deviceName, userAgent: ua.slice(0, 200) };
+}
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const { email, password } = body;
+    const body = (await req.json()) as Record<string, unknown>;
+    const email = typeof body.email === 'string' ? body.email : '';
+    const password = typeof body.password === 'string' ? body.password : '';
 
     if (!email || !password) {
       return NextResponse.json(
@@ -21,7 +58,10 @@ export async function POST(req: Request) {
     const usersCol = await getCollection<User>('users');
     const mentorProfilesCol = await getCollection('mentor_profiles');
 
-    let user: User | null = await usersCol.findOne({ email: cleanEmail });
+    const escapedEmail = cleanEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    let user: User | null =
+      (await usersCol.findOne({ email: cleanEmail })) ||
+      (await usersCol.findOne({ email: { $regex: `^${escapedEmail}$`, $options: 'i' } }));
 
     // Check if mentor profile exists for this email or userId
     const mentorProfile = await mentorProfilesCol.findOne({
@@ -33,23 +73,23 @@ export async function POST(req: Request) {
       ],
     });
 
-    // Check if account has been revoked by administrator
-    const isUserRevoked =
-      user &&
-      (user.status?.toUpperCase() === 'REVOKED' ||
-        (user as any).isRevoked === true ||
-        user.status?.toUpperCase() === 'DISABLED');
+    // Check if account has been revoked / suspended / disabled by administrator
+    const isUserRevoked = isUserAccountRevoked(user);
 
     const isMentorRevoked =
       mentorProfile &&
       (mentorProfile.kycStatus?.toUpperCase() === 'REVOKED' ||
         mentorProfile.kycStatus?.toUpperCase() === 'REJECTED' ||
         mentorProfile.status?.toUpperCase() === 'REVOKED' ||
+        mentorProfile.status?.toUpperCase() === 'SUSPENDED' ||
         (mentorProfile as any).isRevoked === true);
 
     if (isUserRevoked || isMentorRevoked) {
       return NextResponse.json(
-        { error: 'Access Revoked: Your mentor access has been revoked by an administrator and you cannot log in. Please contact support.' },
+        {
+          error:
+            'Access Revoked: Your account access has been revoked by an administrator and you cannot log in. Please contact your administrator.',
+        },
         { status: 403 }
       );
     }
@@ -285,6 +325,17 @@ export async function POST(req: Request) {
       }
     }
 
+    // Re-check revocation strictly before issuing session
+    if (isUserAccountRevoked(user)) {
+      return NextResponse.json(
+        {
+          error:
+            'Access Revoked: Your account access has been revoked by an administrator and you cannot log in. Please contact your administrator.',
+        },
+        { status: 403 }
+      );
+    }
+
     // Ensure mentor role is properly set if user is confirmed as mentor
     if (mentorProfile && (user.role || '').toUpperCase() !== 'MENTOR') {
       await usersCol.updateOne(
@@ -297,11 +348,50 @@ export async function POST(req: Request) {
     const userId = user.id || (user._id ? user._id.toString() : '');
     const cleanRole = (user.role || 'STUDENT').toUpperCase().replace(/^ROLE_/, '');
 
+    // Device Lock Enforcement for Students: strictly 1 Laptop/Desktop + 1 Mobile max
+    const deviceInfo = resolveDeviceFromRequest(req, body);
+    const slotKey: 'desktop' | 'mobile' = deviceInfo.deviceType === 'MOBILE' ? 'mobile' : 'desktop';
+
+    if (cleanRole === 'STUDENT') {
+      const existingSlot = user.boundDevices?.[slotKey];
+      if (existingSlot && existingSlot.deviceId && existingSlot.deviceId !== deviceInfo.deviceId) {
+        const slotLabel = slotKey === 'mobile' ? 'Mobile' : 'Laptop/Desktop';
+        return NextResponse.json(
+          {
+            error: `Device Lock Active: Your account is already linked to another ${slotLabel} (${existingSlot.deviceName || 'Registered Device'}). One student can only use 1 Laptop and 1 Mobile device. Please contact your Administrator to unlock this device.`,
+            code: 'DEVICE_LOCKED',
+            slot: slotKey,
+          },
+          { status: 403 }
+        );
+      }
+
+      const now = Date.now();
+      const updatedBinding: BoundDeviceInfo = {
+        deviceId: deviceInfo.deviceId,
+        deviceType: deviceInfo.deviceType,
+        deviceName: deviceInfo.deviceName,
+        userAgent: deviceInfo.userAgent,
+        boundAt: existingSlot?.boundAt || now,
+        lastSeenAt: now,
+      };
+      const userFilter = user._id ? { _id: user._id } : { email: cleanEmail };
+      await usersCol.updateOne(userFilter, {
+        $set: {
+          [`boundDevices.${slotKey}`]: updatedBinding,
+          updatedAt: now,
+        },
+      });
+    }
+
     const token = generateToken({
       id: userId,
       email: cleanEmail,
       role: cleanRole,
       name: user.name,
+      sv: typeof user.sessionVersion === 'number' ? user.sessionVersion : 0,
+      did: cleanRole === 'STUDENT' ? deviceInfo.deviceId : undefined,
+      dtype: cleanRole === 'STUDENT' ? deviceInfo.deviceType : undefined,
     });
 
     const responseData = {
@@ -313,7 +403,7 @@ export async function POST(req: Request) {
     };
 
     const response = NextResponse.json(responseData);
-    
+
     // Set cookie for cross-domain / server component session sharing
     response.cookies.set('token', token, {
       httpOnly: false,
@@ -321,6 +411,14 @@ export async function POST(req: Request) {
       sameSite: 'lax',
       path: '/',
       maxAge: 7 * 24 * 60 * 60,
+    });
+
+    response.cookies.set('gx_did', deviceInfo.deviceId, {
+      httpOnly: false,
+      secure: false,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 10 * 365 * 24 * 60 * 60,
     });
 
     return response;
