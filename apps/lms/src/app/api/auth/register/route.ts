@@ -28,10 +28,25 @@ export async function POST(req: Request) {
             ? body.mobileNumber.trim()
             : '';
     const cleanPhone = rawPhone.slice(0, 32);
+    const phoneDigits = cleanPhone.replace(/\D/g, '');
 
-    if (!name || !email || !password) {
+    if (!name || !String(name).trim() || !email || !password) {
       return NextResponse.json(
-        { error: 'Error: Missing required registration fields' },
+        { error: 'Error: All fields including full name, email, mobile number, and password are required' },
+        { status: 400 }
+      );
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim())) {
+      return NextResponse.json(
+        { error: 'Error: Please enter a valid email address' },
+        { status: 400 }
+      );
+    }
+
+    if (!cleanPhone || phoneDigits.length < 10 || phoneDigits.length > 15) {
+      return NextResponse.json(
+        { error: 'Error: A valid mobile number (10 to 15 digits) is required' },
         { status: 400 }
       );
     }

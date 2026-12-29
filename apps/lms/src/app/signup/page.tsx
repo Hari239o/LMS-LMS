@@ -47,6 +47,8 @@ export default function SignupPage() {
 
     const trimmedName = fullName.trim();
     const emailLower = email.toLowerCase().trim();
+    const trimmedMobile = mobile.trim();
+    const mobileDigits = trimmedMobile.replace(/\D/g, "");
     const passTrim = password.trim();
     const confirmPassTrim = confirmPassword.trim();
 
@@ -56,6 +58,10 @@ export default function SignupPage() {
     }
     if (!emailLower || !emailLower.includes("@") || !emailLower.includes(".")) {
       setErrorMsg("Please enter a valid email address.");
+      return;
+    }
+    if (!trimmedMobile || mobileDigits.length < 10 || mobileDigits.length > 15) {
+      setErrorMsg("Please enter a valid mobile number (10 to 15 digits).");
       return;
     }
     if (passTrim.length < 6) {
@@ -79,7 +85,7 @@ export default function SignupPage() {
           name: trimmedName,
           email: emailLower,
           password: passTrim,
-          mobile: mobile.trim(),
+          mobile: trimmedMobile,
           role: "STUDENT",
           deviceId: deviceInfo.deviceId,
           deviceType: deviceInfo.deviceType,
@@ -186,7 +192,7 @@ export default function SignupPage() {
 
           <form onSubmit={handleSubmit} className="space-y-1.5 sm:space-y-3">
             <Input 
-              label="Full Name" 
+              label="Full Name *" 
               placeholder="e.g. Alex Johnson" 
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
@@ -196,7 +202,7 @@ export default function SignupPage() {
             />
 
             <Input 
-              label="Email Address" 
+              label="Email Address *" 
               placeholder="e.g. alex@student.edu" 
               type="email"
               value={email}
@@ -207,18 +213,21 @@ export default function SignupPage() {
             />
 
             <Input 
-              label="Mobile Number (Optional)" 
+              label="Mobile Number *" 
               placeholder="+91 98765 43210" 
               type="tel"
+              inputMode="tel"
               value={mobile}
               onChange={(e) => setMobile(e.target.value)}
+              required
+              minLength={10}
               autoComplete="tel"
               className="!h-9 sm:!h-11 !px-3.5"
             />
             
             <div className="relative">
               <Input 
-                label="Password" 
+                label="Password *" 
                 placeholder="At least 6 characters" 
                 type={showPassword ? "text" : "password"}
                 value={password}
@@ -239,7 +248,7 @@ export default function SignupPage() {
 
             <div className="relative">
               <Input 
-                label="Confirm Password" 
+                label="Confirm Password *" 
                 placeholder="Re-enter password" 
                 type={showConfirmPassword ? "text" : "password"}
                 value={confirmPassword}
