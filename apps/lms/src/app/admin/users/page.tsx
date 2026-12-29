@@ -1057,9 +1057,9 @@ function AdminUsersContent() {
           {/* Unified Light-Morphism Directory Container */}
           <div className="bg-white/85 backdrop-blur-xl border border-white ring-1 ring-slate-200/70 rounded-3xl shadow-[0_20px_50px_-16px_rgba(15,23,42,0.06),inset_0_1px_1px_rgba(255,255,255,0.95)] overflow-hidden">
             {/* Integrated Controls & Sub-Navigation Bar */}
-            <div className="px-4 py-3 sm:px-5 sm:py-3.5 border-b border-slate-200/60 bg-white/80 backdrop-blur-md flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+            <div className="px-4 py-3 sm:px-5 sm:py-3.5 border-b border-slate-200/60 bg-white/80 backdrop-blur-md flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-2.5">
               {/* Compact Light-Morphic View Toggle */}
-              <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+              <div className="flex items-center gap-2.5 flex-wrap min-w-0">
                 <div className="inline-flex items-center p-0.5 bg-white border border-slate-200/80 rounded-xl shadow-[0_2px_8px_-2px_rgba(15,23,42,0.05)] w-full sm:w-auto">
                   <button
                     type="button"
@@ -1094,9 +1094,9 @@ function AdminUsersContent() {
                 )}
               </div>
 
-              {/* Right Tools: Search, Dropdowns & Refresh aligned cleanly on one row */}
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:w-auto lg:justify-end">
-                <div className="relative flex-1 sm:flex-none sm:w-52 xl:w-60 min-w-[170px]">
+              {/* Right Tools: Search, Dropdowns & Refresh aligned cleanly without clipping */}
+              <div className="flex flex-wrap items-center gap-2 w-full 2xl:w-auto 2xl:justify-end min-w-0">
+                <div className="relative flex-1 sm:flex-none sm:w-52 xl:w-60 min-w-[160px] max-w-full">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
                   <input
                     type="text"

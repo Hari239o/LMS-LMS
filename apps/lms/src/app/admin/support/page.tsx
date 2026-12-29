@@ -266,8 +266,8 @@ export default function AdminSupportPage() {
 
         <main className="p-4 sm:p-5 lg:p-6 space-y-5 max-w-[1600px] w-full mx-auto min-w-0">
           {/* Navigation Tabs + Refresh */}
-          <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 overflow-x-auto pb-1">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-1 min-w-0">
+            <div className="flex items-center gap-2 flex-1 min-w-0 overflow-x-auto scrollbar-none">
               {[
                 { id: "all", label: `All Tickets (${tickets.length})` },
                 { id: "open", label: `Open Tickets (${openTicketsCount})` },

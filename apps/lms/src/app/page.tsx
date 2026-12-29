@@ -381,6 +381,7 @@ export default function WelcomePage() {
                     src={showcaseTabs[activeTab].content.previewImage} 
                     alt={showcaseTabs[activeTab].title} 
                     fill
+                    priority
                     className="object-cover"
                   />
                   <div className="absolute top-3 right-3 bg-slate-950/80 backdrop-blur-md px-3 py-1 rounded-full text-white text-[11px] font-bold border border-white/20">

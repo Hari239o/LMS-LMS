@@ -229,11 +229,11 @@ export default function Sidebar({ role, isOpen = false, setIsOpen }: SidebarProp
       {/* Real-time Maintenance Mode Gate for Student Portal */}
       {role === "student" && maintenanceNotice && (
         <div className="fixed inset-0 z-[100] bg-white/95 backdrop-blur-xl flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white border border-black/15 rounded-3xl p-8 text-center shadow-2xl space-y-4">
+          <div className="max-w-md w-full bg-white border border-slate-200 rounded-3xl p-8 text-center shadow-2xl space-y-4">
             <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto font-black text-lg">
               !
             </div>
-            <h2 className="text-lg font-extrabold text-black">Scheduled Maintenance</h2>
+            <h2 className="text-lg font-extrabold text-[#0F172A]">Scheduled Maintenance</h2>
             <p className="text-sm text-slate-600 leading-relaxed">{maintenanceNotice}</p>
             <p className="text-xs text-slate-400">
               Need urgent help? Contact <span className="font-semibold text-slate-700">{supportEmail}</span>

@@ -1,17 +1,12 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { 
   Award, 
   BookOpen, 
   Users, 
-  Video, 
   ShieldCheck, 
-  Database, 
-  Activity, 
-  CheckCircle,
   ArrowRight
 } from "lucide-react";
 
@@ -27,22 +22,21 @@ export default function AboutUsPage() {
   });
 
   useEffect(() => {
-    fetch("/api/admin/dashboard/operations")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data && data.metrics) {
-          setStats({
-            totalStudents: data.metrics.totalStudents || 45892,
-            totalCourses: data.metrics.totalCourses || 46,
-            totalMentors: data.metrics.totalMentors || 34,
-            totalLiveClasses: data.upcomingClasses?.length || 30,
-            dbLatencyMs: data.system?.latencyMs || 2
-          });
-        }
+    let active = true;
+    fetch("/api/courses", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((courses) => {
+        if (!active || !Array.isArray(courses)) return;
+        setStats((prev) => ({
+          ...prev,
+          totalCourses: courses.length || prev.totalCourses,
+        }));
       })
-      .catch((err) => {
-        console.error("About page stats fetch failed, using fallback:", err);
-      });
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (
@@ -122,7 +116,7 @@ export default function AboutUsPage() {
             </div>
             <h3 className="text-xl font-bold text-[#0F172A]">1. Adaptive Neural Pathways</h3>
             <p className="text-xs text-[#64748B] leading-relaxed">
-              Curricula automatically calibrate based on each student's coding proficiency, skipping redundant basics and focusing on real architectural trade-offs.
+              Curricula automatically calibrate based on each student&apos;s coding proficiency, skipping redundant basics and focusing on real architectural trade-offs.
             </p>
           </div>
 
