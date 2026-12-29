@@ -1,149 +1,96 @@
-name: Build Geonixa Secure Apps
+name: Build Geonixa Secure Player Installers
 
 on:
   workflow_dispatch:
-    inputs:
-      release_tag:
-        description: "Optional GitHub Release tag (defaults to latest-apps)"
-        required: false
-        default: "latest-apps"
   push:
-    branches:
-      - main
-    paths:
-      - "desktop/**"
-      - "android-app/**"
-      - ".github/workflows/build-secure-apps.yml"
     tags:
-      - "v*"
+      - 'player-v*'
 
 permissions:
   contents: write
 
 jobs:
-  build-android-apk:
-    name: Build Android Secure App (.apk)
+  build-android:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Accept Android SDK Licenses & Ensure SDK 34
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build Android FLAG_SECURE APK
+        working-directory: android
         run: |
-          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_HOME=$SDK_DIR" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> $GITHUB_ENV
-          SDKMANAGER=$(find "$SDK_DIR" -name "sdkmanager" -type f 2>/dev/null | head -n 1 || true)
-          if [ -z "$SDKMANAGER" ]; then
-            mkdir -p "$SDK_DIR/cmdline-tools"
-            curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip
-            unzip -q /tmp/cmdline-tools.zip -d "$SDK_DIR/cmdline-tools"
-            mv "$SDK_DIR/cmdline-tools/cmdline-tools" "$SDK_DIR/cmdline-tools/latest"
-            SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
-          fi
-          yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null 2>&1 || true
-          "$SDKMANAGER" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+          gradle assembleDebug --no-daemon
+          mkdir -p ../release-artifacts
+          cp app/build/outputs/apk/debug/app-debug.apk ../release-artifacts/Geonixa-Secure-Player.apk
+      - uses: actions/upload-artifact@v4
         with:
-          gradle-version: "8.9"
+          name: android-apk
+          path: release-artifacts/Geonixa-Secure-Player.apk
 
-      - name: Generate Gradle Wrapper & Build APKs
-        working-directory: android-app
-        run: |
-          gradle wrapper --gradle-version 8.9
-          chmod +x ./gradlew
-          ./gradlew assembleDebug assembleRelease
-
-      - name: Normalize Release APK Filename
-        working-directory: android-app
-        run: |
-          mkdir -p release-output
-          if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
-            cp app/build/outputs/apk/debug/app-debug.apk release-output/Geonixa-Academy-Android-debug.apk
-          fi
-          if [ -f app/build/outputs/apk/release/app-release-unsigned.apk ]; then
-            cp app/build/outputs/apk/release/app-release-unsigned.apk release-output/Geonixa-Academy-Android-unsigned.apk
-          fi
-          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
-            cp app/build/outputs/apk/release/app-release.apk release-output/Geonixa-Academy.apk
-          fi
-          # Also publish a single Geonixa-Academy.apk (debug-signed works for direct sideloading if release is unsigned)
-          if [ ! -f release-output/Geonixa-Academy.apk ] && [ -f release-output/Geonixa-Academy-Android-debug.apk ]; then
-            cp release-output/Geonixa-Academy-Android-debug.apk release-output/Geonixa-Academy.apk
-          fi
-
-      - name: Upload Android APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: geonixa-android-apk
-          path: android-app/release-output/*.apk
-
-  build-windows-exe:
-    name: Build Windows Secure App (.exe)
+  build-windows:
     runs-on: windows-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js 20
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: "20"
-
-      - name: Install Desktop Dependencies
-        working-directory: desktop
-        run: npm install
-
-      - name: Build Windows Installer (.exe)
-        working-directory: desktop
-        run: npm run dist:win
-
-      - name: Stage Windows Installer
+          node-version: '20'
+      - name: Build Windows Electron Installer
         working-directory: desktop
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path release-output | Out-Null
-          Get-ChildItem -Path dist -Filter "*.exe" | ForEach-Object {
-            Copy-Item $_.FullName -Destination "release-output/Geonixa-Academy-Setup.exe" -Force
-          }
-
-      - name: Upload Windows EXE Artifact
-        uses: actions/upload-artifact@v4
+          npm install
+          npx electron-builder --win nsis --publish never
+          New-Item -ItemType Directory -Force -Path ..\release-artifacts | Out-Null
+          $exe = Get-ChildItem -Path dist -Filter "*.exe" | Select-Object -First 1
+          if (-not $exe) { throw "No .exe installer found in desktop/dist" }
+          Copy-Item $exe.FullName ..\release-artifacts\Geonixa-Secure-Player-Setup.exe
+      - uses: actions/upload-artifact@v4
         with:
-          name: geonixa-windows-exe
-          path: desktop/release-output/*.exe
+          name: windows-installer
+          path: release-artifacts/Geonixa-Secure-Player-Setup.exe
+
+  build-mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Build macOS Electron DMG
+        working-directory: desktop
+        run: |
+          npm install
+          npx electron-builder --mac dmg --publish never
+          mkdir -p ../release-artifacts
+          DMG_FILE=$(find dist -maxdepth 1 -name "*.dmg" | head -n 1)
+          if [ -z "$DMG_FILE" ]; then echo "No .dmg found"; exit 1; fi
+          cp "$DMG_FILE" ../release-artifacts/Geonixa-Secure-Player.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-dmg
+          path: release-artifacts/Geonixa-Secure-Player.dmg
 
   publish-release:
-    name: Publish App Installers to GitHub Release
-    needs: [build-android-apk, build-windows-exe]
+    needs: [build-android, build-windows, build-mac]
     runs-on: ubuntu-latest
     steps:
-      - name: Download Android APK
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: geonixa-android-apk
-          path: release-assets
-
-      - name: Download Windows EXE
-        uses: actions/download-artifact@v4
-        with:
-          name: geonixa-windows-exe
-          path: release-assets
-
+          path: all-installers
+          merge-multiple: true
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (inputs.release_tag != '' && inputs.release_tag || 'latest-apps') }}
-          name: Geonixa Secure Apps (${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (inputs.release_tag != '' && inputs.release_tag || 'latest-apps') }})
-          make_latest: true
-          files: |
-            release-assets/Geonixa-Academy.apk
-            release-assets/Geonixa-Academy-Setup.exe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "$TAG" != player-v* ]]; then
+            TAG="player-v1.0.${GITHUB_RUN_NUMBER}"
+          fi
+          gh release create "$TAG" all-installers/* \
+            --title "Geonixa Secure Player $TAG" \
+            --notes "OS-level screenshot & screen-recording protected student apps (Desktop setContentProtection + Android FLAG_SECURE)." \
+            --latest

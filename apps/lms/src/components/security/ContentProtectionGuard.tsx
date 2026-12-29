@@ -2,9 +2,12 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { ShieldAlert, Lock, EyeOff } from 'lucide-react';
+import AppOnlyGate from '@/components/security/AppOnlyGate';
+import { detectSecurePlayerClient } from '@/lib/secure-app';
 
 export interface ContentProtectionGuardProps {
   enabled: boolean;
+  requireSecureApp?: boolean;
   userEmail?: string;
   userId?: string;
   children: React.ReactNode;
@@ -12,6 +15,7 @@ export interface ContentProtectionGuardProps {
 
 export default function ContentProtectionGuard({
   enabled,
+  requireSecureApp = false,
   userEmail,
   userId,
   children,
@@ -19,6 +23,12 @@ export default function ContentProtectionGuard({
   const [lockedReason, setLockedReason] = useState<string | null>(null);
   const [isBlurred, setIsBlurred] = useState<boolean>(false);
   const [violationCount, setViolationCount] = useState<number>(0);
+  const [isSecureClient, setIsSecureClient] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const detected = detectSecurePlayerClient();
+    setIsSecureClient(detected.isSecureApp);
+  }, []);
 
   const pauseAllMedia = useCallback(() => {
     if (typeof document === 'undefined') return;
@@ -210,6 +220,25 @@ export default function ContentProtectionGuard({
 
   if (!enabled) {
     return <>{children}</>;
+  }
+
+  if (requireSecureApp) {
+    if (isSecureClient === null) {
+      return (
+        <div className="min-h-screen w-full bg-[#F8FAFC] flex items-center justify-center p-6">
+          <div className="flex flex-col items-center gap-3 text-center">
+            <div className="w-8 h-8 border-3 border-[#FF5500] border-t-transparent rounded-full animate-spin" />
+            <p className="text-xs font-bold text-slate-500">
+              Verifying Geonixa Secure Player protection...
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    if (!isSecureClient) {
+      return <AppOnlyGate userEmail={userEmail} />;
+    }
   }
 
   const shieldActive = isBlurred || Boolean(lockedReason);

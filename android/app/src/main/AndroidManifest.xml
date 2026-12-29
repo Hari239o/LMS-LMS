@@ -6,43 +6,43 @@
 
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@null"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.GeonixaAcademy"
+        android:theme="@style/Theme.GeonixaSecurePlayer"
         android:usesCleartextTraffic="false">
 
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation"
+            android:launchMode="singleTop"
             android:screenOrientation="unspecified"
-            android:windowSoftInputMode="adjustResize">
-
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Custom scheme deep link: geonixa://open?path=/student/courses/... -->
+            <!-- Custom scheme deep link: geonixa-lms://open?url=... -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="geonixa" />
+                <data android:scheme="geonixa-lms" />
             </intent-filter>
 
-            <!-- Direct HTTPS link opener for learn.geonixa.in -->
-            <intent-filter android:autoVerify="false">
+            <!-- Direct HTTPS link open inside Secure Player -->
+            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
-                    android:host="learn.geonixa.in" />
+                    android:host="learn.geonixa.in"
+                    android:pathPrefix="/student" />
             </intent-filter>
         </activity>
-
     </application>
-
 </manifest>

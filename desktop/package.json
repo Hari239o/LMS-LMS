@@ -1,61 +1,62 @@
 {
-  "name": "geonixa-academy-desktop",
+  "name": "geonixa-secure-player",
   "version": "1.0.0",
-  "description": "Geonixa Academy Secure Desktop Player with OS Content Protection (anti-screenshot & anti-recording)",
+  "description": "Geonixa Academy Secure Player with OS-level content protection (anti-screenshot & anti-screen-recording)",
   "main": "main.js",
-  "author": "Geonixa Academy",
-  "license": "PROPRIETARY",
+  "private": true,
   "scripts": {
     "start": "electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder",
     "dist:win": "electron-builder --win",
-    "dist:mac": "electron-builder --mac",
-    "dist:all": "electron-builder --win --mac"
+    "dist:mac": "electron-builder --mac"
   },
   "devDependencies": {
-    "electron": "^35.1.5",
+    "electron": "^33.2.0",
     "electron-builder": "^25.1.8"
   },
   "build": {
-    "appId": "in.geonixa.academy.desktop",
-    "productName": "Geonixa Academy",
+    "appId": "in.geonixa.secureplayer",
+    "productName": "Geonixa Secure Player",
+    "protocols": [
+      {
+        "name": "Geonixa LMS Secure Player",
+        "schemes": ["geonixa-lms"]
+      }
+    ],
     "directories": {
       "output": "dist"
     },
     "files": [
       "main.js",
       "preload.js",
-      "package.json"
-    ],
-    "protocols": [
-      {
-        "name": "Geonixa Academy Protocol",
-        "schemes": [
-          "geonixa"
-        ]
-      }
+      "assets/**/*"
     ],
     "win": {
       "target": [
         {
           "target": "nsis",
-          "arch": [
-            "x64"
-          ]
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
         }
       ],
-      "artifactName": "Geonixa-Academy-Setup.exe"
+      "icon": "assets/icon.png",
+      "artifactName": "Geonixa-Secure-Player-${version}-Setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
     },
     "mac": {
-      "target": [
-        "dmg"
-      ],
+      "target": ["dmg"],
       "category": "public.app-category.education",
-      "artifactName": "Geonixa-Academy.dmg"
+      "icon": "assets/icon.png",
+      "artifactName": "Geonixa-Secure-Player-${version}.${ext}"
     }
   }
 }

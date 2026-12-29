@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Sidebar from "@/components/dashboard/Sidebar";
+import SecurePlayerBanner from "@/components/security/SecurePlayerBanner";
 import { 
   Bell, 
   Search, 
@@ -17,8 +18,6 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import SecureAppGateCard from "@/components/SecureAppGateCard";
-import { isRunningInSecureApp } from "@/lib/secure-client";
 
 interface EnrolledCourse {
   id: string;
@@ -73,13 +72,6 @@ export default function StudentDashboard() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<StudentDashboardData | null>(null);
-  const [secureAppChecked, setSecureAppChecked] = useState(false);
-  const [isSecureApp, setIsSecureApp] = useState(false);
-
-  useEffect(() => {
-    setIsSecureApp(isRunningInSecureApp());
-    setSecureAppChecked(true);
-  }, []);
 
   // Dynamic Calendar State
   const [currentCalendarDate, setCurrentCalendarDate] = useState(() => new Date());
@@ -332,6 +324,7 @@ export default function StudentDashboard() {
           
           {/* Main Left Content: Stats & Enrolled Courses */}
           <div className="flex-1 flex flex-col gap-5 lg:gap-8 w-full min-w-0">
+            <SecurePlayerBanner />
             {/* 3 Interactive Dynamic Stats Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
               {stats.map((stat, i) => {
@@ -357,13 +350,6 @@ export default function StudentDashboard() {
                 );
               })}
             </div>
-
-            {secureAppChecked && !isSecureApp && (
-              <SecureAppGateCard
-                variant="banner"
-                deepLinkPath="/student"
-              />
-            )}
 
             {/* Continue Learning - 100% Dynamic Bought / Enrolled Courses */}
             <div>

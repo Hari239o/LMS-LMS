@@ -1,7 +1,22 @@
 const { contextBridge } = require('electron');
 
-contextBridge.exposeInMainWorld('__GEONIXA_SECURE_APP__', Object.freeze({
+try {
+  if (typeof document !== 'undefined' && document.documentElement) {
+    document.documentElement.dataset.geonixaSecureApp = 'desktop';
+  } else if (typeof window !== 'undefined') {
+    window.addEventListener('DOMContentLoaded', () => {
+      if (document.documentElement) {
+        document.documentElement.dataset.geonixaSecureApp = 'desktop';
+      }
+    });
+  }
+} catch {
+  // ignore DOM access errors before load
+}
+
+contextBridge.exposeInMainWorld('geonixaSecurePlayer', {
+  isSecureApp: true,
   platform: 'desktop',
-  contentProtected: true,
+  contentProtection: true,
   version: '1.0.0',
-}));
+});

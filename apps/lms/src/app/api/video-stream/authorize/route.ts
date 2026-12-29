@@ -3,7 +3,7 @@ import { authenticateRequest } from '@/lib/server/auth';
 import { getDb } from '@/lib/server/db';
 import { canUserStreamMedia, getStudentEnrollmentContext } from '@/lib/server/course-access';
 import { signStreamTicket } from '@/lib/server/stream-token';
-import { canBypassSecureAppGate, isSecureAppRequest } from '@/lib/secure-client';
+import { isSecurePlayerRequest } from '@/lib/server/secure-app';
 
 export async function GET(req: NextRequest) {
   try {
@@ -16,23 +16,21 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ allowed: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    if (!canBypassSecureAppGate(authResult.user.role) && !isSecureAppRequest(req.headers)) {
-      return NextResponse.json(
-        {
-          allowed: false,
-          code: 'SECURE_APP_REQUIRED',
-          error: 'Class video streaming requires the Geonixa Secure App (Android / Windows).',
-        },
-        { status: 403 }
-      );
-    }
-
     const { searchParams } = new URL(req.url);
     const targetFileId = (searchParams.get('id') || '').trim();
     const rawUrl = (searchParams.get('url') || '').trim();
 
     if (!targetFileId) {
       return NextResponse.json({ allowed: false, error: 'Missing file ID' }, { status: 400 });
+    }
+
+    const normalizedRole = String(authResult.user?.role || '').toUpperCase().replace(/^ROLE_/, '');
+    const isStaff = ['ADMIN', 'SUPER_ADMIN', 'MENTOR'].includes(normalizedRole);
+    if (!isStaff && !isSecurePlayerRequest(req)) {
+      return NextResponse.json(
+        { allowed: false, error: 'Open in Geonixa Secure Player app to play classes.' },
+        { status: 403 }
+      );
     }
 
     const db = await getDb();

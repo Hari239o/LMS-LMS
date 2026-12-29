@@ -1,1 +1,0 @@
--keep class in.geonixa.learn.** { *; }

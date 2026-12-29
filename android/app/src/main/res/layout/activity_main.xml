@@ -9,29 +9,33 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <FrameLayout
-        android:id="@+id/fullscreenContainer"
+    <ProgressBar
+        android:id="@+id/progressBar"
+        style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#000000"
+        android:layout_height="3dp"
+        android:layout_gravity="top"
+        android:indeterminate="false"
+        android:max="100"
+        android:progressTint="#FF5500"
         android:visibility="gone" />
 
     <LinearLayout
-        android:id="@+id/offlineOverlay"
+        android:id="@+id/offlineContainer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="#FFFFFF"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="28dp"
+        android:padding="24dp"
         android:visibility="gone">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Connection Unavailable"
+            android:text="@string/offline_title"
             android:textColor="#0F172A"
-            android:textSize="20sp"
+            android:textSize="18sp"
             android:textStyle="bold" />
 
         <TextView
@@ -39,19 +43,25 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:gravity="center"
-            android:text="Please check your internet connection to open Geonixa Academy."
+            android:text="@string/offline_subtitle"
             android:textColor="#64748B"
-            android:textSize="14sp" />
+            android:textSize="13sp" />
 
         <Button
             android:id="@+id/retryButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
+            android:layout_marginTop="16dp"
             android:backgroundTint="#FF5500"
-            android:text="Retry Connection"
-            android:textAllCaps="false"
+            android:text="@string/retry"
             android:textColor="#FFFFFF" />
     </LinearLayout>
 
+    <!-- Fullscreen video overlay inside the same FLAG_SECURE window -->
+    <FrameLayout
+        android:id="@+id/fullscreenContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#000000"
+        android:visibility="gone" />
 </FrameLayout>
