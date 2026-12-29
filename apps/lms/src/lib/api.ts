@@ -812,6 +812,17 @@ export const resetStudentDeviceLock = async (
   return res.json();
 };
 
+export const deleteAdminStudent = async (userId: string) => {
+  const res = await fetchWithAuth(`/admin/users/${userId}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to delete student');
+  }
+  return res.json();
+};
+
 export const assignCourseToStudent = async (
   userIdOrData: string | { 
     studentId?: string; 

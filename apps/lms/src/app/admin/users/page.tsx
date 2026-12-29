@@ -13,6 +13,7 @@ import {
   getCourses,
   updateAdminUserStatus, 
   resetStudentDeviceLock,
+  deleteAdminStudent,
   assignCourseToStudent,
   revokeCourseFromStudent
 } from "@/lib/api";
@@ -216,6 +217,11 @@ function AdminUsersContent() {
   const [batchToDelete, setBatchToDelete] = useState<BatchItem | null>(null);
   const [deletingBatchLoading, setDeletingBatchLoading] = useState(false);
 
+  // Student Profile Modal (Devices 1L+1M, Learning Meter, Access Status, Delete) + Delete Confirm
+  const [profileStudent, setProfileStudent] = useState<StudentUser | null>(null);
+  const [studentToDelete, setStudentToDelete] = useState<StudentUser | null>(null);
+  const [deletingStudentLoading, setDeletingStudentLoading] = useState(false);
+
   // Toast Notification
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -310,21 +316,10 @@ function AdminUsersContent() {
     return name.slice(0, 2).toUpperCase();
   };
 
-  const getAvatarGradient = (str: string) => {
-    const gradients = [
-      "from-orange-500 to-amber-600",
-      "from-indigo-600 to-blue-500",
-      "from-purple-600 to-pink-500",
-      "from-emerald-500 to-teal-600",
-      "from-rose-500 to-red-600",
-      "from-cyan-600 to-blue-600"
-    ];
-    let hash = 0;
-    for (let i = 0; i < (str || "").length; i++) {
-      hash = str.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    const idx = Math.abs(hash) % gradients.length;
-    return gradients[idx];
+  const formatLearningHours = (hrs?: number) => {
+    const val = Number(hrs || 0);
+    if (!Number.isFinite(val) || val <= 0) return "0";
+    return String(Math.round(val * 100) / 100);
   };
 
   // Helper to format student registration date
@@ -927,6 +922,11 @@ function AdminUsersContent() {
           ? { ...prev, status: nextStatus, isRevoked: nextStatus === "Revoked" }
           : prev
       );
+      setProfileStudent((prev) =>
+        prev && (prev.id === studentId || prev._id === studentId)
+          ? { ...prev, status: nextStatus, isRevoked: nextStatus === "Revoked" }
+          : prev
+      );
       showToast(
         nextStatus === "Revoked"
           ? `Access revoked for ${student.name} — login disabled immediately`
@@ -952,9 +952,39 @@ function AdminUsersContent() {
           ? { ...prev, boundDevices: res.boundDevices }
           : prev
       );
+      setProfileStudent((prev) =>
+        prev && (prev.id === studentId || prev._id === studentId)
+          ? { ...prev, boundDevices: res.boundDevices }
+          : prev
+      );
       await loadData();
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : "Failed to reset device lock");
+    }
+  };
+
+  const handleExecuteDeleteStudent = async () => {
+    if (!studentToDelete) return;
+    const delId = studentToDelete.id || studentToDelete._id || "";
+    const delName = studentToDelete.name;
+    setDeletingStudentLoading(true);
+    try {
+      await deleteAdminStudent(delId);
+      setStudents((prev) => prev.filter((s) => (s.id || s._id) !== delId));
+      if (profileStudent && (profileStudent.id === delId || profileStudent._id === delId)) {
+        setProfileStudent(null);
+      }
+      if (targetStudent && (targetStudent.id === delId || targetStudent._id === delId)) {
+        setAssignModalOpen(false);
+        setTargetStudent(null);
+      }
+      setStudentToDelete(null);
+      showToast(`Deleted student "${delName}" and removed all database records`);
+      await loadData();
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Failed to delete student");
+    } finally {
+      setDeletingStudentLoading(false);
     }
   };
 
@@ -1104,16 +1134,15 @@ function AdminUsersContent() {
                   </div>
                 ) : (
                   <div className="overflow-x-auto w-full">
-                    <table className="w-full text-left text-xs min-w-[980px] border-collapse">
+                    <table className="w-full text-left text-xs min-w-[860px] border-collapse">
                       <thead>
                         <tr className="bg-white/95 border-b border-slate-200/70 text-[#64748B] font-bold text-[11px] uppercase tracking-wider">
                           <th className="py-3.5 pl-6 pr-3">Student</th>
                           <th className="py-3.5 px-3">Registered Date</th>
                           <th className="py-3.5 px-3">Assigned Sub-Course</th>
                           <th className="py-3.5 px-3">Main Course</th>
-                          <th className="py-3.5 px-3">Devices (1L + 1M)</th>
                           <th className="py-3.5 px-3">Learning Meter</th>
-                          <th className="py-3.5 px-3">Access Status</th>
+                          <th className="py-3.5 px-3">Status</th>
                           <th className="py-3.5 pl-3 pr-6 text-right">Actions</th>
                         </tr>
                       </thead>
@@ -1121,47 +1150,55 @@ function AdminUsersContent() {
                         {filteredStudents.map((s) => {
                           const avatarSrc = getStudentAvatar(s);
                           const initials = getStudentInitials(s.name);
-                          const gradient = getAvatarGradient(s.name || s.email);
-                          const stuId = (s.studentIdNumber || s.id.slice(-5)).toUpperCase();
                           const mainCourses = getStudentMainCourses(s, courses);
                           const subCourses = getStudentSubCourses(s, courses);
 
                           return (
                             <tr key={s.id} className="hover:bg-orange-50/25 transition-colors group">
-                              {/* Student Profile Photo & Basic Identity */}
+                              {/* Student Profile Photo & Basic Identity (Click profile icon to open Devices, Learning Meter & Access Status) */}
                               <td className="py-4 pl-6 pr-3 align-middle">
                                 <div className="flex items-center gap-3">
-                                  <div className="relative shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => setProfileStudent(s)}
+                                    className="relative shrink-0 rounded-full cursor-pointer hover:ring-2 hover:ring-[#FF5500]/40 transition-all focus:outline-none"
+                                    title="Open Student Profile, Devices (1L + 1M), Learning Meter & Access Status"
+                                  >
                                     {avatarSrc ? (
                                       /* eslint-disable-next-line @next/next/no-img-element */
                                       <img 
                                         src={avatarSrc} 
                                         alt={s.name} 
-                                        className="w-10 h-10 rounded-full object-cover border-2 border-white shadow-xs ring-1 ring-slate-200"
+                                        className="w-10 h-10 rounded-full object-cover bg-white border-2 border-white shadow-xs ring-1 ring-slate-200"
                                         onError={(e) => {
                                           (e.target as HTMLElement).style.display = 'none';
                                         }}
                                       />
                                     ) : (
-                                      <div className={`w-10 h-10 rounded-full bg-gradient-to-br ${gradient} text-white font-extrabold text-xs flex items-center justify-center shadow-xs ring-1 ring-white`}>
+                                      <div className="w-10 h-10 rounded-full bg-white text-[#0F172A] border border-slate-200 font-extrabold text-xs flex items-center justify-center shadow-xs">
                                         {initials}
                                       </div>
                                     )}
-                                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full" title="Active Student" />
-                                  </div>
-                                  <div className="space-y-0.5">
-                                    <div className="flex items-center gap-1.5">
-                                      <p className="font-extrabold text-[#0F172A]">
-                                        {s.name}
-                                      </p>
-                                      <span className="px-1.5 py-0.5 bg-white border border-slate-200/80 text-slate-500 font-mono text-[10px] font-bold rounded-md">
-                                        #{stuId}
-                                      </span>
-                                    </div>
+                                    <span
+                                      className={`absolute bottom-0 right-0 w-2.5 h-2.5 border-2 border-white rounded-full ${
+                                        isStudentRevoked(s) ? "bg-red-500" : "bg-emerald-500"
+                                      }`}
+                                      title={isStudentRevoked(s) ? "Access Revoked" : "Active Student"}
+                                    />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setProfileStudent(s)}
+                                    className="space-y-0.5 text-left cursor-pointer group/name"
+                                    title="Click to open Student Profile, Devices (1L + 1M), Learning Meter & Access Status"
+                                  >
+                                    <p className="font-extrabold text-[#0F172A] group-hover/name:text-[#FF5500] transition-colors">
+                                      {s.name}
+                                    </p>
                                     <p className="text-[11px] text-[#64748B]">
                                       {s.email}
                                     </p>
-                                  </div>
+                                  </button>
                                 </div>
                               </td>
 
@@ -1213,54 +1250,10 @@ function AdminUsersContent() {
                                 </div>
                               </td>
 
-                              {/* Bound Devices (Max 1 Laptop + 1 Mobile) */}
-                              <td className="py-4 px-3 align-middle">
-                                <div className="flex flex-col gap-1.5 min-w-[165px]">
-                                  <div className="flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg bg-slate-50 border border-slate-200/80 text-[10px]">
-                                    <span className="inline-flex items-center gap-1 font-semibold text-slate-700 truncate">
-                                      <Laptop className="w-3 h-3 text-slate-500 shrink-0" />
-                                      <span className="truncate max-w-[95px]" title={s.boundDevices?.desktop?.deviceName || "No laptop bound yet"}>
-                                        {s.boundDevices?.desktop ? s.boundDevices.desktop.deviceName : "Open"}
-                                      </span>
-                                    </span>
-                                    {s.boundDevices?.desktop && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleResetDevice(s.id, "desktop", s.name)}
-                                        className="px-1.5 py-0.5 rounded bg-white hover:bg-red-50 text-red-600 border border-red-200 font-bold inline-flex items-center gap-0.5 cursor-pointer shrink-0"
-                                        title="Unlock laptop slot so student can sign in on another laptop"
-                                      >
-                                        <RotateCcw className="w-2.5 h-2.5" />
-                                        <span>Reset</span>
-                                      </button>
-                                    )}
-                                  </div>
-                                  <div className="flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg bg-slate-50 border border-slate-200/80 text-[10px]">
-                                    <span className="inline-flex items-center gap-1 font-semibold text-slate-700 truncate">
-                                      <Smartphone className="w-3 h-3 text-slate-500 shrink-0" />
-                                      <span className="truncate max-w-[95px]" title={s.boundDevices?.mobile?.deviceName || "No mobile bound yet"}>
-                                        {s.boundDevices?.mobile ? s.boundDevices.mobile.deviceName : "Open"}
-                                      </span>
-                                    </span>
-                                    {s.boundDevices?.mobile && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleResetDevice(s.id, "mobile", s.name)}
-                                        className="px-1.5 py-0.5 rounded bg-white hover:bg-red-50 text-red-600 border border-red-200 font-bold inline-flex items-center gap-0.5 cursor-pointer shrink-0"
-                                        title="Unlock mobile slot so student can sign in on another phone"
-                                      >
-                                        <RotateCcw className="w-2.5 h-2.5" />
-                                        <span>Reset</span>
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-                              </td>
-
                               {/* Learning Meter */}
                               <td className="py-4 px-3 align-middle">
                                 <div className="space-y-1.5">
-                                  <span className="text-xs font-bold text-[#0F172A]">{s.learningHours || 0} hrs</span>
+                                  <span className="text-xs font-bold text-[#0F172A]">{formatLearningHours(s.learningHours)} hrs</span>
                                   <div className="w-24 bg-orange-100/60 h-1.5 rounded-full overflow-hidden">
                                     <div 
                                       className="bg-[#FF5500] h-full rounded-full transition-all"
@@ -1294,14 +1287,24 @@ function AdminUsersContent() {
 
                               {/* Action Buttons */}
                               <td className="py-4 pl-3 pr-6 text-right align-middle">
-                                <div className="flex items-center justify-end">
+                                <div className="flex items-center justify-end gap-2">
                                   <button
+                                    type="button"
                                     onClick={() => openAssignModal(s)}
                                     className="px-3.5 py-2 bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow-xs hover:shadow active:scale-95 transition-all whitespace-nowrap cursor-pointer"
                                     title="Add or assign courses without disturbing existing enrollments"
                                   >
                                     <Plus className="w-3.5 h-3.5" />
                                     <span>{mainCourses.length > 0 ? "Add Course" : "Assign Course"}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setStudentToDelete(s)}
+                                    className="p-2 bg-white hover:bg-red-50 text-red-600 border border-red-200 rounded-xl inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                                    title={`Delete ${s.name}`}
+                                    aria-label={`Delete ${s.name}`}
+                                  >
+                                    <Trash2 className="w-4 h-4" />
                                   </button>
                                 </div>
                               </td>
@@ -1478,7 +1481,6 @@ function AdminUsersContent() {
         const activeSubCourses = getStudentSubCourses(targetStudent, courses);
         const avatarSrc = getStudentAvatar(targetStudent);
         const initials = getStudentInitials(targetStudent.name);
-        const stuId = (targetStudent.studentIdNumber || targetStudent.id.slice(-5)).toUpperCase();
         const filteredTracks = courseTracks.filter((t) => {
           const matchesSearch = !assignCourseSearch.trim() || t.name.toLowerCase().includes(assignCourseSearch.toLowerCase());
           const isEnrolled = activeMainCourses.some((amc) => amc.toLowerCase() === t.name.toLowerCase());
@@ -1521,9 +1523,9 @@ function AdminUsersContent() {
               <div className="flex items-center gap-3 min-w-0">
                 {avatarSrc ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={avatarSrc} alt={targetStudent.name} className="w-10 h-10 rounded-full object-cover border border-black/15 shrink-0" />
+                  <img src={avatarSrc} alt={targetStudent.name} className="w-10 h-10 rounded-full object-cover bg-white border border-slate-200 shrink-0" />
                 ) : (
-                  <div className="w-10 h-10 rounded-full bg-black text-white font-bold text-xs flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-full bg-white text-[#0F172A] border border-slate-200 font-bold text-xs flex items-center justify-center shrink-0">
                     {initials}
                   </div>
                 )}
@@ -1533,11 +1535,11 @@ function AdminUsersContent() {
                       Course & Sub-Course Enrollment
                     </h3>
                     <span className="hidden sm:inline-flex px-2 py-0.5 border border-slate-200 rounded-md text-[10px] font-bold text-slate-600 uppercase">
-                      {targetStudent.status || "ACTIVE"}
+                      {isStudentRevoked(targetStudent) ? "REVOKED" : "ACTIVE"}
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 truncate">
-                    <span className="font-semibold text-slate-800">{targetStudent.name}</span> · #{stuId} · {targetStudent.email}
+                    <span className="font-semibold text-slate-800">{targetStudent.name}</span> · {targetStudent.email}
                   </p>
                 </div>
               </div>
@@ -2201,6 +2203,293 @@ function AdminUsersContent() {
                   <>
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Yes, Delete Batch</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* STUDENT PROFILE POPUP MODAL (Opens when clicking student profile icon) */}
+      {profileStudent && (() => {
+        const avatarSrc = getStudentAvatar(profileStudent);
+        const initials = getStudentInitials(profileStudent.name);
+        const revoked = isStudentRevoked(profileStudent);
+        const mainCourses = getStudentMainCourses(profileStudent, courses);
+        const subCourses = getStudentSubCourses(profileStudent, courses);
+        const desktopSlot = profileStudent.boundDevices?.desktop || null;
+        const mobileSlot = profileStudent.boundDevices?.mobile || null;
+
+        return (
+          <div
+            onClick={() => setProfileStudent(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs animate-in fade-in duration-150"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-2xl w-full overflow-hidden animate-in zoom-in-95 duration-150"
+            >
+              {/* Header with Pure White Avatar */}
+              <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between gap-4 bg-slate-50/70">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  {avatarSrc ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={avatarSrc}
+                      alt={profileStudent.name}
+                      className="w-12 h-12 rounded-full object-cover bg-white border border-slate-200 shadow-xs shrink-0"
+                    />
+                  ) : (
+                    <div className="w-12 h-12 rounded-full bg-white text-[#0F172A] border border-slate-200 font-extrabold text-sm flex items-center justify-center shadow-xs shrink-0">
+                      {initials}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <h3 className="text-base font-extrabold text-[#0F172A] truncate">
+                      {profileStudent.name}
+                    </h3>
+                    <p className="text-xs text-slate-500 truncate">{profileStudent.email}</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Registered {formatRegistrationDate(profileStudent)}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setProfileStudent(null)}
+                  className="p-2 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-slate-900 cursor-pointer shrink-0"
+                  aria-label="Close student profile"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Body: Devices (1L + 1M), Learning Meter, Access Status */}
+              <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto custom-scrollbar">
+                {/* 1. ACCESS STATUS */}
+                <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Access Status
+                    </p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 ${
+                          !revoked
+                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                            : "bg-red-50 text-red-700 border border-red-200"
+                        }`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${!revoked ? "bg-emerald-500" : "bg-red-500"}`} />
+                        {revoked ? "Revoked (Login Blocked)" : "Active (Login Allowed)"}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleStudentStatus(profileStudent.id, profileStudent)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                      revoked
+                        ? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600"
+                        : "bg-white hover:bg-red-50 text-red-600 border-red-200"
+                    }`}
+                  >
+                    <ShieldOff className="w-3.5 h-3.5" />
+                    <span>{revoked ? "Restore Login Access" : "Revoke Login Access"}</span>
+                  </button>
+                </div>
+
+                {/* 2. DEVICES (1L + 1M) */}
+                <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        Devices (1L + 1M)
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        Strictly 1 Laptop &amp; 1 Mobile device per student
+                      </p>
+                    </div>
+                    {(desktopSlot || mobileSlot) && (
+                      <button
+                        type="button"
+                        onClick={() => handleResetDevice(profileStudent.id, "all", profileStudent.name)}
+                        className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Reset All Devices</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* Laptop Slot */}
+                    <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-700 shrink-0">
+                          <Laptop className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-bold text-slate-500">Laptop / Desktop</p>
+                          <p className="text-xs font-extrabold text-slate-900 truncate">
+                            {desktopSlot ? desktopSlot.deviceName : "Not linked yet"}
+                          </p>
+                        </div>
+                      </div>
+                      {desktopSlot && (
+                        <button
+                          type="button"
+                          onClick={() => handleResetDevice(profileStudent.id, "desktop", profileStudent.name)}
+                          className="px-2.5 py-1 rounded-lg bg-white hover:bg-red-50 text-red-600 border border-red-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Reset</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Mobile Slot */}
+                    <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-700 shrink-0">
+                          <Smartphone className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-bold text-slate-500">Mobile Device</p>
+                          <p className="text-xs font-extrabold text-slate-900 truncate">
+                            {mobileSlot ? mobileSlot.deviceName : "Not linked yet"}
+                          </p>
+                        </div>
+                      </div>
+                      {mobileSlot && (
+                        <button
+                          type="button"
+                          onClick={() => handleResetDevice(profileStudent.id, "mobile", profileStudent.name)}
+                          className="px-2.5 py-1 rounded-lg bg-white hover:bg-red-50 text-red-600 border border-red-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Reset</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. LEARNING METER & ENROLLMENTS */}
+                <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Learning Meter
+                    </p>
+                    <span className="text-sm font-extrabold text-[#0F172A]">
+                      {formatLearningHours(profileStudent.learningHours)} hrs
+                    </span>
+                  </div>
+                  <div className="w-full bg-orange-100/70 h-2 rounded-full overflow-hidden">
+                    <div
+                      className="bg-[#FF5500] h-full rounded-full transition-all"
+                      style={{
+                        width: `${Math.min(100, Math.max(4, ((profileStudent.learningHours || 0) / 100) * 100))}%`,
+                      }}
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {mainCourses.map((cName) => (
+                      <span
+                        key={cName}
+                        className="px-2.5 py-1 bg-orange-50/70 border border-orange-200/70 text-[#C2410C] font-semibold text-[11px] rounded-lg"
+                      >
+                        {cName}
+                      </span>
+                    ))}
+                    {subCourses.map((bName) => (
+                      <span
+                        key={bName}
+                        className="px-2.5 py-1 bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-[11px] rounded-lg"
+                      >
+                        {bName}
+                      </span>
+                    ))}
+                    {mainCourses.length === 0 && subCourses.length === 0 && (
+                      <span className="text-xs text-slate-400 italic">No courses assigned yet</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer Actions */}
+              <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const st = profileStudent;
+                    setProfileStudent(null);
+                    setStudentToDelete(st);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-white hover:bg-red-50 text-red-600 border border-red-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete Student</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const st = profileStudent;
+                    setProfileStudent(null);
+                    openAssignModal(st);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-[#FF5500] hover:bg-[#E64D00] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{mainCourses.length > 0 ? "Manage Courses" : "Assign Course"}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* CONFIRM DELETE STUDENT MODAL */}
+      {studentToDelete && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full overflow-hidden p-6 text-center space-y-4 animate-in zoom-in-95 duration-150">
+            <div className="w-12 h-12 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto">
+              <Trash2 className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900">Delete Student Account?</h3>
+              <p className="text-xs text-slate-500 mt-1">
+                Are you sure you want to permanently delete <strong>{studentToDelete.name}</strong> ({studentToDelete.email})?
+              </p>
+              <p className="text-[11px] font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg p-2.5 mt-2.5">
+                This will permanently remove the student, their course enrollments, device locks, and learning history from the database.
+              </p>
+            </div>
+            <div className="flex items-center justify-center gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={deletingStudentLoading}
+                onClick={() => setStudentToDelete(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingStudentLoading}
+                onClick={handleExecuteDeleteStudent}
+                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
+              >
+                {deletingStudentLoading ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>Deleting...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Yes, Delete Student</span>
                   </>
                 )}
               </button>
