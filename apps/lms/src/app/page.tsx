@@ -10,16 +10,8 @@ import {
   Bookmark, 
   Cpu, 
   ArrowRight, 
-  Sparkles, 
   CheckCircle2, 
-  ShieldCheck, 
-  Play, 
-  Award,
-  Layers,
-  ChevronRight,
-  Code2,
-  TrendingUp,
-  Clock
+  ChevronRight
 } from "lucide-react";
 import PublicNavbar from "@/components/PublicNavbar";
 
@@ -159,17 +151,6 @@ export default function WelcomePage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
           >
-            {/* Pill Badge */}
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.1, duration: 0.5 }}
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-50 border border-orange-200/90 text-[#FF5500] text-xs font-bold tracking-wide shadow-2xs"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-[#FF5500]" />
-              <span>GEONIXA ACADEMY 2.0 · NEXT-GEN LMS</span>
-            </motion.div>
-
             {/* Main Headline */}
             <motion.h1 
               initial={{ opacity: 0, y: 20 }}
@@ -210,27 +191,9 @@ export default function WelcomePage() {
                 </button>
               </Link>
             </motion.div>
-
-            {/* Trust Indicator */}
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.5, duration: 0.6 }}
-              className="flex flex-wrap items-center gap-2.5 sm:gap-4 pt-2 text-xs text-[#64748B] font-medium"
-            >
-              <div className="flex items-center gap-1.5 text-emerald-600 font-bold">
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Admin-Verified Access</span>
-              </div>
-              <span>•</span>
-              <div className="flex items-center gap-1.5 text-slate-700 font-bold">
-                <ShieldCheck className="w-4 h-4 text-[#FF5500]" />
-                <span>Zero Setup Required</span>
-              </div>
-            </motion.div>
           </motion.div>
 
-          {/* Right Column Interactive Showcase Card with Floating Badges */}
+          {/* Right Column Interactive Showcase Card */}
           <motion.div 
             className="lg:col-span-5 relative"
             initial={{ opacity: 0, scale: 0.95, y: 30 }}
@@ -251,12 +214,6 @@ export default function WelcomePage() {
                   priority
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
-                
-                {/* Live Floating Pill inside video */}
-                <div className="absolute top-4 left-4 flex items-center gap-2 bg-slate-900/90 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/20 text-white text-xs font-bold shadow-lg">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
-                  <span>Interactive Cohort Live</span>
-                </div>
 
                 <div className="absolute bottom-4 left-4 right-4 text-white">
                   <p className="text-xs font-semibold text-orange-300 uppercase tracking-wider">Advanced Track</p>
@@ -264,36 +221,6 @@ export default function WelcomePage() {
                 </div>
               </div>
             </div>
-
-            {/* Razorpay-Style Floating Micro-Interaction Badge #1 (Top Right) */}
-            <motion.div 
-              animate={{ y: [0, -8, 0] }}
-              transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-              className="absolute -top-4 sm:-top-6 right-2 sm:-right-6 bg-white border border-slate-200/90 rounded-2xl p-2.5 sm:p-3.5 shadow-xl flex items-center gap-2.5 sm:gap-3 z-20 backdrop-blur-md max-w-[200px] sm:max-w-none"
-            >
-              <div className="w-9 sm:w-10 h-9 sm:h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 shadow-2xs">
-                <Award className="w-4 sm:w-5 h-4 sm:h-5" />
-              </div>
-              <div>
-                <p className="text-xs font-black text-[#0F172A]">99.8% Pass Rate</p>
-                <p className="text-[10px] text-[#64748B] font-medium truncate">Verified certification</p>
-              </div>
-            </motion.div>
-
-            {/* Razorpay-Style Floating Micro-Interaction Badge #2 (Bottom Left) */}
-            <motion.div 
-              animate={{ y: [0, 8, 0] }}
-              transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut", delay: 1 }}
-              className="absolute -bottom-4 sm:-bottom-6 left-2 sm:-left-6 bg-white border border-slate-200/90 rounded-2xl p-2.5 sm:p-3.5 shadow-xl flex items-center gap-2.5 sm:gap-3 z-20 backdrop-blur-md max-w-[200px] sm:max-w-none"
-            >
-              <div className="w-9 sm:w-10 h-9 sm:h-10 rounded-xl bg-orange-50 text-[#FF5500] flex items-center justify-center shrink-0 shadow-2xs">
-                <Code2 className="w-4 sm:w-5 h-4 sm:h-5" />
-              </div>
-              <div>
-                <p className="text-xs font-black text-[#0F172A]">Real-World Repos</p>
-                <p className="text-[10px] text-[#64748B] font-medium truncate">Production code &amp; tests</p>
-              </div>
-            </motion.div>
           </motion.div>
 
         </div>
