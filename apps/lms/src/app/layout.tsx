@@ -13,9 +13,11 @@ export const metadata: Metadata = {
   title: "GEONIXA - Learning Management System",
   description: "GEONIXA LMS - Adaptive neural pathways, industry mentorship and interactive labs.",
   icons: {
-    icon: "/WhatsApp_Image_2026-10-21_at_1.17.39_PM-removebg-preview.png",
-    shortcut: "/WhatsApp_Image_2026-10-21_at_1.17.39_PM-removebg-preview.png",
-    apple: "/WhatsApp_Image_2026-10-21_at_1.17.39_PM-removebg-preview.png",
+    icon: [
+      { url: "/geonixa-icon.png?v=2", type: "image/png", sizes: "256x256" },
+    ],
+    shortcut: "/geonixa-icon.png?v=2",
+    apple: "/geonixa-icon.png?v=2",
   },
 };
 
