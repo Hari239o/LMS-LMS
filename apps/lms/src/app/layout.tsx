@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { FaviconSync } from "@/components/FaviconSync";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -14,10 +15,10 @@ export const metadata: Metadata = {
   description: "GEONIXA LMS - Adaptive neural pathways, industry mentorship and interactive labs.",
   icons: {
     icon: [
-      { url: "/geonixa-icon.png?v=2", type: "image/png", sizes: "256x256" },
+      { url: "/geonixa-icon.png?v=4", type: "image/png", sizes: "256x256" },
     ],
-    shortcut: "/geonixa-icon.png?v=2",
-    apple: "/geonixa-icon.png?v=2",
+    shortcut: "/geonixa-icon.png?v=4",
+    apple: "/geonixa-icon.png?v=4",
   },
 };
 
@@ -33,7 +34,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body className="h-full min-h-full flex flex-col font-['n8n_Baumer_Uniwidth','Geist','Outfit',sans-serif] bg-[#F8FAFC]" suppressHydrationWarning>{children}</body>
+      <body className="h-full min-h-full flex flex-col font-['n8n_Baumer_Uniwidth','Geist','Outfit',sans-serif] bg-[#F8FAFC]" suppressHydrationWarning>
+        <FaviconSync />
+        {children}
+      </body>
     </html>
   );
 }
