@@ -169,7 +169,7 @@ export default function WelcomePage() {
               transition={{ delay: 0.3, duration: 0.7 }}
               className="text-base sm:text-lg text-[#64748B] leading-relaxed max-w-xl"
             >
-              Master production software engineering, AI architecture, and full-stack systems. Experience real-time live masterclasses, personalized mentor code reviews, and verified certifications.
+              Master production software engineering, AI architecture, and full-stack systems with GeoNixa. Experience real-time live masterclasses, personalized mentor code reviews, and verified certifications.
             </motion.p>
 
             {/* CTA Buttons */}
@@ -555,8 +555,25 @@ export default function WelcomePage() {
       </section>
 
       {/* Global Footer */}
-      <footer className="py-8 border-t border-slate-200 text-center text-xs text-[#94A3B8]">
-        <p>© {new Date().getFullYear()} Geonixa Academy · Next-Generation Learning Engine · All rights reserved.</p>
+      <footer className="py-8 px-4 border-t border-slate-200 text-center text-xs text-[#64748B] space-y-3">
+        <nav aria-label="Footer navigation" className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-semibold text-slate-600">
+          <Link href="/courses" className="hover:text-[#FF5500] transition-colors">
+            Explore Our Courses
+          </Link>
+          <Link href="/about" className="hover:text-[#FF5500] transition-colors">
+            About GeoNixa
+          </Link>
+          <Link href="/enterprise" className="hover:text-[#FF5500] transition-colors">
+            Enterprise Training
+          </Link>
+          <Link href="/login" className="hover:text-[#FF5500] transition-colors">
+            Log in
+          </Link>
+          <Link href="/signup" className="hover:text-[#FF5500] transition-colors">
+            Sign up
+          </Link>
+        </nav>
+        <p className="text-[#94A3B8]">© {new Date().getFullYear()} GeoNixa · GeoNixa LMS · Next-Generation Learning Engine · All rights reserved.</p>
       </footer>
     </div>
   );

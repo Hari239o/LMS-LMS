@@ -15,16 +15,21 @@ const SITE_URL = "https://learn.geonixa.in";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Geonixa LMS — Mentor-Built Online Courses & Learning Portal",
+    default: "GeoNixa — Geonixa LMS | Mentor-Built Online Courses & Portal",
     template: "%s — GeoNixa",
   },
   description:
-    "Practical, mentor-built online courses from GeoNixa. Structured video lessons, progress tracking, live masterclasses, and verified certificates of completion.",
+    "GeoNixa LMS (learn.geonixa.in) — Practical, mentor-built online courses from GeoNixa. Structured video lessons, live masterclasses, progress tracking, and verified certificates.",
   applicationName: "GeoNixa",
   keywords: [
+    "GeoNixa",
     "Geonixa",
     "GeoNixa LMS",
-    "Geonixa Academy",
+    "Geonixa LMS",
+    "GeoNixa Academy",
+    "GeoNixa Learning",
+    "GeoNixa Courses",
+    "GeoNixa Login",
     "learn.geonixa.in",
     "online coding courses",
     "mentor-led engineering courses",
@@ -106,7 +111,7 @@ const STRUCTURED_DATA = {
         width: 256,
         height: 256,
       },
-      sameAs: ["https://learn.geonixa.in"],
+      sameAs: ["https://www.geonixa.com", "https://learn.geonixa.in"],
     },
     {
       "@type": "ItemList",
