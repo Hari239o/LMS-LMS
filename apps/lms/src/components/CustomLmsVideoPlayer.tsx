@@ -76,7 +76,20 @@ export default function CustomLmsVideoPlayer({
   const [isCaptionsOn, setIsCaptionsOn] = useState<boolean>(false);
   const [isBuffering, setIsBuffering] = useState<boolean>(true);
   const [hasLoadError, setHasLoadError] = useState<boolean>(false);
+  const [errorDetail, setErrorDetail] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState<number>(0);
+
+  const resumeTimeRef = useRef<number>(0);
+  const autoRetryCountRef = useRef<number>(0);
+  const autoRetryTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    resumeTimeRef.current = 0;
+    autoRetryCountRef.current = 0;
+    return () => {
+      if (autoRetryTimerRef.current) clearTimeout(autoRetryTimerRef.current);
+    };
+  }, [src]);
 
   // Content protection (anti-screenshot / anti-screen-recording blackout shield + watermark)
   const [securityShieldReason, setSecurityShieldReason] = useState<string | null>(null);
@@ -119,6 +132,12 @@ export default function CustomLmsVideoPlayer({
 
     setIsBuffering(false);
 
+    if (resumeTimeRef.current > 1 && Number.isFinite(video.duration) && resumeTimeRef.current < video.duration - 1) {
+      try {
+        video.currentTime = resumeTimeRef.current;
+      } catch {}
+    }
+
     if (Number.isFinite(video.duration) && video.duration > 0) {
       setDuration(video.duration);
       onDurationDetected?.(formatTimeMMSS(video.duration), video.duration);
@@ -137,6 +156,9 @@ export default function CustomLmsVideoPlayer({
     if (!video) return;
 
     const cur = video.currentTime;
+    if (Number.isFinite(cur) && cur > 0) {
+      resumeTimeRef.current = cur;
+    }
     if (!isScrubbingRef.current) {
       setCurrentTime(cur);
     }
@@ -590,13 +612,63 @@ export default function CustomLmsVideoPlayer({
         onEnded={onEnded}
         onWaiting={() => setIsBuffering(true)}
         onPlaying={() => {
+          autoRetryCountRef.current = 0;
+          setErrorDetail(null);
           setIsBuffering(false);
           setHasLoadError(false);
           setIsPlaying(true);
         }}
         onPause={() => setIsPlaying(false)}
-        onError={() => {
+        onError={async () => {
+          const cur = videoRef.current?.currentTime;
+          if (typeof cur === 'number' && Number.isFinite(cur) && cur > 0) {
+            resumeTimeRef.current = cur;
+          }
+
+          // Check whether the endpoint returned a non-transient error (401/403/404)
+          let diagnosedMessage: string | null = null;
+          let isPermanentPermissionIssue = false;
+          if (effectiveSrc.includes('/api/video-stream')) {
+            try {
+              const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+              const diag = await fetch(effectiveSrc, {
+                headers: {
+                  Range: 'bytes=0-1',
+                  ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                },
+              });
+              if (diag.status === 401) {
+                isPermanentPermissionIssue = true;
+                diagnosedMessage = 'Session expired. Please sign in again to watch this class.';
+              } else if (diag.status === 403 || diag.status === 404) {
+                isPermanentPermissionIssue = true;
+                const txt = await diag.text().catch(() => '');
+                diagnosedMessage =
+                  txt && txt.length < 240
+                    ? txt
+                    : 'Video file access is restricted or missing on Google Drive. Please notify your Admin/Mentor.';
+              } else if (diag.status === 502) {
+                const txt = await diag.text().catch(() => '');
+                if (txt && txt.length < 240) diagnosedMessage = txt;
+              }
+            } catch {}
+          }
+
+          // Automatically retry transient stream interruptions up to 2 times before showing error UI
+          if (!isPermanentPermissionIssue && autoRetryCountRef.current < 2) {
+            const nextAttempt = autoRetryCountRef.current + 1;
+            autoRetryCountRef.current = nextAttempt;
+            setIsBuffering(true);
+            setHasLoadError(false);
+            if (autoRetryTimerRef.current) clearTimeout(autoRetryTimerRef.current);
+            autoRetryTimerRef.current = setTimeout(() => {
+              setRetryCount((c) => c + 1);
+            }, nextAttempt * 800);
+            return;
+          }
+
           setIsBuffering(false);
+          setErrorDetail(diagnosedMessage);
           setHasLoadError(true);
         }}
         className={`w-full h-full object-contain pointer-events-none select-none transition-opacity duration-75 ${
@@ -643,13 +715,15 @@ export default function CustomLmsVideoPlayer({
       {/* Stream Error & Instant Retry Overlay */}
       {hasLoadError && !isProtectedShieldActive && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/85 text-white p-4 text-center z-30 gap-3">
-          <p className="text-xs sm:text-sm font-semibold text-white/85 max-w-sm">
-            Video stream interrupted. Click retry to reconnect immediately.
+          <p className="text-xs sm:text-sm font-semibold text-white/90 max-w-md leading-relaxed">
+            {errorDetail || 'Video stream interrupted. Click retry to reconnect immediately.'}
           </p>
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
+              autoRetryCountRef.current = 0;
+              setErrorDetail(null);
               setHasLoadError(false);
               setIsBuffering(true);
               setRetryCount((c) => c + 1);

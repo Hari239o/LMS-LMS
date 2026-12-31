@@ -11,6 +11,7 @@ import {
 export const runtime = 'edge';
 
 const INITIAL_PROBE_BYTES = 65536; // 64 KB fast header probe (instant jump to moov atom without multi-MB delay)
+const MAX_STREAM_CHUNK_BYTES = 8 * 1024 * 1024; // 8 MB bounded range slices prevent Vercel Edge mid-stream resets on multi-GB videos
 
 function extractDriveId(fileId: string | null, rawUrl: string | null): string | null {
   if (fileId && fileId.trim()) return fileId.trim();
@@ -23,24 +24,28 @@ function extractDriveId(fileId: string | null, rawUrl: string | null): string | 
   return null;
 }
 
-function buildFastRangeForDriveApi(rangeHeader: string | null): string {
+function buildBoundedRange(rangeHeader: string | null): string {
   if (!rangeHeader) {
     return `bytes=0-${INITIAL_PROBE_BYTES - 1}`;
   }
-  const openZeroMatch = /^bytes=0-$/i.test(rangeHeader.trim());
-  if (openZeroMatch) {
+  const trimmed = rangeHeader.trim();
+  if (/^bytes=0-$/i.test(trimmed)) {
     return `bytes=0-${INITIAL_PROBE_BYTES - 1}`;
   }
-  // For start > 0 or explicit ranges, stream unbounded continuously so Edge never stalls every 4MB
-  return rangeHeader;
-}
 
-function buildSafeRangeForPublicFallback(rangeHeader: string | null): string | undefined {
-  if (!rangeHeader) return undefined;
-  if (/^bytes=0-$/i.test(rangeHeader.trim())) {
-    return `bytes=0-${INITIAL_PROBE_BYTES - 1}`;
+  const m = trimmed.match(/^bytes=(\d+)-(\d*)$/i);
+  if (m) {
+    const start = Number(m[1]);
+    const requestedEnd = m[2] ? Number(m[2]) : null;
+    if (Number.isFinite(start) && start >= 0) {
+      if (requestedEnd === null || !Number.isFinite(requestedEnd) || requestedEnd - start + 1 > MAX_STREAM_CHUNK_BYTES) {
+        return `bytes=${start}-${start + MAX_STREAM_CHUNK_BYTES - 1}`;
+      }
+      return `bytes=${start}-${requestedEnd}`;
+    }
   }
-  return rangeHeader;
+
+  return trimmed;
 }
 
 function resolveMimeType(contentType: string, contentDisposition: string): string {
@@ -123,29 +128,46 @@ export async function GET(req: NextRequest) {
     }
 
     const clientRange = req.headers.get('range');
+    const boundedRange = buildBoundedRange(clientRange);
     let upstreamRes: Response | null = null;
     let setDriveCookieHeader: string | null = null;
+    let driveApiFailureStatus: number | null = null;
 
     // 4. Primary: Authenticated Google Drive API v3 (uses sealed vs_gt cookie first for 0ms OAuth time)
     const sealedDriveCookie = extractCookieValue(req, 'vs_gt');
-    const driveTok = await getGoogleDriveAccessTokenEdge(sealedDriveCookie);
+    let driveTok = await getGoogleDriveAccessTokenEdge(sealedDriveCookie);
     if (driveTok?.token) {
-      if (!driveTok.fromCookie) {
-        const sealed = await sealDriveToken(driveTok.token, driveTok.expiresAt);
-        if (sealed) {
-          setDriveCookieHeader = `vs_gt=${encodeURIComponent(sealed)}; Path=/api/video-stream; HttpOnly; SameSite=Lax; Max-Age=2400`;
-        }
-      }
       const driveApiUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(targetFileId)}?alt=media&supportsAllDrives=true`;
-      const fastRange = buildFastRangeForDriveApi(clientRange);
-      const apiRes = await fetch(driveApiUrl, {
+      let apiRes = await fetch(driveApiUrl, {
         headers: {
           Authorization: `Bearer ${driveTok.token}`,
-          Range: fastRange,
+          Range: boundedRange,
         },
       });
+
+      // If cached vs_gt cookie expired/revoked early, mint a fresh token cleanly and retry once
+      if (apiRes.status === 401 && driveTok.fromCookie) {
+        driveTok = await getGoogleDriveAccessTokenEdge(null);
+        if (driveTok?.token) {
+          apiRes = await fetch(driveApiUrl, {
+            headers: {
+              Authorization: `Bearer ${driveTok.token}`,
+              Range: boundedRange,
+            },
+          });
+        }
+      }
+
       if (apiRes.ok || apiRes.status === 206) {
+        if (!driveTok?.fromCookie && driveTok?.token) {
+          const sealed = await sealDriveToken(driveTok.token, driveTok.expiresAt);
+          if (sealed) {
+            setDriveCookieHeader = `vs_gt=${encodeURIComponent(sealed)}; Path=/api/video-stream; HttpOnly; SameSite=Lax; Max-Age=2400`;
+          }
+        }
         upstreamRes = apiRes;
+      } else {
+        driveApiFailureStatus = apiRes.status;
       }
     }
 
@@ -153,9 +175,10 @@ export async function GET(req: NextRequest) {
     if (!upstreamRes) {
       const publicUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(targetFileId)}&export=download&confirm=t`;
       const fallbackHeaders: Record<string, string> = {};
-      const safeFallbackRange = buildSafeRangeForPublicFallback(clientRange);
-      if (safeFallbackRange) {
-        fallbackHeaders['Range'] = safeFallbackRange;
+      if (clientRange) {
+        fallbackHeaders['Range'] = boundedRange;
+      } else {
+        fallbackHeaders['Range'] = `bytes=0-${INITIAL_PROBE_BYTES - 1}`;
       }
       const pubRes = await fetch(publicUrl, {
         headers: fallbackHeaders,
@@ -166,9 +189,30 @@ export async function GET(req: NextRequest) {
       }
       const pubCt = (pubRes.headers.get('content-type') || '').toLowerCase();
       if (pubCt.includes('text/html')) {
-        return new NextResponse('Google Drive temporarily throttled anonymous download quota; share file with service account or retry shortly.', {
-          status: 502,
-        });
+        const htmlSample = await pubRes.text().catch(() => '');
+        const isRestrictedOrMissing =
+          driveApiFailureStatus === 404 ||
+          driveApiFailureStatus === 403 ||
+          pubRes.url.includes('accounts.google.com') ||
+          /sign in|you need access|request access|does not exist/i.test(htmlSample);
+
+        if (isRestrictedOrMissing) {
+          return new NextResponse(
+            'This Google Drive class video is private or missing. Ask your Admin/Mentor to set Drive sharing to "Anyone with the link" or share with the platform uploader account.',
+            {
+              status: 403,
+              headers: { 'X-Stream-Error': 'drive_restricted' },
+            }
+          );
+        }
+
+        return new NextResponse(
+          'Google Drive temporarily throttled anonymous download quota; share file with service account or retry shortly.',
+          {
+            status: 502,
+            headers: { 'X-Stream-Error': 'drive_quota' },
+          }
+        );
       }
       upstreamRes = pubRes;
     }
@@ -186,14 +230,24 @@ export async function GET(req: NextRequest) {
     responseHeaders.set('Content-Disposition', 'inline');
     responseHeaders.set('X-Content-Type-Options', 'nosniff');
 
-    const contentLength = upstreamRes.headers.get('content-length');
-    if (contentLength) {
-      responseHeaders.set('Content-Length', contentLength);
-    }
-
     const contentRange = upstreamRes.headers.get('content-range');
     if (contentRange) {
       responseHeaders.set('Content-Range', contentRange);
+    }
+
+    let contentLength = upstreamRes.headers.get('content-length');
+    if (!contentLength && contentRange) {
+      const crMatch = contentRange.match(/bytes\s+(\d+)-(\d+)\/(\d+|\*)/i);
+      if (crMatch) {
+        const s = Number(crMatch[1]);
+        const e = Number(crMatch[2]);
+        if (Number.isFinite(s) && Number.isFinite(e) && e >= s) {
+          contentLength = String(e - s + 1);
+        }
+      }
+    }
+    if (contentLength) {
+      responseHeaders.set('Content-Length', contentLength);
     }
 
     if (setAuthCookieHeader) {
